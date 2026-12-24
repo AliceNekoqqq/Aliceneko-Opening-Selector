@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.0.23-beta.2" : "development";
+var RUNTIME_VERSION = true ? "1.1.0-beta.1" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -408,7 +408,7 @@ svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
 .caption{font-size:13px;font-weight:500;max-width:112px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 8px;min-height:25px;line-height:18px;border-radius:7px;background:var(--base);color:var(--paint);border:1px solid var(--rule)}
 .caption.selected{border-color:var(--paint)}
 .dim{opacity:.22}
-.foot{border-top:1px solid var(--rule);padding:6px 10px;background:var(--paper);font-size:13px}
+.foot{border-top:1px solid var(--rule);padding:6px 10px;background:var(--paper);font-size:13px}.foot button{min-width:40px;min-height:40px}
 .hint{flex:1;color:var(--muted,var(--ink));min-width:90px;overflow-wrap:anywhere}
 .zoom{font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
 .drawer{position:absolute;right:10px;top:64px;width:min(266px,calc(100% - 20px));max-height:calc(100% - 122px);overflow:auto;overscroll-behavior:contain;padding:14px;border-radius:12px;border:1px solid var(--rule);background:var(--paper);box-shadow:0 10px 30px #0004;display:grid;gap:10px;z-index:4}
@@ -432,7 +432,7 @@ input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
 @container(max-width:580px){
 .bar{gap:3px;padding:5px}.bar .tools{flex-basis:100%;gap:3px}
 button{padding:6px 8px;min-height:40px;font-size:14px}
-.foot{padding:4px}.foot button{min-width:36px}
+.foot{padding:4px}.foot button{min-width:44px;min-height:44px;padding:0 8px}.zoom{min-width:50px}
 .drawer{top:auto;bottom:6px;left:6px;right:6px;width:auto;max-height:53%;padding:10px}
 input,select{font-size:16px;min-height:42px}
 .frame{height:clamp(440px,72dvh,720px)}
@@ -472,7 +472,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   const empty = element("div", "empty", "从「＋ 开场」或「＋ 节点」开始");
   const undo = [], redo = [];
   let editing = editable, selection = null, source = null, linking = false;
-  let x = 0, y = 0, scale = 1, fitted = true, gesture = null, pinch = null, firstFit = true;
+  let x = 0, y = 0, scale = 1, fitted = true, gesture = null, firstFit = true;
   const pointers = /* @__PURE__ */ new Map();
   const title = (node) => node.title.trim() || openings.get(node.key)?.title || (node.key ? "开场已变更" : "未命名");
   const position = (el, p) => {
@@ -799,7 +799,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     stage.style.backgroundImage = map.background ? 'url("' + map.background + '")' : "";
     stage.style.backgroundSize = map.background ? "cover" : "";
     linkTool.setAttribute("aria-pressed", String(linking));
-    hint.textContent = linking ? source ? "选择终点" : "选择起点，再选择终点" : editing ? "拖动节点排版，拖动圆点连线" : "实线可预览 · 虚线仅说明";
+    hint.textContent = linking ? source ? "选择终点" : "选择起点，再选择终点" : editing ? "拖动节点排版，拖动圆点连线 · 按钮缩放" : "拖动画布浏览 · 按钮缩放 · 实线可预览 · 虚线仅说明";
     const lines = svg("svg", { "aria-hidden": "true" }, world);
     const focus = source || selection;
     const related = /* @__PURE__ */ new Set();
@@ -862,10 +862,6 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     const id = target?.closest?.("[data-node]")?.dataset.node;
     return map.nodes.find((n) => n.id === id);
   }
-  function pair() {
-    const [a, b] = [...pointers.values()];
-    return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, length: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
-  }
   stage.onpointerdown = (e) => {
     if (e.button !== 0) return;
     const p = local(e);
@@ -874,10 +870,6 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     if (pointers.size >= 2) {
       if (gesture?.moved && gesture.node) changed();
       gesture = null;
-      pinch = pair();
-      pinch.anchor = point(pinch.mid);
-      pinch.scale = scale;
-      paint();
       return;
     }
     const node = under(e.target);
@@ -897,11 +889,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     if (!pointers.has(e.pointerId)) return;
     const p = local(e);
     pointers.set(e.pointerId, p);
-    if (pinch && pointers.size >= 2) {
-      const next = pair();
-      magnify(pinch.scale / scale * next.length / pinch.length, next.mid, pinch.anchor);
-      return;
-    }
+    if (pointers.size >= 2) return;
     if (!gesture) return;
     const g = gesture, dx = p.x - g.start.x, dy = p.y - g.start.y;
     if (!g.moved && Math.hypot(dx, dy) < 5) return;
@@ -934,7 +922,10 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   };
   function finish(e, cancelled = false) {
     if (!pointers.delete(e.pointerId)) return;
-    if (pointers.size < 2) pinch = null;
+    if (pointers.size) {
+      gesture = null;
+      return;
+    }
     const g = gesture;
     gesture = null;
     if (!g) return;
@@ -967,10 +958,6 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   }, true);
   stage.ondblclick = (e) => {
     if (editing && !under(e.target) && e.target === stage) addNodes([""], point(local(e)));
-  };
-  stage.onwheel = (e) => {
-    e.preventDefault();
-    magnify(Math.exp(-e.deltaY * 15e-4), local(e));
   };
   const back = button("↶", () => restore(undo, redo), "", "撤销");
   const forward = button("↷", () => restore(redo, undo), "", "重做");
@@ -4664,13 +4651,13 @@ dialog.uos-opening-preview:is([data-theme=paper],[data-theme=school]){color-sche
 .uos-opening-preview .uos-preview-cast-label{color:var(--muted);font-size:12px}
 .uos-opening-preview .uos-preview-taxonomy{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .uos-opening-preview .uos-preview-taxonomy span{padding:3px 8px;border:1px solid var(--line);border-radius:5px;max-width:100%}
-.uos-opening-preview .uos-preview-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0 0;padding:18px 0;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:var(--uos-reading-font-size,16px);line-height:var(--uos-reading-line-height,1.7);word-break:normal}
+.uos-opening-preview .uos-preview-body{overflow-wrap:anywhere;margin:18px 0 0;padding:18px 0;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:var(--uos-reading-font-size,16px);line-height:var(--uos-reading-line-height,1.7);word-break:normal}.uos-opening-preview .uos-preview-body[data-format=plain]{white-space:pre-wrap}.uos-opening-preview .uos-preview-body p{margin:0 0 .85em}.uos-opening-preview .uos-preview-body :is(img,video){max-width:100%;height:auto}.uos-opening-preview .uos-preview-body pre{max-width:100%;overflow:auto;white-space:pre}.uos-opening-preview .uos-preview-body table{display:block;max-width:100%;overflow:auto}
 .uos-opening-preview .uos-preview-diagnostics{margin:12px 0;color:var(--muted);font-size:12px}
 .uos-opening-preview .uos-preview-diagnostics summary{cursor:pointer;color:var(--accent)}
 .uos-opening-preview .uos-preview-diagnostics p{overflow-wrap:anywhere;margin:8px 0}
 @media(max-width:480px){dialog.uos-opening-preview{width:calc(100vw - 16px);height:calc(100vh - 16px);height:calc(100dvh - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);border-radius:12px}.uos-opening-preview .uos-preview-content{padding:14px}.uos-opening-preview .uos-preview-header,.uos-opening-preview .uos-preview-footer{padding:10px 12px;gap:8px}.uos-opening-preview .uos-preview-footer button{flex:1}.uos-opening-preview .uos-preview-pager{flex-basis:100%;text-align:center;margin:0}.uos-opening-preview button{min-height:44px;padding:8px}.uos-opening-preview .uos-preview-title{font-size:21px}}
 `;
-function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.defaultView }) {
+function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.defaultView, getCharacterName, formatMessage }) {
   const moduleHelp = createModuleHelp({ doc });
   let disposed = false, active = null;
   const preferences = createReadingPreferences(host);
@@ -4684,6 +4671,53 @@ function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.
     if (text2 != null) node.textContent = String(text2);
     return node;
   };
+  let formatterModulePromise;
+  function messageModuleUrl() {
+    const scripts = doc.querySelectorAll?.("script[src]") || [];
+    for (const script of scripts) {
+      const src = script.src || script.getAttribute?.("src") || "";
+      if (/(?:^|\/)script\.js(?:[?#]|$)/i.test(src)) return script.src || new URL(src, host.location.href).href;
+    }
+    try {
+      return new URL("script.js", host.location.href).href;
+    } catch {
+      return "";
+    }
+  }
+  function loadTavernModule() {
+    if (!formatterModulePromise) {
+      const url = messageModuleUrl();
+      formatterModulePromise = url ? import(url).then((module) => typeof module?.messageFormatting === "function" ? module : null).catch(() => null) : Promise.resolve(null);
+    }
+    return formatterModulePromise;
+  }
+  function renderMessageBody(raw) {
+    if (typeof formatMessage === "function") {
+      const name2 = String(getCharacterName?.() || "");
+      return Promise.resolve(formatMessage(raw, name2));
+    }
+    return loadTavernModule().then((module) => {
+      if (!module) return null;
+      const chat = module.chat, first = Array.isArray(chat) ? chat[0] : null, messageId = first ? 0 : -1;
+      let restore = () => {
+      };
+      if (first && first.mes === raw) {
+        const previousExtra = first.extra;
+        const extra = previousExtra && typeof previousExtra === "object" && !Array.isArray(previousExtra) ? { ...previousExtra } : {};
+        extra.display_text = raw;
+        first.extra = extra;
+        restore = () => {
+          first.extra = previousExtra;
+        };
+      }
+      try {
+        const name2 = String(getCharacterName?.() || host.SillyTavern?.getContext?.()?.name2 || "");
+        return module.messageFormatting(raw, name2, false, false, messageId, {}, false);
+      } finally {
+        restore();
+      }
+    });
+  }
   function close() {
     moduleHelp.close();
     const current = active;
@@ -4736,7 +4770,7 @@ function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.
     footer.append(pager, previous, next, choose);
     window2.append(header, content, footer);
     dialog.append(window2);
-    let index = start, prefs = preferences.read(), extras = [], diagnosticsSummary = null;
+    let index = start, prefs = preferences.read(), extras = [], diagnosticsSummary = null, bodyRenderToken = 0;
     function applyReading(next2 = prefs) {
       prefs = next2;
       font.value = prefs.fontSize;
@@ -4785,7 +4819,16 @@ function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.
         content.append(cast);
         extras.push(cast);
       }
-      content.append(el("pre", "uos-preview-body", item.body));
+      const raw = String(item.body ?? ""), body = el("div", "uos-preview-body", raw);
+      body.dataset.format = "plain";
+      content.append(body);
+      const renderToken = ++bodyRenderToken;
+      void renderMessageBody(raw).then((html) => {
+        if (typeof html !== "string" || disposed || active?.dialog !== dialog || renderToken !== bodyRenderToken || !body.isConnected) return;
+        body.innerHTML = html;
+        body.dataset.format = "rendered";
+      }).catch(() => {
+      });
       if (item.titleSource || item.suggestions?.length) {
         const info = el("details", "uos-preview-diagnostics");
         diagnosticsSummary = el("summary", "", "识别信息");
@@ -6456,7 +6499,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     tools.insertBefore(layoutControl, settingsButton);
     const authorEntries = Array.isArray(authorConfig.entries) ? authorConfig.entries.map((entry, i) => isLegacyGeneratedEntry(snapshot.entries[i]?.body, entry, i) ? { ...entry, title: "", description: "" } : entry) : [];
     let previewItems = [], allDrawItems = [];
-    const openingPreview = createOpeningPreview({ doc, host, getItems: () => previewItems, getPalette: () => panel, onChoose: (item) => chooseOpening(item) });
+    const openingPreview = createOpeningPreview({ doc, host, getItems: () => previewItems, getPalette: () => panel, getCharacterName: () => cardCharacter?.data?.name || cardCharacter?.name || host.SillyTavern?.getContext?.()?.name2 || "", onChoose: (item) => chooseOpening(item) });
     session.own(() => openingPreview.dispose());
     const blindBox = createOpeningBlindBox({
       doc,
@@ -9210,6 +9253,10 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     host,
     getItems: () => previewItems,
     getPalette: () => root,
+    getCharacterName: () => {
+      const current = context(), card = current?.characters?.[current?.characterId], data = card?.data || card;
+      return data?.name || card?.name || current?.name2 || "";
+    },
     onChoose: async (item) => {
       if (context()?.characterId !== previewCharacterId || character()?.avatar !== previewAvatar || root.isConnected === false) {
         status("角色或聊天已变化，请重新打开选择器。");
