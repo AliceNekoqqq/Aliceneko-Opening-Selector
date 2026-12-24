@@ -9,10 +9,10 @@ export const canvasStyle=`
 .frame::after{content:"";position:absolute;inset:5px;z-index:2;pointer-events:none;border:1px solid color-mix(in srgb,var(--tone) 17%,transparent);border-radius:inherit}
 .bar,.stage,.foot{position:relative;z-index:1}
 .drawer{z-index:5}
-.frame.full{position:fixed;inset:0;height:100dvh;z-index:2147483646;border-radius:0;margin:0}
 .frame.embedded{height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
 .bar,.tools,.row,.foot{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .bar{padding:8px;background:var(--paper);border-bottom:1px solid var(--rule);gap:6px}
+.bar>strong{padding-inline:4px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 .bar .tools{flex:1}
 button,input,select{font:inherit;color:inherit;min-width:0}
 button{background:transparent;border:1px solid transparent;border-radius:8px;min-height:34px;padding:5px 9px;cursor:pointer;white-space:nowrap}
@@ -25,6 +25,9 @@ button.primary:enabled:hover{background:var(--tone);filter:brightness(1.12)}
 .stage{position:relative;overflow:hidden;flex:1;touch-action:none;user-select:none;cursor:grab;background-size:cover;background-position:center}
 .stage.edit{background-image:radial-gradient(circle,var(--rule) .85px,transparent 1px);background-size:20px 20px}
 .stage:active{cursor:grabbing}
+.map-backdrop{position:absolute;inset:0;pointer-events:none}
+.map-backdrop img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 36%;opacity:.77;mask-image:radial-gradient(ellipse at 48% 26%,#000 12%,#000c 56%,#0006 100%)}
+:host([data-theme=paper]) .map-backdrop img,:host([data-theme=school]) .map-backdrop img{opacity:.59}
 .world{position:absolute;transform-origin:0 0;top:0;left:0;width:0;height:0}
 svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
 .edge{fill:none;stroke-width:1.9;pointer-events:none}
@@ -51,6 +54,7 @@ svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
 .dim{opacity:.22}
 .foot{border-top:1px solid var(--rule);padding:6px 10px;background:var(--paper);font-size:13px}.foot button{min-width:40px;min-height:40px}
 .hint{flex:1;color:var(--muted,var(--ink));min-width:90px;overflow-wrap:anywhere}
+.zoom-tools{display:flex;align-items:center;gap:3px;margin-inline-start:auto}
 .zoom{font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
 .drawer{position:absolute;right:10px;top:64px;width:min(266px,calc(100% - 20px));max-height:calc(100% - 122px);overflow:auto;overscroll-behavior:contain;padding:14px;border-radius:12px;border:1px solid var(--rule);background:var(--paper);box-shadow:0 10px 30px #0004;display:grid;gap:10px;z-index:4}
 .drawer .row{justify-content:space-between}
@@ -70,7 +74,11 @@ input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
 .danger{color:var(--ink);border-color:#ce706b}
 .body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;max-height:35dvh;overflow:auto}
 .empty{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none;color:var(--muted)}
+@container(min-width:581px){
+.frame.embedded{height:clamp(420px,50cqw,570px)}
+}
 @container(max-width:580px){
+.map-backdrop img{object-position:center 30%}
 .bar{gap:3px;padding:5px}.bar .tools{flex-basis:100%;gap:3px}
 button{padding:6px 8px;min-height:40px;font-size:14px}
 .foot{padding:4px}.foot button{min-width:44px;min-height:44px;padding:0 8px}.zoom{min-width:50px}

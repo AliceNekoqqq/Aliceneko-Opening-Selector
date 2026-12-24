@@ -82,13 +82,27 @@ export async function confirmedLoader({fallbackRef,pointerUrls,versionPattern,ch
     const urls=[`https://cdn.jsdelivr.net/gh/AliceNekoqqq/Aliceneko-Opening-Selector@${candidate}/CHANGELOG.md`,`https://testingcf.jsdelivr.net/gh/AliceNekoqqq/Aliceneko-Opening-Selector@${candidate}/CHANGELOG.md`,`https://raw.githubusercontent.com/AliceNekoqqq/Aliceneko-Opening-Selector/${candidate}/CHANGELOG.md`];
     const errors=[];
     for(const url of urls){try{
-      const sections=parseReleaseNotes(await fetchText(url)).filter(entry=>compareVersion(entry.version,currentVersion)>0).sort((a,b)=>compareVersion(a.version,b.version));
-      if(!sections.length)throw Error('没有找到高于当前版本的更新说明');
+      const available=parseReleaseNotes(await fetchText(url));
+      if(!available.length)throw Error('无法识别更新说明');
+      const sections=available.filter(entry=>compareVersion(entry.version,currentVersion)>0).sort((a,b)=>compareVersion(a.version,b.version));
+      if(!sections.length)return null;
       const releaseVersion=sections.at(-1).version;
       const content=sections.map(entry=>`【v${entry.version}】\n${entry.items.length?entry.items.map(item=>'• '+item).join('\n'):'本版本没有单独列出的更新内容。'}`).join('\n\n');
       return {version:releaseVersion,content};
     }catch(error){errors.push(String(error?.message||error))}}
     throw Error('无法读取更新说明：'+errors.join(' | '));
+  }
+  async function readPointer(url){
+    const query=(url.includes('?')?'&':'?')+'uos_check='+Date.now()+'-'+Math.random().toString(36).slice(2);
+    const text=await fetchText(url+query);
+    let candidate=text.trim();
+    if(new URL(url).hostname==='api.github.com'){
+      const file=JSON.parse(text);
+      if(file.type!=='file'||file.encoding!=='base64'||typeof file.content!=='string')throw Error('版本指针格式错误');
+      candidate=atob(file.content).trim();
+    }
+    if(!valid(candidate))throw Error('提交 SHA 格式错误');
+    return candidate;
   }
   try{mount(await load(ref))}catch(error){notify('红豆粉开场白选择器加载失败：'+error.message,true);return}
   doc.__uosUpdater?.close?.();
@@ -110,15 +124,27 @@ export async function confirmedLoader({fallbackRef,pointerUrls,versionPattern,ch
   async function check(manual=false){
     if(busy||closed)return;busy=true;statusMessage='正在检查新版本…';
     try{
-      let candidate;const errors=[];
-      for(const url of pointerUrls){try{candidate=(await fetchText(url+(url.includes('?')?'&':'?')+'uos_check='+Date.now()+'-'+Math.random().toString(36).slice(2))).trim();if(!valid(candidate))throw Error('提交 SHA 格式错误');break}catch(error){candidate=null;errors.push(String(error?.message||error))}}
+      const pointers=await Promise.allSettled(pointerUrls.map(readPointer));
       if(closed)return;
-      if(!candidate)throw Error(errors.join(' | '));
-      hasUpdate=candidate!==ref;
-      if(!hasUpdate){dismissedRef='';try{host.localStorage.removeItem(dismissedKey)}catch{}statusMessage='当前已是最新版本：v'+currentVersion;if(manual)notify(statusMessage);return}
-      if(!manual&&dismissedRef===candidate){statusMessage='有新版本，可手动查看更新说明。';return}
+      const refs=[...new Set(pointers.filter(result=>result.status==='fulfilled').map(result=>result.value))];
+      if(!refs.length)throw Error(pointers.map(result=>result.reason?.message||String(result.reason)).join(' | '));
+      const pending=refs.filter(candidate=>candidate!==ref);
+      if(!manual&&pending.length===1&&pending[0]===dismissedRef){hasUpdate=true;statusMessage='有新版本，可手动查看更新说明。';return}
       statusMessage='正在读取更新说明…';
-      const notes=await fetchReleaseNotes(candidate);if(closed)return;
+      const checked=await Promise.allSettled(pending.map(async candidate=>({candidate,notes:await fetchReleaseNotes(candidate)})));
+      if(closed)return;
+      const choices=checked.filter(result=>result.status==='fulfilled'&&result.value.notes).map(result=>result.value);
+      choices.sort((a,b)=>compareVersion(b.notes.version,a.notes.version));
+      const latest=choices[0];
+      if(!latest){
+        const failed=checked.find(result=>result.status==='rejected');
+        if(failed)throw failed.reason;
+        hasUpdate=false;dismissedRef='';try{host.localStorage.removeItem(dismissedKey)}catch{}
+        statusMessage='当前已是最新版本：v'+currentVersion;if(manual)notify(statusMessage);return;
+      }
+      const {candidate,notes}=latest;
+      hasUpdate=true;
+      if(!manual&&dismissedRef===candidate){statusMessage='有新版本，可手动查看更新说明。';return}
       statusMessage='请在更新窗口查看说明并选择是否更新。';
       const accepted=await confirmUpdate(notes);if(closed||accepted===null)return;
       if(!accepted){
