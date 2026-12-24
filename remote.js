@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.0-beta.6" : "development";
+var RUNTIME_VERSION = true ? "1.1.0-beta.7" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -375,8 +375,8 @@ var canvasStyle = `
 .frame::after{content:"";position:absolute;inset:5px;z-index:2;pointer-events:none;border:1px solid color-mix(in srgb,var(--tone) 17%,transparent);border-radius:inherit}
 .bar,.stage,.foot{position:relative;z-index:1}
 .drawer{z-index:5}
-.frame.full{position:fixed;inset:0;height:100dvh;z-index:2147483646;border-radius:0;margin:0}
-.frame.embedded{height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
+.frame.embedded:not(.full){height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
+.frame.full{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;z-index:2147483646;border-radius:0;margin:0;padding:0}
 .bar,.tools,.row,.foot{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .bar{padding:8px;background:var(--paper);border-bottom:1px solid var(--rule);gap:6px}
 .bar .tools{flex:1}
@@ -1151,9 +1151,52 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     reset();
     fit();
   }, "outline");
+  let restoreFullscreen;
+  function raiseLayer(element2) {
+    if (typeof element2.showPopover !== "function") return () => {
+    };
+    element2.setAttribute("popover", "manual");
+    try {
+      element2.showPopover();
+    } catch {
+      element2.removeAttribute("popover");
+      return () => {
+      };
+    }
+    return () => {
+      if (element2.isConnected && element2.matches(":popover-open")) element2.hidePopover();
+      element2.removeAttribute("popover");
+    };
+  }
   function expand() {
-    frame.classList.toggle("full");
-    full.textContent = frame.classList.contains("full") ? "退出" : "全屏";
+    if (restoreFullscreen) {
+      restoreFullscreen();
+    } else {
+      const owner = frame.ownerDocument.defaultView?.frameElement;
+      let restoreOwner;
+      if (owner?.matches("iframe[data-uos-author-frame],iframe[data-uos-frame],iframe[data-uos-workshop-frame]")) {
+        const previousStyle = owner.style.cssText;
+        owner.dataset.uosGraphFullscreen = "";
+        owner.style.cssText += ";position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;clip-path:none!important;z-index:2147483646!important";
+        const lowerOwner = raiseLayer(owner);
+        restoreOwner = () => {
+          lowerOwner();
+          owner.style.cssText = previousStyle;
+          delete owner.dataset.uosGraphFullscreen;
+        };
+      }
+      frame.classList.add("full");
+      const lowerFrame = raiseLayer(frame);
+      full.textContent = "退出";
+      restoreFullscreen = () => {
+        lowerFrame();
+        frame.classList.remove("full");
+        full.textContent = "全屏";
+        restoreOwner?.();
+        restoreFullscreen = null;
+      };
+    }
+    full.focus({ preventScroll: true });
     view.requestAnimationFrame(fit);
   }
   const full = button("全屏", expand);
@@ -1175,10 +1218,11 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   frame.append(bar, stage, footer, drawer);
   shadow.append(element("style", "", canvasStyle), frame);
   frame.onkeydown = (e) => {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && (!drawer.hidden || linking || restoreFullscreen)) {
+      e.preventDefault();
       e.stopPropagation();
       if (!drawer.hidden || linking) reset();
-      else if (frame.classList.contains("full")) expand();
+      else expand();
     }
   };
   host.updateOpenings = (next) => {
@@ -1196,6 +1240,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   });
   observer.observe(stage);
   host.dispose = () => {
+    restoreFullscreen?.();
     observer.disconnect();
     backdrop.replaceChildren();
   };
@@ -10731,6 +10776,7 @@ function createAuthorMenu({ doc, host, helper, getContext, authorHtml: authorHtm
     head.append(title, close);
     const frame = el("iframe");
     frame.title = "开场白选择器作者界面";
+    frame.dataset.uosWorkshopFrame = "";
     frame.style.cssText = "flex:1;min-height:0;width:100%;border:0;background:transparent;pointer-events:auto!important";
     overlay.append(head, frame);
     doc.body.append(overlay);
@@ -11003,7 +11049,7 @@ function mountAuthorSelector(startDocument = document, helperApi, { showSetupHin
       root.__uosHostDocument = doc;
       if (!mountInDocument(frameDoc, helper, { backgroundService })) throw Error("选择页未挂载");
       const fitFrame = () => {
-        if (!frame.isConnected) return;
+        if (!frame.isConnected || frame.hasAttribute("data-uos-graph-fullscreen")) return;
         const height = Math.ceil(root.getBoundingClientRect().height + 4);
         frame.style.height = `${Math.max(420, height)}px`;
       };
