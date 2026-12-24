@@ -4,6 +4,7 @@ export const canvasStyle=`
 [hidden]{display:none!important}
 .frame{position:relative;isolation:isolate;background:var(--base);border:1px solid var(--rule);border-radius:15px;overflow:hidden;display:flex;flex-direction:column;height:clamp(400px,66dvh,780px);margin:8px 0;color:var(--ink)}
 .frame.full{position:fixed;inset:0;height:100dvh;z-index:2147483646;border-radius:0;margin:0}
+.frame.embedded{height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
 .bar,.tools,.row,.foot{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .bar{padding:8px;background:var(--paper);border-bottom:1px solid var(--rule);gap:6px}
 .bar .tools{flex:1}

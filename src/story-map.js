@@ -29,26 +29,32 @@ export function mapOpenings(items) {
   return new Map(items.flatMap((item,i) => keys[i] ? [[keys[i],item]] : []));
 }
 
-export function mapEntry({el,className,map,items,preview}) {
+export function mapEntry({el,className='',map,items,preview,presentation='toggle',compact=false}) {
   const wrap=el('div','uos-map-entry');
+  const createBoard=pool=>createCanvas({doc:wrap.ownerDocument,map,openings:mapOpenings(pool),
+    preview:(item,trigger)=>preview(item.id,trigger,pool),compact});
+  if(presentation==='embedded'){
+    const board=createBoard(items());
+    wrap.append(board);
+    wrap.dispose=()=>board.dispose?.();
+    return wrap;
+  }
   const caption='故事图谱';
   const button=el('button',className+' uos-story-map-trigger',caption+'　查看');
   button.type='button';
   button.setAttribute('aria-expanded','false');
   let board;
   button.onclick=()=>{
-    if (board) {
-      board.remove();
-      board=null;
-    } else {
-      const pool=items();
-      board=createCanvas({doc:wrap.ownerDocument,map,openings:mapOpenings(pool),
-        preview:(item,trigger)=>preview(item.id,trigger,pool)});
+    if(board){
+      board.dispose?.();board.remove();board=null;
+    }else{
+      board=createBoard(items());
       wrap.append(board);
     }
     button.setAttribute('aria-expanded',String(!!board));
     button.textContent=caption+(board?'　收起':'　查看');
   };
   wrap.append(button);
+  wrap.dispose=()=>{if(board){board.dispose?.();board.remove();board=null}};
   return wrap;
 }

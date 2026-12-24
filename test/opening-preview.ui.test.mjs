@@ -20,11 +20,25 @@ try{
  },moduleUrl);
  await page.locator('.uos-user-trigger').click();const player=page.locator('.uos-user-panel');
   const preview=page.locator('.uos-opening-preview');
-  // Story-map zoom is button-driven on desktop and mobile.
+  // The opening display switch replaces the card list with a full graph view.
   await page.setViewportSize({width:375,height:812});
-  await player.locator('.uos-story-map-trigger').click();
+  const modeSwitch=player.locator('.uos-display-mode');
+  assert.equal(await modeSwitch.count(),1);
+  const cardMode=player.getByRole('button',{name:'卡片模式',exact:true});
+  const graphMode=player.getByRole('button',{name:'图谱模式',exact:true});
+  assert.equal(await cardMode.getAttribute('aria-pressed'),'true');
+  const switchSizes=await modeSwitch.locator('button').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().height));
+  assert.ok(switchSizes.every(height=>height>=44));
+  await graphMode.click();
+  assert.equal(await modeSwitch.getAttribute('data-mode'),'map');
+  assert.equal(await graphMode.getAttribute('aria-pressed'),'true');
+  assert.equal(await player.locator('.uos-user-search').isVisible(),false);
+  assert.equal(await player.locator('.uos-user-list').isVisible(),false);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('uos_player_display_mode_preview.png')),'map');
   const mapHost=player.locator('.uos-map-entry > div'),stage=mapHost.locator('.stage'),world=mapHost.locator('.world');
+  assert.equal(await mapHost.evaluate(el=>el.shadowRoot.querySelector('.frame').classList.contains('embedded')),true);
   await page.waitForFunction(el=>Boolean(el.shadowRoot?.querySelector('.world')?.style.transform),await mapHost.elementHandle());
+  assert.equal(await mapHost.locator('.node').count(),2);
   const beforeWheel=await world.evaluate(el=>el.style.transform);
   const wheelPrevented=await stage.evaluate(el=>{const event=new WheelEvent('wheel',{deltaY:-500,bubbles:true,cancelable:true});el.dispatchEvent(event);return event.defaultPrevented});
   assert.equal(wheelPrevented,false);assert.equal(await world.evaluate(el=>el.style.transform),beforeWheel);
@@ -41,7 +55,11 @@ try{
   assert.ok(zoomSize.width>=44&&zoomSize.height>=44);await zoomButton.click();
   assert.notEqual(await world.evaluate(el=>el.style.transform),beforeWheel);
   await mapHost.getByRole('button',{name:'全图'}).click();
-  await player.locator('.uos-story-map-trigger').click();
+  await cardMode.click();
+  assert.equal(await modeSwitch.getAttribute('data-mode'),'cards');
+  assert.equal(await player.locator('.uos-user-list').isVisible(),true);
+  assert.equal(await mapHost.isVisible(),false);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('uos_player_display_mode_preview.png')),'cards');
   await page.setViewportSize({width:1280,height:850});
  // Simulate a host theme overriding generic button appearance.
  await page.addStyleTag({content:'button{background:#999!important;color:#000!important;border-radius:0!important;border:2px dotted #888!important;margin:5px 0}'});

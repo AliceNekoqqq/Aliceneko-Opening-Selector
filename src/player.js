@@ -262,6 +262,7 @@ dialog.uos-user-overlay::backdrop{background:transparent}
 
 
 `;
+const DISPLAY_MODE_CSS=".uos-user-panel [hidden]{display:none!important}\n.uos-display-mode{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,340px);min-height:52px;margin:0 auto 12px;padding:4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,var(--bg));box-shadow:inset 0 1px 3px #0002}\n.uos-display-mode::before{content:\"\";position:absolute;z-index:0;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:999px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 82%,white),var(--accent));box-shadow:0 2px 10px color-mix(in srgb,var(--accent) 30%,transparent);transition:transform .24s cubic-bezier(.2,.8,.2,1)}\n.uos-display-mode[data-mode=map]::before{transform:translateX(100%)}\n.uos-display-mode-option{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;padding:7px 10px;border:0!important;border-radius:999px;background:transparent!important;color:var(--muted)!important;font:600 13px/1.2 system-ui,sans-serif!important;white-space:nowrap;cursor:pointer;transition:color .2s}\n.uos-display-mode-option[aria-pressed=true]{color:var(--bg)!important}\n.uos-display-mode-option:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}\n.uos-display-mode-icon{font-size:16px;line-height:1}\n.uos-user-panel[data-display-mode=map] .uos-user-search,.uos-user-panel[data-display-mode=map] .uos-user-results,.uos-user-panel[data-display-mode=map] .uos-user-list{display:none!important}\n.uos-map-entry{min-width:0;width:100%}\n@media(prefers-reduced-motion:reduce){.uos-display-mode::before,.uos-display-mode-option{transition:none}}";
 const PLAYER_BRAND_SETTINGS_CSS=`
 .uos-user-brand-visibility{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .uos-user-brand-visibility-title{color:var(--text);font-size:13px;font-weight:600}
@@ -327,7 +328,7 @@ export function mountPlayerSelector(startDocument=document,helperApi,{background
   const helper=helperApi||host.TavernHelper||host;
   const readWorldbookPeople=createWorldbookPeopleReader(()=>[helperApi,startDocument?.defaultView?.TavernHelper,startDocument?.defaultView,host.TavernHelper,host]);
   const worldbookPresetManager=createWorldbookPresetManager(()=>[helperApi,startDocument?.defaultView?.TavernHelper,startDocument?.defaultView,host.TavernHelper,host],()=>{const context=host.SillyTavern?.getContext?.();return context?.characters?.[context.characterId]});
-  const style=doc.createElement('style');style.dataset.uosUserStyle='';style.textContent=CSS+BRAND_CSS+PLAYER_BRAND_SETTINGS_CSS+defaultCoverStyles('.uos-user-panel')+OPENING_LAYOUT_CSS+OPENING_CATEGORY_CSS+OPENING_ACTION_CSS+OPENING_FAVORITES_CSS+BLIND_BOX_CONTROL_CSS+'\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}';(doc.head||doc.documentElement).append(style);
+  const style=doc.createElement('style');style.dataset.uosUserStyle='';style.textContent=CSS+DISPLAY_MODE_CSS+BRAND_CSS+PLAYER_BRAND_SETTINGS_CSS+defaultCoverStyles('.uos-user-panel')+OPENING_LAYOUT_CSS+OPENING_CATEGORY_CSS+OPENING_ACTION_CSS+OPENING_FAVORITES_CSS+BLIND_BOX_CONTROL_CSS+'\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}';(doc.head||doc.documentElement).append(style);
   let trigger=null,triggerDrag=null,stopTriggerBrand=()=>{},triggerCount=null,panelSession=null,updating=false;
   const el=(tag,className,text)=>{const node=doc.createElement(tag);node.className=className;if(text!=null)node.textContent=String(text);return node};
   const state=()=>readPlayerState(host.SillyTavern?.getContext?.(),helper);
@@ -545,6 +546,42 @@ export function mountPlayerSelector(startDocument=document,helperApi,{background
     };
     const search=el('div','uos-user-search'),query=el('input'),person=el('select');query.type='search';query.placeholder='搜索标题、人物或开场正文';query.setAttribute('aria-label','搜索开场');person.setAttribute('aria-label','按人物筛选');search.append(query,person);
     const results=el('p','uos-user-results');results.setAttribute('role','status');
+    const map=normalizeMap(authorConfig.storyMap);
+    const displayModeKey='uos_player_display_mode_'+snapshot.avatar;
+    let displayMode='cards',mapView=null;
+    if(map.nodes.length)try{const saved=host.localStorage.getItem(displayModeKey);if(saved==='cards'||saved==='map')displayMode=saved}catch{}
+    panel.dataset.displayMode=map.nodes.length?displayMode:'cards';
+    const modeSwitch=map.nodes.length?el('div','uos-display-mode'):null;
+    let cardModeButton=null,graphModeButton=null;
+    if(modeSwitch){
+      modeSwitch.dataset.mode=displayMode;
+      modeSwitch.setAttribute('role','group');
+      modeSwitch.setAttribute('aria-label','开场展示模式');
+      const makeModeButton=(mode,glyph,label)=>{
+        const button=el('button','uos-display-mode-option');
+        button.type='button';button.dataset.mode=mode;
+        button.setAttribute('aria-pressed',String(displayMode===mode));
+        const icon=el('span','uos-display-mode-icon',glyph);icon.setAttribute('aria-hidden','true');
+        button.append(icon,doc.createTextNode(label));
+        button.onclick=()=>setDisplayMode(mode);
+        return button;
+      };
+      cardModeButton=makeModeButton('cards','▤','卡片模式');
+      graphModeButton=makeModeButton('map','⌘','图谱模式');
+      modeSwitch.append(cardModeButton,graphModeButton);
+    }
+    function setDisplayMode(mode,persist=true){
+      if(!modeSwitch)return;
+      displayMode=mode==='map'?'map':'cards';
+      const graph=displayMode==='map';
+      panel.dataset.displayMode=displayMode;modeSwitch.dataset.mode=displayMode;
+      cardModeButton.setAttribute('aria-pressed',String(!graph));
+      graphModeButton.setAttribute('aria-pressed',String(graph));
+      search.hidden=graph;results.hidden=graph;list.hidden=graph;
+      if(mapView)mapView.hidden=!graph;
+      if(persist)try{host.localStorage.setItem(displayModeKey,displayMode)}catch{}
+    }
+    if(modeSwitch)setDisplayMode(displayMode,false);
     const categories=createOpeningCategoryFilters({el,onChange:()=>renderCards()});search.append(categories.element);
     const favoritesStore=createOpeningFavorites(host,snapshot.avatar);
     const favoriteUI=createOpeningFavoritesUI({el,store:favoritesStore,onChange:()=>renderCards(),
@@ -605,10 +642,14 @@ export function mountPlayerSelector(startDocument=document,helperApi,{background
     const appearanceHeading=[...settings.querySelectorAll('h3')].find(node=>node.textContent==='界面外观');moduleHelp.attach(appearanceHeading,'appearance');
     const welcome=createMascotNote(el,'welcome','按需要展开一项设置，修改后使用该项的保存按钮。');
     settings.querySelector('.uos-user-settings-intro').replaceWith(welcome.element);session.own(welcome.dispose);
-    panel.append(head,tools,settings,search,results,list,status,mark);
-    const map=normalizeMap(authorConfig.storyMap);
-    if(map.nodes.length)search.before(mapEntry({el,className:'uos-user-preview-button',map,
-      items:()=>allDrawItems,preview:(id,button,pool)=>openingPreview.open(id,button,pool)}));
+    if(map.nodes.length){
+      mapView=mapEntry({el,className:'uos-user-preview-button',map,items:()=>allDrawItems,
+        preview:(id,button,pool)=>openingPreview.open(id,button,pool),presentation:'embedded',compact:true});
+      mapView.hidden=displayMode!=='map';
+      mapView.setAttribute('role','region');mapView.setAttribute('aria-label','故事图谱');
+      session.own(()=>mapView?.dispose?.());
+    }
+    panel.append(head,tools,settings);if(modeSwitch)panel.append(modeSwitch);panel.append(search,results);if(mapView)panel.append(mapView);panel.append(list,status,mark);
     if(authorConfig.design)session.own(mountDesign(panel,authorConfig.design,host,snapshot.avatar,tools,el,'uos-user-preview-button'));
     overlay.append(panel);(doc.body||doc.documentElement).append(overlay);
     const stopBrandImages=bindBrandImages(panel);session.own(stopBrandImages);

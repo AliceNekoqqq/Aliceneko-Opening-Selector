@@ -303,7 +303,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
       clearDesign?.();
       lastDesign=config.design;
       clearDesign=mountDesign(root,config.design,host,previewAvatar,root.querySelector('.uos-actions'),el,'uos-icon');
-      root.querySelector('.uos-map-entry')?.remove();
+      const oldMapEntry=root.querySelector('.uos-map-entry');oldMapEntry?.dispose?.();oldMapEntry?.remove();
       if(config.storyMap.nodes.length){
         const entry=mapEntry({el,className:'uos-icon',map:config.storyMap,items:()=>allDrawItems,
           preview:(id,button,pool)=>{if(!activePopup)openingPreview.open(id,button,pool)}});

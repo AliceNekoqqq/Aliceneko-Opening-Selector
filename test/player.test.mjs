@@ -79,7 +79,7 @@ assert.deepEqual(unsavedPlayerGroups({people:'规则'},{people:'规则'}),[]);
 const promptSource=fs.readFileSync('src/player-draft-guard.js','utf8');
 for(const action of ['保存到本机并关闭','保存到角色卡并关闭','放弃更改并关闭','继续编辑'])assert.ok(promptSource.includes(action),action);
 assert.match(playerSource,/\.uos-user-background\{[^}]*background-size:cover/);
-for(const feature of ['uos-user-search','修正标题和登场人物','排除标题中的 <字段>','自定义开场标签','预览完整正文','data-number','THEME_CAPTIONS','THEME_BACKGROUND_IMAGES','uos-user-background'])assert.ok(playerSource.includes(feature),feature);
+for(const feature of ['uos-user-search','uos-display-mode','uos_player_display_mode_','presentation:\'embedded\'','data-display-mode=map','修正标题和登场人物','排除标题中的 <字段>','自定义开场标签','预览完整正文','data-number','THEME_CAPTIONS','THEME_BACKGROUND_IMAGES','uos-user-background'])assert.ok(playerSource.includes(feature),feature);
 
 const oldBody='<SceneInfo>地点：车站</SceneInfo>\n<content>她走到站台。</content>';
 const oldPlain=oldBody.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();

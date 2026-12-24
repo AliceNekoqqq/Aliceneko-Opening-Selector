@@ -1,7 +1,7 @@
 import {arrange,bounds,routes} from './map-layout.js';
 import {canvasStyle} from './map-style.js';
 
-export function createCanvas({doc,map,openings,editable=false,changed=()=>{},preview}) {
+export function createCanvas({doc,map,openings,editable=false,changed=()=>{},preview,compact=false}) {
   const host=doc.createElement('div');
   const shadow=host.attachShadow({mode:'open'});
   const view=doc.defaultView;
@@ -26,6 +26,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     return el;
   }
   const frame=element('div','frame'),bar=element('div','bar'),tools=element('div','tools');
+  frame.classList.toggle('embedded',compact);
   const stage=element('div','stage'),world=element('div','world'),drawer=element('div','drawer');
   const footer=element('div','foot'),hint=element('span','hint'),zoom=element('span','zoom');
   const empty=element('div','empty','从「＋ 开场」或「＋ 节点」开始');
@@ -387,7 +388,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     }
   }
   function options(){
-    reset();panel('画布设置');textField('入口名称',map,'title','关系图');
+    reset();panel('画布设置');textField('入口名称',map,'title','故事图谱');
     picture(map,'background','独立背景');
   }
   const toggle=button('玩家预览',()=>{
@@ -405,7 +406,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     tools.append(button('＋ 开场',picker,'primary'),button('＋ 节点',()=>addNodes(['']),'outline'),
       linkTool,button('整理',organize),back,forward,button('设置',options));
     bar.append(tools,toggle);
-  }else bar.append(element('strong','',map.title||'关系图'));
+  }else bar.append(element('strong','',map.title||'故事图谱'));
   bar.append(full);
   footer.append(hint,button('−',()=>magnify(0.82),'','缩小'),zoom,button('＋',()=>magnify(1.22),'','放大'),button('全图',fit,'outline'));
   stage.append(world,empty);frame.append(bar,stage,footer,drawer);
@@ -422,6 +423,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
   close();historyState();paint();
   const observer=new view.ResizeObserver(()=>{if(firstFit||fitted)fit()});
   observer.observe(stage);
+  host.dispose=()=>observer.disconnect();
   view.requestAnimationFrame(fit);
   return host;
 }

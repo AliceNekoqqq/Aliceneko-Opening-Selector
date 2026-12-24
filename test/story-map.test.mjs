@@ -46,3 +46,13 @@ test('story-map zoom is button-driven and touch controls remain usable on phones
   assert.match(canvasSource,/button\('＋',\(\)=>magnify\(1\.22\)/);
   assert.match(canvasStyle,/@container\(max-width:580px\)\{[\s\S]*?\.foot button\{min-width:44px;min-height:44px/);
 });
+
+const storyMapSource=fs.readFileSync(new URL('../src/story-map.js',import.meta.url),'utf8');
+test('player story-map mode embeds the graph while author entry remains optional',()=>{
+  assert.match(storyMapSource,/presentation==='embedded'/);
+  assert.match(storyMapSource,/uos-story-map-trigger/);
+  assert.match(storyMapSource,/wrap\.append\(board\)/);
+  assert.match(storyMapSource,/wrap\.dispose=\(\)=>board\.dispose/);
+  assert.match(canvasSource,/frame\.classList\.toggle\('embedded',compact\)/);
+  assert.match(canvasStyle,/\.frame\.embedded\{height:clamp\(240px,42dvh,520px\)/);
+});
