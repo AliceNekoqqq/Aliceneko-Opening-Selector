@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.0-beta.8" : "development";
+var RUNTIME_VERSION = true ? "1.1.0-beta.9" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -375,10 +375,10 @@ var canvasStyle = `
 .frame::after{content:"";position:absolute;inset:5px;z-index:2;pointer-events:none;border:1px solid color-mix(in srgb,var(--tone) 17%,transparent);border-radius:inherit}
 .bar,.stage,.foot{position:relative;z-index:1}
 .drawer{z-index:5}
-.frame.embedded:not(.full){height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
-.frame.full{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;z-index:2147483646;border-radius:0;margin:0;padding:0}
+.frame.embedded{height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
 .bar,.tools,.row,.foot{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .bar{padding:8px;background:var(--paper);border-bottom:1px solid var(--rule);gap:6px}
+.bar>strong{padding-inline:4px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 .bar .tools{flex:1}
 button,input,select{font:inherit;color:inherit;min-width:0}
 button{background:transparent;border:1px solid transparent;border-radius:8px;min-height:34px;padding:5px 9px;cursor:pointer;white-space:nowrap}
@@ -420,6 +420,7 @@ svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
 .dim{opacity:.22}
 .foot{border-top:1px solid var(--rule);padding:6px 10px;background:var(--paper);font-size:13px}.foot button{min-width:40px;min-height:40px}
 .hint{flex:1;color:var(--muted,var(--ink));min-width:90px;overflow-wrap:anywhere}
+.zoom-tools{display:flex;align-items:center;gap:3px;margin-inline-start:auto}
 .zoom{font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
 .drawer{position:absolute;right:10px;top:64px;width:min(266px,calc(100% - 20px));max-height:calc(100% - 122px);overflow:auto;overscroll-behavior:contain;padding:14px;border-radius:12px;border:1px solid var(--rule);background:var(--paper);box-shadow:0 10px 30px #0004;display:grid;gap:10px;z-index:4}
 .drawer .row{justify-content:space-between}
@@ -440,7 +441,7 @@ input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
 .body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;max-height:35dvh;overflow:auto}
 .empty{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none;color:var(--muted)}
 @container(min-width:581px){
-.frame.embedded:not(.full){height:clamp(420px,50cqw,570px)}
+.frame.embedded{height:clamp(420px,50cqw,570px)}
 }
 @container(max-width:580px){
 .map-backdrop img{object-position:center 30%}
@@ -960,7 +961,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     stage.style.backgroundSize = map.background ? "cover" : "";
     syncThemeBackground();
     linkTool.setAttribute("aria-pressed", String(linking));
-    hint.textContent = linking ? source ? "选择终点" : "选择起点，再选择终点" : editing ? "拖动节点排版，拖动圆点连线 · 按钮缩放" : "拖动画布浏览 · 按钮缩放 · 实线可预览 · 虚线仅说明";
+    hint.textContent = linking ? source ? "选择终点" : "选择起点，再选择终点" : editing ? "拖动节点排版，拖动圆点连线" : "拖动画布 · 点击实线节点预览";
     const lines = svg("svg", { "aria-hidden": "true" }, world);
     const focus = source || selection;
     const related = /* @__PURE__ */ new Set();
@@ -1154,55 +1155,6 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     reset();
     fit();
   }, "outline");
-  let restoreFullscreen;
-  function raiseLayer(element2) {
-    if (typeof element2.showPopover !== "function") return () => {
-    };
-    element2.setAttribute("popover", "manual");
-    try {
-      element2.showPopover();
-    } catch {
-      element2.removeAttribute("popover");
-      return () => {
-      };
-    }
-    return () => {
-      if (element2.isConnected && element2.matches(":popover-open")) element2.hidePopover();
-      element2.removeAttribute("popover");
-    };
-  }
-  function expand() {
-    if (restoreFullscreen) {
-      restoreFullscreen();
-    } else {
-      const owner = frame.ownerDocument.defaultView?.frameElement;
-      let restoreOwner;
-      if (owner?.matches("iframe[data-uos-author-frame],iframe[data-uos-frame],iframe[data-uos-workshop-frame]")) {
-        const previousStyle = owner.style.cssText;
-        owner.dataset.uosGraphFullscreen = "";
-        owner.style.cssText += ";position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;clip-path:none!important;z-index:2147483646!important";
-        const lowerOwner = raiseLayer(owner);
-        restoreOwner = () => {
-          lowerOwner();
-          owner.style.cssText = previousStyle;
-          delete owner.dataset.uosGraphFullscreen;
-        };
-      }
-      frame.classList.add("full");
-      const lowerFrame = raiseLayer(frame);
-      full.textContent = "退出";
-      restoreFullscreen = () => {
-        lowerFrame();
-        frame.classList.remove("full");
-        full.textContent = "全屏";
-        restoreOwner?.();
-        restoreFullscreen = null;
-      };
-    }
-    full.focus({ preventScroll: true });
-    view.requestAnimationFrame(fit);
-  }
-  const full = button("全屏", expand);
   if (editable) {
     tools.append(
       button("＋ 开场", picker, "primary"),
@@ -1215,17 +1167,19 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     );
     bar.append(tools, toggle);
   } else bar.append(element("strong", "", map.title || "故事图谱"));
-  bar.append(full);
-  footer.append(hint, button("−", () => magnify(0.82), "", "缩小"), zoom, button("＋", () => magnify(1.22), "", "放大"), button("全图", fit, "outline"));
+  const zoomTools = element("div", "zoom-tools");
+  zoomTools.setAttribute("role", "group");
+  zoomTools.setAttribute("aria-label", "图谱缩放");
+  zoomTools.append(button("−", () => magnify(0.82), "", "缩小"), zoom, button("＋", () => magnify(1.22), "", "放大"), button("全图", fit, "outline"));
+  footer.append(hint, zoomTools);
   stage.append(backdrop, world, empty);
   frame.append(bar, stage, footer, drawer);
   shadow.append(element("style", "", canvasStyle), frame);
   frame.onkeydown = (e) => {
-    if (e.key === "Escape" && (!drawer.hidden || linking || restoreFullscreen)) {
+    if (e.key === "Escape" && (!drawer.hidden || linking)) {
       e.preventDefault();
       e.stopPropagation();
-      if (!drawer.hidden || linking) reset();
-      else expand();
+      reset();
     }
   };
   host.updateOpenings = (next) => {
@@ -1243,7 +1197,6 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   });
   observer.observe(stage);
   host.dispose = () => {
-    restoreFullscreen?.();
     observer.disconnect();
     backdrop.replaceChildren();
   };
@@ -10780,7 +10733,6 @@ function createAuthorMenu({ doc, host, helper, getContext, authorHtml: authorHtm
     head.append(title, close);
     const frame = el("iframe");
     frame.title = "开场白选择器作者界面";
-    frame.dataset.uosWorkshopFrame = "";
     frame.style.cssText = "flex:1;min-height:0;width:100%;border:0;background:transparent;pointer-events:auto!important";
     overlay.append(head, frame);
     doc.body.append(overlay);
@@ -11053,7 +11005,7 @@ function mountAuthorSelector(startDocument = document, helperApi, { showSetupHin
       root.__uosHostDocument = doc;
       if (!mountInDocument(frameDoc, helper, { backgroundService })) throw Error("选择页未挂载");
       const fitFrame = () => {
-        if (!frame.isConnected || frame.hasAttribute("data-uos-graph-fullscreen")) return;
+        if (!frame.isConnected) return;
         const height = Math.ceil(root.getBoundingClientRect().height + 4);
         frame.style.height = `${Math.max(420, height)}px`;
       };
