@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.0-beta.2" : "development";
+var RUNTIME_VERSION = true ? "1.1.0-beta.3" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -1030,6 +1030,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     reset();
     view.requestAnimationFrame(fit);
   };
+  host.refresh = () => view.requestAnimationFrame(fit);
   if (map.nodes.some((n) => !Number.isFinite(n.x) || !Number.isFinite(n.y))) arrange(map.nodes, map.links);
   close();
   historyState();
@@ -1089,6 +1090,8 @@ function mapEntry({ el, className = "", map, items, preview, presentation = "tog
   if (presentation === "embedded") {
     const board2 = createBoard(items());
     wrap.append(board2);
+    wrap.updateOpenings = (next) => board2.updateOpenings?.(mapOpenings(next));
+    wrap.refresh = () => board2.refresh?.();
     wrap.dispose = () => board2.dispose?.();
     return wrap;
   }
@@ -8649,6 +8652,19 @@ var AUTHOR_CSS = `:root{color-scheme:dark;font-family:system-ui,"Noto Sans SC",s
 @media(max-width:600px){.uos-map-entry{width:100%}.uos-story-map-trigger{width:100%;justify-content:center}}
 @media(max-width:520px){.uos-settings-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.uos-settings-views button{font-size:14px;padding:6px}}
 
+/* Card / story-map display mode on the author opening page. */
+.uos .uos-display-mode{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,360px);min-height:54px;margin:0 auto 18px;padding:4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 88%,var(--bg));box-shadow:inset 0 1px 3px #0003}
+.uos .uos-display-mode:before{content:"";position:absolute;z-index:0;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:999px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 82%,white),var(--accent));box-shadow:0 2px 12px color-mix(in srgb,var(--accent) 30%,transparent);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+.uos .uos-display-mode[data-mode=map]:before{transform:translateX(100%)}
+.uos .uos-display-mode-option{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:7px 12px;border:0!important;border-radius:999px;background:transparent!important;color:var(--muted)!important;font:650 13px/1.2 system-ui,sans-serif!important;white-space:nowrap;cursor:pointer;transition:color .2s}
+.uos .uos-display-mode-option[aria-pressed=true]{color:var(--bg)!important}
+.uos .uos-display-mode-option:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
+.uos .uos-display-mode-icon{font-size:16px;line-height:1}
+.uos[data-display-mode=map] .uos-search,.uos[data-display-mode=map] .uos-results,.uos[data-display-mode=map] [data-grid]{display:none!important}
+.uos .uos-map-entry{width:100%;min-width:0}
+@media(max-width:600px){.uos .uos-display-mode{width:100%;margin-bottom:14px}.uos .uos-display-mode-option{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.uos .uos-display-mode:before,.uos .uos-display-mode-option{transition:none}}
+
 
 .uos[data-layout=gallery] .uos-grid,.uos-user-panel[data-layout=gallery] .uos-user-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));align-items:start}
 .uos[data-layout=gallery] .uos-card-shell .uos-cover{height:auto;aspect-ratio:16/9}
@@ -9161,13 +9177,14 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
   }, cancelPresetDelete = () => {
   };
   const worldbookRequests = createLatestRequest();
-  let clearDesign, lastDesign;
+  let clearDesign, lastDesign, lastStoryMap, authorMapView = null, authorModeSwitch = null;
   let previewItems = [], allDrawItems = [];
   moduleHelp = createModuleHelp({ doc, getDialogDocument: (source) => source === doc ? root.__uosHostDocument || host.document || doc : source });
   root.__uosDispose = () => {
     if (disposed) return;
     disposed = true;
     clearDesign?.();
+    authorMapView?.dispose?.();
     activePopup?.dispose();
     closeThemePreviews();
     moduleHelp?.dispose();
@@ -9318,6 +9335,52 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
   });
   const openingGroups = createOpeningGroupRenderer({ el, gridClass: "uos-grid" });
   const previewAvatar = character()?.avatar, previewCharacterId = context()?.characterId;
+  const authorDisplayModeKey = `uos_author_display_mode_${previewAvatar || "current"}`;
+  let authorDisplayMode = "cards";
+  try {
+    const saved = host.localStorage.getItem(authorDisplayModeKey);
+    if (saved === "cards" || saved === "map") authorDisplayMode = saved;
+  } catch {
+  }
+  function setAuthorDisplayMode(mode, persist = true) {
+    authorDisplayMode = mode === "map" ? "map" : "cards";
+    const graph = authorDisplayMode === "map";
+    root.dataset.displayMode = authorDisplayMode;
+    if (authorModeSwitch) {
+      authorModeSwitch.dataset.mode = authorDisplayMode;
+      for (const button of authorModeSwitch.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.mode === authorDisplayMode));
+    }
+    const filters = root.querySelector(".uos-search"), result = root.querySelector(".uos-results"), grid = root.querySelector("[data-grid]");
+    if (filters) filters.hidden = graph;
+    if (result) result.hidden = graph;
+    if (grid) grid.hidden = graph;
+    if (authorMapView) {
+      authorMapView.hidden = !graph;
+      if (graph) authorMapView.refresh?.();
+    }
+    if (persist) try {
+      host.localStorage.setItem(authorDisplayModeKey, authorDisplayMode);
+    } catch {
+    }
+  }
+  function createAuthorDisplaySwitch() {
+    const control = el("div", "uos-display-mode");
+    control.dataset.mode = authorDisplayMode;
+    control.setAttribute("role", "group");
+    control.setAttribute("aria-label", "开场白展示模式");
+    for (const [mode, glyph, label2] of [["cards", "▤", "卡片模式"], ["map", "✧", "图谱模式"]]) {
+      const button = el("button", "uos-display-mode-option");
+      button.type = "button";
+      button.dataset.mode = mode;
+      button.setAttribute("aria-pressed", String(mode === authorDisplayMode));
+      const icon = el("span", "uos-display-mode-icon", glyph);
+      icon.setAttribute("aria-hidden", "true");
+      button.append(icon, doc.createTextNode(label2));
+      button.onclick = () => setAuthorDisplayMode(mode);
+      control.append(button);
+    }
+    return control;
+  }
   const favoritesStore = createOpeningFavorites(host, previewAvatar);
   favoriteUI = createOpeningFavoritesUI({
     el,
@@ -9727,20 +9790,20 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       clearDesign?.();
       lastDesign = config.design;
       clearDesign = mountDesign(root, config.design, host, previewAvatar, root.querySelector(".uos-actions"), el, "uos-icon");
+    }
+    if (lastStoryMap !== config.storyMap) {
+      authorMapView?.dispose?.();
+      authorMapView?.remove();
+      authorMapView = null;
+      authorModeSwitch?.remove();
+      authorModeSwitch = null;
+      lastStoryMap = config.storyMap;
       const oldMapEntry = root.querySelector(".uos-map-entry");
       oldMapEntry?.dispose?.();
       oldMapEntry?.remove();
       if (config.storyMap.nodes.length) {
-        const entry = mapEntry({
-          el,
-          className: "uos-icon",
-          map: config.storyMap,
-          items: () => allDrawItems,
-          preview: (id, button, pool) => {
-            if (!activePopup) openingPreview.open(id, button, pool);
-          }
-        });
-        root.querySelector(".uos-masthead").after(entry);
+        authorModeSwitch = createAuthorDisplaySwitch();
+        root.querySelector(".uos-masthead").after(authorModeSwitch);
       }
     }
     applyBrandVisibility(root, draft?.branding || config.branding);
@@ -9818,6 +9881,26 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       grid.before(result);
     }
     result.textContent = favoriteUI.onlyFavorites() || query || person.value || categoryValues.group !== null || categoryValues.tag ? `找到 ${visible} / ${items.length} 个开场` : `${items.length} 个开场 · 点击卡片进入`;
+    if (config.storyMap.nodes.length) {
+      if (!authorMapView) {
+        authorMapView = mapEntry({
+          el,
+          className: "uos-icon",
+          map: config.storyMap,
+          items: () => allDrawItems,
+          preview: (id, button, pool) => {
+            if (!activePopup) openingPreview.open(id, button, pool);
+          },
+          presentation: "embedded",
+          compact: true
+        });
+        authorMapView.setAttribute("role", "region");
+        authorMapView.setAttribute("aria-label", "故事图谱");
+      }
+      authorMapView.updateOpenings?.(allDrawItems);
+      grid.before(authorMapView);
+      setAuthorDisplayMode(authorDisplayMode, false);
+    } else setAuthorDisplayMode("cards", false);
     if (!visible) grid.append(createMascotNote(el, "search", !items.length ? "还没有备用开场。可以先打开「设置」设计选择页、配置世界书和音乐，再用「生成开场白」创作第一条；也可以在酒馆角色编辑器中手动添加备用开场，保存后新建聊天。" : favoriteUI.onlyFavorites() ? "没有匹配的收藏开场；关闭「只看收藏」，点击卡片旁的 ☆ 添加收藏。" : "没有匹配的开场，请调整关键词或筛选条件。", "uos-search-empty").element);
     renderMusic(config.music);
     const actions = root.querySelector(".uos-actions");
