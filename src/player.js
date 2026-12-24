@@ -28,7 +28,7 @@ import {THEMES,THEME_CAPTIONS} from './themes.js';
 import {clean,excludedTags,narrativeStart,greetingTitle,personAliases,detectGreetingPeople,greetingNames,detectGreetingCollection,isLegacyGeneratedEntry} from './greeting-analysis.js';
 export {clean,excludedTags,narrativeStart,greetingTitle,personAliases,detectGreetingPeople,greetingNames,detectGreetingCollection,isLegacyGeneratedEntry} from './greeting-analysis.js';
 import {defaultCoverStyles} from './default-covers.js';
-import {OPENING_LAYOUTS,openingLayout,applyOpeningCover} from './opening-presentation.js';
+import {OPENING_LAYOUTS,openingLayout,applyOpeningCardCover} from './opening-presentation.js';
 import {OPENING_LAYOUT_CSS} from './opening-layout-styles.js';
 import {createOpeningPreview} from './opening-preview.js';
 import {openingMetadata,matchesOpening} from './opening-categories.js';
@@ -620,7 +620,7 @@ export function mountPlayerSelector(startDocument=document,helperApi,{background
       const categoryValues=categories.values(),filtered=rows.filter(row=>(!favoriteUI.onlyFavorites()||row.favorite)&&matchesOpening(row,{query:query.value,person:person.value,...categoryValues})),visible=filtered.length;
       openingGroups.render(filtered,list,(entry,target)=>{const display=entry;
       const card=el('article','uos-user-card');card.dataset.current=String(entry.index===snapshot.swipeId);card.dataset.number=String(entry.index+1).padStart(2,'0');
-      const illustration=el('div','uos-user-default-cover');illustration.setAttribute('aria-hidden','true');applyOpeningCover(illustration,authorEntries[entry.index],entry.body,entry.index,host);card.append(illustration);
+      const illustration=el('div','uos-user-default-cover');illustration.setAttribute('aria-hidden','true');applyOpeningCardCover(card,illustration,authorEntries[entry.index],entry.body,entry.index,host);card.append(illustration);
       const cardBody=el('div','uos-user-card-body');card.append(cardBody);
       const labelText=el('p','uos-user-description',typeof customLabels[entry.index]==='string'&&customLabels[entry.index]?customLabels[entry.index]:entry.label);
       if(entry.description)labelText.append(doc.createTextNode(` · ${entry.description}`));

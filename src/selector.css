@@ -344,7 +344,7 @@
 
 .uos-card-shell .uos-number{flex:none;white-space:nowrap;max-width:100%}
 @media(max-width:600px){.uos[data-theme] .uos-card-shell .uos-number{font-size:28px;letter-spacing:-.04em}}
-.uos[data-theme] .uos-card-shell .uos-cover.has-image .uos-number{opacity:1;color:#fff;background:#111a20b3;border-radius:6px;padding:5px 9px;font-size:clamp(24px,4vw,32px);line-height:1}
+:is(.uos[data-theme] .uos-card-shell,.uos-card-preview) .uos-cover.has-image .uos-number{opacity:1;color:#fff;background:#15202a;border-radius:6px;padding:5px 9px;font-size:clamp(18px,3vw,26px);line-height:1;text-shadow:none}
 
 /* Clear hierarchy with full information available in the preview. */
 .uos-results{margin:0 0 14px;color:var(--muted);font-size:12px}

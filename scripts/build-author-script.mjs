@@ -23,7 +23,7 @@ function currentBranch(){
 }
 const branch=currentBranch();
 if(branch!==(channel==='preview'?'develop':'main'))throw Error(`${channel} build must run on ${channel==='preview'?'develop':'main'}, current branch: ${branch||'(detached)'}`);
-const version=channel==='preview'?'1.1.0-beta.10':'1.0.23';
+const version=channel==='preview'?'1.1.1-beta.1':'1.1.1';
 const pointerBranch=channel==='preview'?'develop':'main';
 const pointerFile=channel==='preview'?'scripts/runtime-ref-preview.txt':'scripts/runtime-ref.txt';
 const versionPattern=channel==='preview'?String.raw`\d+\.\d+\.\d+-beta\.\d+`:String.raw`\d+\.\d+\.\d+`;
@@ -37,13 +37,9 @@ const versionPattern=channel==='preview'?String.raw`\d+\.\d+\.\d+-beta\.\d+`:Str
   if(!/^[0-9a-f]{40}$/.test(ref))throw Error(`${pointerFile} must contain a commit SHA`);
   const pointerUrls=[
     `https://raw.githubusercontent.com/AliceNekoqqq/Aliceneko-Opening-Selector/${pointerBranch}/${pointerFile}`,
+    `https://raw.githubusercontent.com/AliceNekoqqq/Aliceneko-Opening-Selector/refs/heads/${pointerBranch}/${pointerFile}`,
+    `https://api.github.com/repos/AliceNekoqqq/Aliceneko-Opening-Selector/contents/${pointerFile}?ref=${pointerBranch}`,
   ];
-  if(channel==='preview'){
-    pointerUrls.push(
-      `https://raw.githubusercontent.com/AliceNekoqqq/Aliceneko-Opening-Selector/refs/heads/${pointerBranch}/${pointerFile}`,
-      `https://api.github.com/repos/AliceNekoqqq/Aliceneko-Opening-Selector/contents/${pointerFile}?ref=${pointerBranch}`,
-    );
-  }
   // Keep the remote bootstrap's first known-good runtime fixed across releases.
   // Only runtime-ref advances; this preserves confirmed versions and update prompts.
   const anchorFile=channel==='preview'?'scripts/bootstrap-ref-preview.txt':'scripts/bootstrap-ref.txt';

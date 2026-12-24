@@ -1,5 +1,5 @@
 import {openingFavoriteButton} from './opening-favorites-ui.js';
-import {applyOpeningCover} from './opening-presentation.js';
+import {applyOpeningCardCover} from './opening-presentation.js';
 import {openingTagChips} from './opening-category-ui.js';
 import {decorateOpeningPreviewButton} from './opening-action-styles.js';
 
@@ -8,7 +8,8 @@ export function createAuthorOpeningCard({el,entry,index,body,host,onChoose,onPre
   const names=Array.isArray(entry.names)?entry.names:String(entry.names||'').split(/[、，,\/]/).map(name=>name.trim()).filter(Boolean);
   const shell=el('article','uos-card-shell'),card=el('button','uos-card');card.type='button';card.setAttribute('aria-label',`选择 ${entry.title}`);
   const cover=el('div','uos-cover'),art=el('span','uos-theme-art');art.setAttribute('aria-hidden','true');cover.append(art);
-  applyOpeningCover(cover,entry,body||entry.title,index,host,{shade:true});cover.append(el('span','uos-number',String(index+1).padStart(2,'0')));
+  if(applyOpeningCardCover(card,cover,entry,body||entry.title,index,host,{shade:true}))shell.classList.add('uos-poster-shell');
+  cover.append(el('span','uos-number',String(index+1).padStart(2,'0')));
   const content=el('div','uos-card-body');if(entry.label)content.append(el('span','uos-label',entry.label));content.append(el('strong','',entry.title));
   if(entry.description)content.append(el('div','uos-description',entry.description));
   const chips=openingTagChips(el,entry.tags);if(chips)content.append(chips);
