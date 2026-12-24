@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.0-beta.1" : "development";
+var RUNTIME_VERSION = true ? "1.1.0-beta.2" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -370,6 +370,7 @@ var canvasStyle = `
 [hidden]{display:none!important}
 .frame{position:relative;isolation:isolate;background:var(--base);border:1px solid var(--rule);border-radius:15px;overflow:hidden;display:flex;flex-direction:column;height:clamp(400px,66dvh,780px);margin:8px 0;color:var(--ink)}
 .frame.full{position:fixed;inset:0;height:100dvh;z-index:2147483646;border-radius:0;margin:0}
+.frame.embedded{height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
 .bar,.tools,.row,.foot{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .bar{padding:8px;background:var(--paper);border-bottom:1px solid var(--rule);gap:6px}
 .bar .tools{flex:1}
@@ -442,7 +443,7 @@ input,select{font-size:16px;min-height:42px}
 
 // src/map-canvas.js
 function createCanvas({ doc, map, openings, editable = false, changed = () => {
-}, preview }) {
+}, preview, compact = false }) {
   const host = doc.createElement("div");
   const shadow = host.attachShadow({ mode: "open" });
   const view = doc.defaultView;
@@ -467,6 +468,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     return el;
   }
   const frame = element("div", "frame"), bar = element("div", "bar"), tools = element("div", "tools");
+  frame.classList.toggle("embedded", compact);
   const stage = element("div", "stage"), world = element("div", "world"), drawer = element("div", "drawer");
   const footer = element("div", "foot"), hint = element("span", "hint"), zoom = element("span", "zoom");
   const empty = element("div", "empty", "从「＋ 开场」或「＋ 节点」开始");
@@ -983,7 +985,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   function options() {
     reset();
     panel("画布设置");
-    textField("入口名称", map, "title", "关系图");
+    textField("入口名称", map, "title", "故事图谱");
     picture(map, "background", "独立背景");
   }
   const toggle = button("玩家预览", () => {
@@ -1010,7 +1012,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
       button("设置", options)
     );
     bar.append(tools, toggle);
-  } else bar.append(element("strong", "", map.title || "关系图"));
+  } else bar.append(element("strong", "", map.title || "故事图谱"));
   bar.append(full);
   footer.append(hint, button("−", () => magnify(0.82), "", "缩小"), zoom, button("＋", () => magnify(1.22), "", "放大"), button("全图", fit, "outline"));
   stage.append(world, empty);
@@ -1036,6 +1038,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     if (firstFit || fitted) fit();
   });
   observer.observe(stage);
+  host.dispose = () => observer.disconnect();
   view.requestAnimationFrame(fit);
   return host;
 }
@@ -1074,8 +1077,21 @@ function mapOpenings(items) {
   const keys = openingFavoriteKeys(items.map((item) => item.body));
   return new Map(items.flatMap((item, i) => keys[i] ? [[keys[i], item]] : []));
 }
-function mapEntry({ el, className, map, items, preview }) {
+function mapEntry({ el, className = "", map, items, preview, presentation = "toggle", compact = false }) {
   const wrap = el("div", "uos-map-entry");
+  const createBoard = (pool) => createCanvas({
+    doc: wrap.ownerDocument,
+    map,
+    openings: mapOpenings(pool),
+    preview: (item, trigger) => preview(item.id, trigger, pool),
+    compact
+  });
+  if (presentation === "embedded") {
+    const board2 = createBoard(items());
+    wrap.append(board2);
+    wrap.dispose = () => board2.dispose?.();
+    return wrap;
+  }
   const caption = "故事图谱";
   const button = el("button", className + " uos-story-map-trigger", caption + "　查看");
   button.type = "button";
@@ -1083,22 +1099,24 @@ function mapEntry({ el, className, map, items, preview }) {
   let board;
   button.onclick = () => {
     if (board) {
+      board.dispose?.();
       board.remove();
       board = null;
     } else {
-      const pool = items();
-      board = createCanvas({
-        doc: wrap.ownerDocument,
-        map,
-        openings: mapOpenings(pool),
-        preview: (item, trigger) => preview(item.id, trigger, pool)
-      });
+      board = createBoard(items());
       wrap.append(board);
     }
     button.setAttribute("aria-expanded", String(!!board));
     button.textContent = caption + (board ? "　收起" : "　查看");
   };
   wrap.append(button);
+  wrap.dispose = () => {
+    if (board) {
+      board.dispose?.();
+      board.remove();
+      board = null;
+    }
+  };
   return wrap;
 }
 
@@ -6146,6 +6164,7 @@ dialog.uos-user-overlay::backdrop{background:transparent}
 
 
 `;
+var DISPLAY_MODE_CSS = '.uos-user-panel [hidden]{display:none!important}\n.uos-display-mode{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,340px);min-height:52px;margin:0 auto 12px;padding:4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,var(--bg));box-shadow:inset 0 1px 3px #0002}\n.uos-display-mode::before{content:"";position:absolute;z-index:0;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:999px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 82%,white),var(--accent));box-shadow:0 2px 10px color-mix(in srgb,var(--accent) 30%,transparent);transition:transform .24s cubic-bezier(.2,.8,.2,1)}\n.uos-display-mode[data-mode=map]::before{transform:translateX(100%)}\n.uos-display-mode-option{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;padding:7px 10px;border:0!important;border-radius:999px;background:transparent!important;color:var(--muted)!important;font:600 13px/1.2 system-ui,sans-serif!important;white-space:nowrap;cursor:pointer;transition:color .2s}\n.uos-display-mode-option[aria-pressed=true]{color:var(--bg)!important}\n.uos-display-mode-option:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}\n.uos-display-mode-icon{font-size:16px;line-height:1}\n.uos-user-panel[data-display-mode=map] .uos-user-search,.uos-user-panel[data-display-mode=map] .uos-user-results,.uos-user-panel[data-display-mode=map] .uos-user-list{display:none!important}\n.uos-map-entry{min-width:0;width:100%}\n@media(prefers-reduced-motion:reduce){.uos-display-mode::before,.uos-display-mode-option{transition:none}}';
 var PLAYER_BRAND_SETTINGS_CSS = `
 .uos-user-brand-visibility{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .uos-user-brand-visibility-title{color:var(--text);font-size:13px;font-weight:600}
@@ -6231,7 +6250,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
   });
   const style = doc.createElement("style");
   style.dataset.uosUserStyle = "";
-  style.textContent = CSS5 + BRAND_CSS + PLAYER_BRAND_SETTINGS_CSS + defaultCoverStyles(".uos-user-panel") + OPENING_LAYOUT_CSS + OPENING_CATEGORY_CSS + OPENING_ACTION_CSS + OPENING_FAVORITES_CSS + BLIND_BOX_CONTROL_CSS + "\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}";
+  style.textContent = CSS5 + DISPLAY_MODE_CSS + BRAND_CSS + PLAYER_BRAND_SETTINGS_CSS + defaultCoverStyles(".uos-user-panel") + OPENING_LAYOUT_CSS + OPENING_CATEGORY_CSS + OPENING_ACTION_CSS + OPENING_FAVORITES_CSS + BLIND_BOX_CONTROL_CSS + "\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}";
   (doc.head || doc.documentElement).append(style);
   let trigger = null, triggerDrag = null, stopTriggerBrand = () => {
   }, triggerCount = null, panelSession = null, updating = false;
@@ -6808,6 +6827,54 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     search.append(query, person);
     const results = el("p", "uos-user-results");
     results.setAttribute("role", "status");
+    const map = normalizeMap(authorConfig.storyMap);
+    const displayModeKey = "uos_player_display_mode_" + snapshot.avatar;
+    let displayMode = "cards", mapView = null;
+    if (map.nodes.length) try {
+      const saved = host.localStorage.getItem(displayModeKey);
+      if (saved === "cards" || saved === "map") displayMode = saved;
+    } catch {
+    }
+    panel.dataset.displayMode = map.nodes.length ? displayMode : "cards";
+    const modeSwitch = map.nodes.length ? el("div", "uos-display-mode") : null;
+    let cardModeButton = null, graphModeButton = null;
+    if (modeSwitch) {
+      modeSwitch.dataset.mode = displayMode;
+      modeSwitch.setAttribute("role", "group");
+      modeSwitch.setAttribute("aria-label", "开场展示模式");
+      const makeModeButton = (mode, glyph, label2) => {
+        const button = el("button", "uos-display-mode-option");
+        button.type = "button";
+        button.dataset.mode = mode;
+        button.setAttribute("aria-pressed", String(displayMode === mode));
+        const icon = el("span", "uos-display-mode-icon", glyph);
+        icon.setAttribute("aria-hidden", "true");
+        button.append(icon, doc.createTextNode(label2));
+        button.onclick = () => setDisplayMode(mode);
+        return button;
+      };
+      cardModeButton = makeModeButton("cards", "▤", "卡片模式");
+      graphModeButton = makeModeButton("map", "⌘", "图谱模式");
+      modeSwitch.append(cardModeButton, graphModeButton);
+    }
+    function setDisplayMode(mode, persist = true) {
+      if (!modeSwitch) return;
+      displayMode = mode === "map" ? "map" : "cards";
+      const graph = displayMode === "map";
+      panel.dataset.displayMode = displayMode;
+      modeSwitch.dataset.mode = displayMode;
+      cardModeButton.setAttribute("aria-pressed", String(!graph));
+      graphModeButton.setAttribute("aria-pressed", String(graph));
+      search.hidden = graph;
+      results.hidden = graph;
+      list2.hidden = graph;
+      if (mapView) mapView.hidden = !graph;
+      if (persist) try {
+        host.localStorage.setItem(displayModeKey, displayMode);
+      } catch {
+      }
+    }
+    if (modeSwitch) setDisplayMode(displayMode, false);
     const categories = createOpeningCategoryFilters({ el, onChange: () => renderCards() });
     search.append(categories.element);
     const favoritesStore = createOpeningFavorites(host, snapshot.avatar);
@@ -6945,15 +7012,26 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     const welcome = createMascotNote(el, "welcome", "按需要展开一项设置，修改后使用该项的保存按钮。");
     settings.querySelector(".uos-user-settings-intro").replaceWith(welcome.element);
     session.own(welcome.dispose);
-    panel.append(head, tools, settings, search, results, list2, status, mark);
-    const map = normalizeMap(authorConfig.storyMap);
-    if (map.nodes.length) search.before(mapEntry({
-      el,
-      className: "uos-user-preview-button",
-      map,
-      items: () => allDrawItems,
-      preview: (id, button, pool) => openingPreview.open(id, button, pool)
-    }));
+    if (map.nodes.length) {
+      mapView = mapEntry({
+        el,
+        className: "uos-user-preview-button",
+        map,
+        items: () => allDrawItems,
+        preview: (id, button, pool) => openingPreview.open(id, button, pool),
+        presentation: "embedded",
+        compact: true
+      });
+      mapView.hidden = displayMode !== "map";
+      mapView.setAttribute("role", "region");
+      mapView.setAttribute("aria-label", "故事图谱");
+      session.own(() => mapView?.dispose?.());
+    }
+    panel.append(head, tools, settings);
+    if (modeSwitch) panel.append(modeSwitch);
+    panel.append(search, results);
+    if (mapView) panel.append(mapView);
+    panel.append(list2, status, mark);
     if (authorConfig.design) session.own(mountDesign(panel, authorConfig.design, host, snapshot.avatar, tools, el, "uos-user-preview-button"));
     overlay.append(panel);
     (doc.body || doc.documentElement).append(overlay);
@@ -9649,7 +9727,9 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       clearDesign?.();
       lastDesign = config.design;
       clearDesign = mountDesign(root, config.design, host, previewAvatar, root.querySelector(".uos-actions"), el, "uos-icon");
-      root.querySelector(".uos-map-entry")?.remove();
+      const oldMapEntry = root.querySelector(".uos-map-entry");
+      oldMapEntry?.dispose?.();
+      oldMapEntry?.remove();
       if (config.storyMap.nodes.length) {
         const entry = mapEntry({
           el,
