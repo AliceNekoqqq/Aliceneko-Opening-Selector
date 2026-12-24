@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.0.23" : "development";
+var RUNTIME_VERSION = true ? "1.1.0" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -82,16 +82,16 @@ function createThemeBackgroundService(view, { timeoutMs = 5e3 } = {}) {
   let closed = false;
   function probe(url, job) {
     return new Promise((resolve2) => {
-      let image, timer, settled = false;
+      let image2, timer, settled = false;
       const finish = (ok) => {
         if (settled) return;
         settled = true;
         view.clearTimeout(timer);
-        if (image) {
-          image.onload = null;
-          image.onerror = null;
+        if (image2) {
+          image2.onload = null;
+          image2.onerror = null;
           if (!ok) try {
-            image.src = "";
+            image2.src = "";
           } catch {
           }
         }
@@ -100,11 +100,11 @@ function createThemeBackgroundService(view, { timeoutMs = 5e3 } = {}) {
       };
       job.cancel = () => finish(false);
       try {
-        image = new view.Image();
-        image.onload = () => finish(true);
-        image.onerror = () => finish(false);
+        image2 = new view.Image();
+        image2.onload = () => finish(true);
+        image2.onerror = () => finish(false);
         timer = view.setTimeout(() => finish(false), timeoutMs);
-        image.src = url;
+        image2.src = url;
       } catch {
         finish(false);
       }
@@ -206,6 +206,1383 @@ function createThemeBackgroundController(element, property, view, { timeoutMs = 
   };
 }
 
+// src/opening-favorites.js
+function openingFavoriteKeys(bodies) {
+  const occurrences = /* @__PURE__ */ new Map();
+  return bodies.map((value) => {
+    const body = String(value || "");
+    if (!body) return null;
+    let a = 2166136261, b = 2654435769;
+    for (let i = 0; i < body.length; i++) {
+      const code = body.charCodeAt(i);
+      a = Math.imul(a ^ code, 16777619);
+      b = Math.imul(b ^ code, 2246822507);
+    }
+    const base = (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0") + ":" + body.length;
+    const occurrence = occurrences.get(base) || 0;
+    occurrences.set(base, occurrence + 1);
+    return base + ":" + occurrence;
+  });
+}
+var validKey = (key) => typeof key === "string" && /^[0-9a-f]{16}:\d{1,10}:\d{1,10}$/.test(key);
+function createOpeningFavorites(host, avatar) {
+  const storageKey = avatar ? "uos_favorites_v1_" + encodeURIComponent(String(avatar)) : null;
+  let memory = /* @__PURE__ */ new Set(), lastBodies = [], lastKeys = [];
+  const pending = /* @__PURE__ */ new Map();
+  function snapshot() {
+    try {
+      const raw = storageKey && host?.localStorage?.getItem(storageKey);
+      if (raw != null) {
+        const value = JSON.parse(raw);
+        memory = new Set(value?.version === 1 && Array.isArray(value.keys) ? value.keys.filter(validKey).slice(0, 5e3) : []);
+      }
+    } catch {
+    }
+    for (const [key, selected] of pending) {
+      if (selected) memory.add(key);
+      else memory.delete(key);
+    }
+    return new Set(memory);
+  }
+  return {
+    keys(bodies) {
+      if (bodies.length !== lastBodies.length || bodies.some((body, i) => body !== lastBodies[i])) {
+        lastBodies = bodies.slice();
+        lastKeys = openingFavoriteKeys(bodies);
+      }
+      return lastKeys.slice();
+    },
+    snapshot,
+    toggle(key) {
+      if (!validKey(key)) return { selected: false, persisted: false };
+      const next = snapshot(), selected = !next.has(key);
+      if (selected) next.add(key);
+      else next.delete(key);
+      memory = next;
+      let persisted = false;
+      try {
+        if (storageKey && host?.localStorage) {
+          host.localStorage.setItem(storageKey, JSON.stringify({ version: 1, keys: [...next] }));
+          persisted = true;
+          pending.clear();
+        }
+      } catch {
+      }
+      if (!persisted) pending.set(key, selected);
+      return { selected, persisted };
+    }
+  };
+}
+
+// src/map-layout.js
+var SIZE = { x: 80, y: 44 };
+function arrange(nodes, links, mode = "tree") {
+  var _a;
+  if (!nodes.length) return;
+  const neighbors = new Map(nodes.map((n) => [n.id, []]));
+  const degree = new Map(nodes.map((n) => [n.id, 0]));
+  for (const { from, to } of links) {
+    neighbors.get(from).push(to);
+    degree.set(to, degree.get(to) + 1);
+  }
+  if (mode === "orbit") {
+    const score = (n) => neighbors.get(n.id).length + degree.get(n.id);
+    const center = nodes.reduce((a, b) => score(a) >= score(b) ? a : b);
+    center.x = center.y = 0;
+    const rest = nodes.filter((n) => n !== center);
+    const radius = Math.max(257, rest.length * 214 / (2 * Math.PI));
+    rest.forEach((n, i) => {
+      const angle = i * 2 * Math.PI / rest.length;
+      n.x = Math.round(radius * Math.cos(angle));
+      n.y = Math.round(radius * 0.74 * Math.sin(angle));
+    });
+    return;
+  }
+  const rank = /* @__PURE__ */ new Map(), queue = [];
+  function add(id, level) {
+    if (rank.has(id)) return;
+    rank.set(id, level);
+    queue.push(id);
+  }
+  for (const n of nodes) if (!degree.get(n.id)) add(n.id, 0);
+  let cursor = 0;
+  function drain() {
+    while (cursor < queue.length) {
+      const id = queue[cursor++];
+      for (const child of neighbors.get(id)) add(child, rank.get(id) + 1);
+    }
+  }
+  drain();
+  for (const n of nodes) if (!rank.has(n.id)) {
+    add(n.id, 0);
+    drain();
+  }
+  const levels = [];
+  for (const node of nodes) (levels[_a = rank.get(node.id)] ?? (levels[_a] = [])).push(node);
+  levels.forEach((group, row) => group.forEach((node, column) => {
+    const offset = column - (group.length - 1) / 2;
+    node.x = mode === "timeline" ? row * 316 : offset * 220;
+    node.y = mode === "timeline" ? offset * 144 : row * 188;
+  }));
+}
+function bounds(nodes) {
+  if (!nodes.length) return { x: 0, y: 0, width: 400, height: 300 };
+  const xs = nodes.map((n) => n.x), ys = nodes.map((n) => n.y);
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+  return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left + 208, height: bottom - top + 140 };
+}
+function port(node, control) {
+  const dx = control.x - node.x, dy = control.y - node.y;
+  const scale = 1 / Math.max(Math.abs(dx) / (SIZE.x + 5), Math.abs(dy) / (SIZE.y + 5), 1e-3);
+  return { x: node.x + dx * scale, y: node.y + dy * scale };
+}
+function routes(nodes, links) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const counts = /* @__PURE__ */ new Map(), occupied = [];
+  return links.map((link) => {
+    const a = byId.get(link.from), b = byId.get(link.to);
+    const key = JSON.stringify([a.id, b.id].sort());
+    const index = counts.get(key) || 0;
+    counts.set(key, index + 1);
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const sign = a.id < b.id ? 1 : -1;
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    let result;
+    for (let i = index; i < index + 12; i++) {
+      const bend = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * sign * 108;
+      const c = { x: mid.x - dy / len * bend, y: mid.y + dx / len * bend };
+      const start = port(a, c), end = port(b, c);
+      const x = (start.x + 2 * c.x + end.x) / 4, y = (start.y + 2 * c.y + end.y) / 4;
+      result = { x, y, d: "M " + start.x + " " + start.y + " Q " + c.x + " " + c.y + " " + end.x + " " + end.y };
+      if (occupied.some((p) => Math.abs(x - p.x) < 102 && Math.abs(y - p.y) < 30)) continue;
+      if (nodes.some((n) => Math.abs(x - n.x) < 114 && Math.abs(y - n.y) < 57)) continue;
+      break;
+    }
+    occupied.push(result);
+    return result;
+  });
+}
+
+// src/map-style.js
+var canvasStyle = `
+:host{display:block;min-width:0;container-type:inline-size;color:var(--text,#eef4fa);font:14px/1.5 system-ui,sans-serif;--paper:var(--panel,var(--surface,#172637));--ink:var(--text,#eef4fa);--tone:var(--accent,#f5c885);--rule:var(--line,#495969);--base:var(--bg,#101c29)}
+:host([data-theme=paper]),:host([data-theme=school]){color-scheme:light}
+:host([data-theme=archive]),:host([data-theme=neon]),:host([data-theme=noir]),:host([data-theme=meadow]),:host([data-theme=ancient]),:host([data-theme=starmap]),:host([data-theme=rose]),:host([data-theme=wasteland]),:host([data-theme=deepsea]),:host([data-theme=amber]),:host([data-theme=theatre]),:host([data-theme=lasttrain]),:host([data-theme=aurora]),:host([data-theme=glasshouse]),:host([data-theme=japan]){color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.frame{position:relative;isolation:isolate;background:var(--base);border:1px solid var(--rule);border-radius:15px;overflow:hidden;display:flex;flex-direction:column;height:clamp(400px,66dvh,780px);margin:8px 0;color:var(--ink)}
+.frame::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.7;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--tone) 9%,transparent),transparent 65%)}
+.frame::after{content:"";position:absolute;inset:5px;z-index:2;pointer-events:none;border:1px solid color-mix(in srgb,var(--tone) 17%,transparent);border-radius:inherit}
+.bar,.stage,.foot{position:relative;z-index:1}
+.drawer{z-index:5}
+.frame.full{position:fixed;inset:0;height:100dvh;z-index:2147483646;border-radius:0;margin:0}
+.frame.embedded{height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
+.bar,.tools,.row,.foot{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.bar{padding:8px;background:var(--paper);border-bottom:1px solid var(--rule);gap:6px}
+.bar .tools{flex:1}
+button,input,select{font:inherit;color:inherit;min-width:0}
+button{background:transparent;border:1px solid transparent;border-radius:8px;min-height:34px;padding:5px 9px;cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.36;cursor:default}
+button:enabled:hover,button[aria-pressed=true]{background:color-mix(in srgb,var(--tone) 15%,transparent);border-color:var(--tone)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--tone);outline-offset:1px}
+.primary{background:var(--tone);color:var(--base);font-weight:650}
+button.primary:enabled:hover{background:var(--tone);filter:brightness(1.12)}
+.outline{border-color:var(--rule)}
+.stage{position:relative;overflow:hidden;flex:1;touch-action:none;user-select:none;cursor:grab;background-size:cover;background-position:center}
+.stage.edit{background-image:radial-gradient(circle,var(--rule) .85px,transparent 1px);background-size:20px 20px}
+.stage:active{cursor:grabbing}
+.world{position:absolute;transform-origin:0 0;top:0;left:0;width:0;height:0}
+svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
+.edge{fill:none;stroke-width:1.9;pointer-events:none}
+.hit{stroke:transparent;stroke-width:20;fill:none;cursor:pointer;pointer-events:stroke}
+.node,.caption{position:absolute;transform:translate(-50%,-50%)}
+.node{width:160px;height:88px;border:1.5px solid var(--paint);border-radius:14px;display:flex;align-items:center;gap:9px;padding:10px;background:var(--paper);box-shadow:0 4px 15px #050b161c;text-align:left;white-space:normal;cursor:default;line-height:1.3}
+.node[data-shape=note]{border-radius:5px}
+.node.info{border-style:dashed}
+.node .portrait{flex:0 0 42px;height:54px;border-radius:6px;display:grid;place-items:center;background:color-mix(in srgb,var(--paint) 16%,var(--paper));color:var(--paint);font:bold 22px serif;object-fit:cover;width:42px}
+.node[data-shape=person] .portrait{height:42px;border-radius:50%}
+.copy{min-width:0;display:grid;gap:4px;flex:1}
+.copy>*{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.copy strong{font-size:15px}
+.copy small{font-size:12px;color:var(--muted,var(--ink))}
+.copy .jump{color:var(--paint);font-weight:600}
+.node:enabled:hover{background:var(--paper)}
+.edit .node{cursor:move}
+.node.action{cursor:pointer}
+.node.selected,.node:focus-visible,.node.action:hover{outline:2px solid var(--paint);outline-offset:3px}
+.port{position:absolute;width:26px;height:32px;right:-15px;top:27px;display:grid;place-items:center;cursor:crosshair}
+.port:after{content:"";width:10px;height:10px;border:2px solid var(--paper);border-radius:50%;background:var(--paint)}
+.caption{font-size:13px;font-weight:500;max-width:112px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 8px;min-height:25px;line-height:18px;border-radius:7px;background:var(--base);color:var(--paint);border:1px solid var(--rule)}
+.caption.selected{border-color:var(--paint)}
+.dim{opacity:.22}
+.foot{border-top:1px solid var(--rule);padding:6px 10px;background:var(--paper);font-size:13px}.foot button{min-width:40px;min-height:40px}
+.hint{flex:1;color:var(--muted,var(--ink));min-width:90px;overflow-wrap:anywhere}
+.zoom{font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
+.drawer{position:absolute;right:10px;top:64px;width:min(266px,calc(100% - 20px));max-height:calc(100% - 122px);overflow:auto;overscroll-behavior:contain;padding:14px;border-radius:12px;border:1px solid var(--rule);background:var(--paper);box-shadow:0 10px 30px #0004;display:grid;gap:10px;z-index:4}
+.drawer .row{justify-content:space-between}
+.drawer strong{font-size:15px}
+.drawer label{display:grid;gap:4px;font-size:13px;min-width:0}
+input,select{width:100%;font-size:14px;border-radius:7px;border:1px solid var(--rule);background:var(--base);padding:6px 8px;min-height:36px}
+input[type=color]{padding:3px;width:56px}
+input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
+.drawer .pick{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;min-height:60px;padding:9px 10px;border:1px solid var(--rule);border-radius:9px;background:color-mix(in srgb,var(--paper) 86%,var(--base));cursor:pointer;overflow-wrap:anywhere}
+.drawer .pick:has(input:checked){border-color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,var(--paper))}
+.drawer .pick input[type=checkbox]{display:block;flex:none;align-self:start;width:18px;height:18px;min-width:18px;min-height:18px;margin:2px 0 0;padding:0;accent-color:var(--tone)}
+.pick-copy{display:grid;gap:4px;min-width:0}
+.pick-heading{display:flex;align-items:baseline;gap:8px;min-width:0}
+.pick-heading strong{font-size:14px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.pick-number{flex:none;color:var(--tone);font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.04em}
+.pick-description,.pick-people{font-size:12px;line-height:1.5;color:var(--muted,var(--ink));white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.danger{color:var(--ink);border-color:#ce706b}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;max-height:35dvh;overflow:auto}
+.empty{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none;color:var(--muted)}
+@container(max-width:580px){
+.bar{gap:3px;padding:5px}.bar .tools{flex-basis:100%;gap:3px}
+button{padding:6px 8px;min-height:40px;font-size:14px}
+.foot{padding:4px}.foot button{min-width:44px;min-height:44px;padding:0 8px}.zoom{min-width:50px}
+.drawer{top:auto;bottom:6px;left:6px;right:6px;width:auto;max-height:53%;padding:10px}
+input,select{font-size:16px;min-height:42px}
+.frame{height:clamp(440px,72dvh,720px)}
+.hint{font-size:12px}
+}
+
+/* Theme-linked story map skins. The graph data and layout remain theme-agnostic. */
+:host([data-theme=archive]) .frame{border:3px double color-mix(in srgb,var(--tone) 76%,var(--rule));border-radius:8px;box-shadow:inset 0 0 0 4px color-mix(in srgb,var(--tone) 8%,transparent),0 12px 32px #0005}
+:host([data-theme=archive]) .bar{background:linear-gradient(90deg,color-mix(in srgb,var(--paper) 94%,var(--tone)),var(--paper));border-bottom:3px double var(--rule)}
+:host([data-theme=archive]) .stage{background-image:repeating-linear-gradient(0deg,transparent 0 27px,color-mix(in srgb,var(--tone) 7%,transparent) 28px 29px),radial-gradient(ellipse at 80% 10%,color-mix(in srgb,var(--tone) 12%,transparent),transparent 48%)}
+:host([data-theme=archive]) .node{border-radius:3px 12px 3px 12px;border-style:double;box-shadow:3px 5px 0 color-mix(in srgb,var(--tone) 14%,transparent),0 8px 18px #0003}
+:host([data-theme=archive]) .node::before{content:"";position:absolute;inset:5px;border:1px dashed color-mix(in srgb,var(--paint) 38%,transparent);border-radius:inherit;pointer-events:none}
+:host([data-theme=archive]) .node .copy strong,:host([data-theme=archive]) .caption{font-family:Georgia,"Noto Serif SC",serif}
+:host([data-theme=archive]) .caption{border-radius:2px;font-style:italic}
+:host([data-theme=neon]) .frame{border-color:color-mix(in srgb,var(--tone) 72%,#a56cf0);box-shadow:inset 0 0 0 1px #ffffff0b,0 0 28px color-mix(in srgb,var(--tone) 16%,transparent)}
+:host([data-theme=neon]) .bar{background:linear-gradient(100deg,#1d1740,var(--paper) 58%,#29163a);border-bottom-color:color-mix(in srgb,var(--tone) 55%,var(--rule))}
+:host([data-theme=neon]) .stage{background-image:linear-gradient(color-mix(in srgb,var(--tone) 7%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--tone) 7%,transparent) 1px,transparent 1px),radial-gradient(ellipse at 50% 50%,#7c45a42b,transparent 65%);background-size:28px 28px,28px 28px,auto}
+:host([data-theme=neon]) .node{border-radius:6px;background:linear-gradient(135deg,color-mix(in srgb,var(--paper) 88%,#6d3db3),var(--paper));box-shadow:0 0 18px color-mix(in srgb,var(--paint) 24%,transparent),inset 0 1px #ffffff22}
+:host([data-theme=neon]) .node::before{content:"";position:absolute;inset:2px;border:1px solid color-mix(in srgb,var(--paint) 38%,transparent);border-radius:4px;pointer-events:none}
+:host([data-theme=neon]) .edge{stroke-width:2.4;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--tone) 60%,transparent))}
+:host([data-theme=neon]) .caption{border-radius:999px;box-shadow:0 0 12px color-mix(in srgb,var(--tone) 25%,transparent)}
+:host([data-theme=paper]) .frame{border-radius:4px;border-color:color-mix(in srgb,var(--tone) 65%,var(--rule));box-shadow:5px 7px 0 #80654a22,0 14px 30px #5b453022}
+:host([data-theme=paper]) .bar{background:repeating-linear-gradient(0deg,transparent 0 25px,#8b6e5810 26px 27px),var(--paper);border-bottom:2px solid color-mix(in srgb,var(--tone) 45%,var(--rule))}
+:host([data-theme=paper]) .stage{background-image:repeating-linear-gradient(0deg,transparent 0 30px,#9d7d641b 31px 32px),linear-gradient(90deg,transparent 0 36px,#b45c4d22 37px 38px,transparent 39px),radial-gradient(circle at 80% 18%,#d8b48a22,transparent 45%)}
+:host([data-theme=paper]) .node{border-radius:2px 12px 2px 12px;background:linear-gradient(135deg,#fffdf6,var(--paper));box-shadow:3px 5px 0 #92775a35,0 8px 14px #6b4b3020}
+:host([data-theme=paper]) .node::before{content:"";position:absolute;inset:5px;border:1px dashed color-mix(in srgb,var(--tone) 42%,transparent);pointer-events:none}
+:host([data-theme=paper]) .caption{border-radius:2px;background:#fffaf0;color:#754b3b}
+:host([data-theme=noir]) .frame{border:3px double var(--rule);border-radius:3px;box-shadow:inset 0 0 0 5px #ffffff08,0 15px 36px #0009}
+:host([data-theme=noir]) .bar{background:linear-gradient(90deg,#171819,#303133 50%,#171819);border-bottom:2px solid #a3a3a655}
+:host([data-theme=noir]) .stage{background-image:repeating-linear-gradient(90deg,transparent 0 4px,#ffffff07 5px 6px),linear-gradient(180deg,#ffffff09,transparent 35%,#0003)}
+:host([data-theme=noir]) .node{border-radius:2px;border-width:2px;background:linear-gradient(145deg,#333537,var(--paper) 75%);box-shadow:0 0 0 3px #08090a,0 7px 18px #0009}
+:host([data-theme=noir]) .node::before{content:"";position:absolute;inset:4px;border:1px solid #ffffff22;pointer-events:none}
+:host([data-theme=noir]) .edge{stroke-dasharray:7 3;stroke-width:2}
+:host([data-theme=noir]) .caption{border-radius:2px;text-transform:uppercase;letter-spacing:.06em}
+:host([data-theme=meadow]) .frame{border-radius:22px 7px 22px 7px;border-color:color-mix(in srgb,var(--tone) 55%,var(--rule));box-shadow:inset 0 0 0 4px #ffffff08,0 14px 32px #0005}
+:host([data-theme=meadow]) .bar{background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tone) 15%,transparent),transparent 48%),var(--paper)}
+:host([data-theme=meadow]) .stage{background-image:radial-gradient(ellipse at 15% 25%,color-mix(in srgb,var(--tone) 11%,transparent) 0 2px,transparent 3px),radial-gradient(ellipse at 80% 72%,color-mix(in srgb,var(--tone) 10%,transparent) 0 3px,transparent 4px),repeating-radial-gradient(ellipse at 90% 10%,transparent 0 22px,color-mix(in srgb,var(--tone) 5%,transparent) 23px 24px,transparent 25px 48px)}
+:host([data-theme=meadow]) .node{border-radius:20px 6px 20px 6px;box-shadow:0 7px 18px #071a1238,inset 0 1px #ffffff15}
+:host([data-theme=meadow]) .node .portrait{border-radius:14px 5px 14px 5px}
+:host([data-theme=meadow]) .caption{border-radius:12px 4px 12px 4px}
+:host([data-theme=ancient]) .frame{border:3px double var(--tone);border-radius:3px;box-shadow:inset 0 0 0 5px color-mix(in srgb,var(--tone) 8%,transparent),0 16px 35px #0007}
+:host([data-theme=ancient]) .bar{background:repeating-linear-gradient(135deg,transparent 0 15px,#dbb77c0c 16px 17px),linear-gradient(90deg,#34242a,var(--paper) 45%,#34242a);border-bottom:2px solid color-mix(in srgb,var(--tone) 55%,var(--rule))}
+:host([data-theme=ancient]) .stage{background-image:repeating-linear-gradient(45deg,transparent 0 24px,#dbb77c0b 25px 26px),repeating-linear-gradient(-45deg,transparent 0 24px,#dbb77c0b 25px 26px),radial-gradient(ellipse at 50% 0%,#b98d6c22,transparent 55%)}
+:host([data-theme=ancient]) .node{border-radius:2px;border:3px double var(--paint);background:linear-gradient(135deg,#3c2a30,var(--paper));box-shadow:0 8px 20px #100a1088}
+:host([data-theme=ancient]) .node::before{content:"";position:absolute;inset:5px;border:1px solid color-mix(in srgb,var(--tone) 30%,transparent);pointer-events:none}
+:host([data-theme=ancient]) .node .copy strong,:host([data-theme=ancient]) .caption{font-family:"Noto Serif SC","Songti SC",serif}
+:host([data-theme=ancient]) .caption{border-radius:2px}
+:host([data-theme=starmap]) .frame{border-color:#64a9c2a8;border-radius:18px 4px 18px 4px;box-shadow:inset 0 0 0 1px #9bdbe91a,0 0 25px #2b759333}
+:host([data-theme=starmap]) .bar{background:radial-gradient(circle at 88% 30%,#e5f5f9 0 1px,transparent 2px),linear-gradient(110deg,#102b43,var(--paper));border-bottom-color:#64a9c277}
+:host([data-theme=starmap]) .stage{background-image:radial-gradient(circle at 12% 18%,#e5f5f9aa 0 1px,transparent 2px),radial-gradient(circle at 78% 26%,#9bdbe9aa 0 1px,transparent 2px),radial-gradient(circle at 45% 75%,#e5f5f966 0 1px,transparent 2px),radial-gradient(circle at 75% 35%,transparent 0 48px,#9bdbe91a 49px 50px,transparent 51px 78px,#9bdbe912 79px 80px,transparent 81px),linear-gradient(145deg,#0b2038,#102b43)}
+:host([data-theme=starmap]) .node{border-radius:18px 4px 18px 4px;box-shadow:0 0 0 1px #9bdbe922,0 0 18px #4ca9c233,0 8px 18px #0005}
+:host([data-theme=starmap]) .node .portrait{border:1px solid #9bdbe9;border-radius:50%;box-shadow:0 0 10px #9bdbe955}
+:host([data-theme=starmap]) .edge{stroke-width:2.1;filter:drop-shadow(0 0 4px #70c8db77)}
+:host([data-theme=starmap]) .caption{border-radius:999px;background:#0b2038}
+:host([data-theme=rose]) .frame{border-radius:24px 24px 7px 7px;border-color:#dea5acaa;box-shadow:inset 0 0 0 4px #f2c5b511,0 16px 36px #0006}
+:host([data-theme=rose]) .bar{background:radial-gradient(ellipse at 80% 0%,#eaa6a344,transparent 45%),linear-gradient(100deg,#4a3040,var(--paper))}
+:host([data-theme=rose]) .stage{background-image:radial-gradient(ellipse at 14% 18%,#f2c5b522 0 8px,transparent 9px),radial-gradient(ellipse at 82% 76%,#eaa6a522 0 12px,transparent 13px),radial-gradient(ellipse at 55% 42%,#f2c5b511 0 4px,transparent 5px),linear-gradient(145deg,#3b2936,#4a3040)}
+:host([data-theme=rose]) .node{border-radius:22px 22px 6px 6px;box-shadow:0 9px 22px #1b0d174d,0 0 15px #d3829620}
+:host([data-theme=rose]) .node::after{content:"✦";position:absolute;right:9px;top:5px;color:color-mix(in srgb,var(--tone) 70%,transparent);font-size:13px;pointer-events:none}
+:host([data-theme=rose]) .caption{border-radius:999px;background:#3d2936}
+:host([data-theme=wasteland]) .frame{border-radius:4px;border-width:2px;border-color:#c9805488;box-shadow:inset 0 0 0 4px #0003,0 14px 30px #0008}
+:host([data-theme=wasteland]) .bar{background:repeating-linear-gradient(135deg,#f3a96916 0 7px,transparent 8px 18px),#252b2d;border-bottom:3px solid var(--tone)}
+:host([data-theme=wasteland]) .stage{background-image:repeating-linear-gradient(0deg,transparent 0 30px,#f3a9690c 31px 32px),repeating-linear-gradient(90deg,transparent 0 30px,#f3a96908 31px 32px),radial-gradient(ellipse at 50% 0%,#a75b3c33,transparent 55%)}
+:host([data-theme=wasteland]) .node{border-radius:2px;border-left:5px solid var(--paint);background:linear-gradient(100deg,#171d1f55,var(--paper));box-shadow:4px 5px 0 #080c0d88}
+:host([data-theme=wasteland]) .node.info{border-style:dashed}
+:host([data-theme=wasteland]) .caption{border-radius:2px;text-transform:uppercase;font:700 11px/1.4 ui-monospace,monospace;letter-spacing:.06em}
+:host([data-theme=deepsea]) .frame{border-radius:18px 5px 18px 5px;border-color:#72b8c599;box-shadow:inset 0 0 0 4px #84dadd0b,0 14px 34px #0008}
+:host([data-theme=deepsea]) .bar{background:radial-gradient(ellipse at 88% 0%,#84dadd25,transparent 50%),linear-gradient(100deg,#0c2b39,var(--paper))}
+:host([data-theme=deepsea]) .stage{background-image:radial-gradient(circle at 20% 25%,#84dadd66 0 1px,transparent 3px),radial-gradient(circle at 72% 68%,#84dadd44 0 2px,transparent 4px),radial-gradient(ellipse at 50% 100%,#1e718044,transparent 55%),repeating-radial-gradient(ellipse at 50% 120%,transparent 0 24px,#84dadd0c 25px 26px,transparent 27px 48px)}
+:host([data-theme=deepsea]) .node{border-radius:17px 5px 17px 5px;box-shadow:0 0 17px #3eb5c322,0 8px 18px #0005}
+:host([data-theme=deepsea]) .node .portrait{border-radius:50%;box-shadow:0 0 0 2px #84dadd55}
+:host([data-theme=deepsea]) .edge{stroke-width:2.2;filter:drop-shadow(0 0 3px #3eb5c355)}
+:host([data-theme=deepsea]) .caption{border-radius:10px 3px 10px 3px}
+:host([data-theme=amber]) .frame{border-radius:10px 3px 10px 3px;border-color:#d3a466aa;box-shadow:inset 0 0 0 4px #e9bd750c,0 14px 32px #0008}
+:host([data-theme=amber]) .bar{background:linear-gradient(100deg,#3d291b,var(--paper) 52%,#3d291b);border-bottom:2px solid #d3a46666}
+:host([data-theme=amber]) .stage{background-image:repeating-linear-gradient(165deg,transparent 0 42px,#e9bd750d 43px 44px),radial-gradient(ellipse at 20% 100%,#a3603133,transparent 55%),radial-gradient(ellipse at 85% 0%,#f2c46f22,transparent 48%)}
+:host([data-theme=amber]) .node{border-radius:16px 3px 16px 3px;border-color:color-mix(in srgb,var(--paint) 75%,#8b562e);box-shadow:0 7px 18px #130b0788,inset 0 1px #ffffff12}
+:host([data-theme=amber]) .node::before{content:"";position:absolute;inset:4px;border:1px solid #e9bd7530;pointer-events:none}
+:host([data-theme=amber]) .caption{border-radius:3px 9px 3px 9px}
+:host([data-theme=theatre]) .frame{border-radius:5px 5px 18px 18px;border:2px solid #c18ba588;box-shadow:inset 0 0 0 5px #e1b7830c,0 18px 38px #0009}
+:host([data-theme=theatre]) .bar{background:radial-gradient(ellipse at 50% 0%,#e1b7832b,transparent 55%),linear-gradient(90deg,#241629,var(--paper) 50%,#241629);border-bottom:2px double var(--tone)}
+:host([data-theme=theatre]) .stage{background-image:linear-gradient(90deg,#120b1880,transparent 16% 84%,#120b1880),radial-gradient(ellipse at 50% -10%,#e1b78330,transparent 55%),linear-gradient(180deg,#342137,#211625)}
+:host([data-theme=theatre]) .node{border:3px double var(--paint);border-radius:3px 13px;background:linear-gradient(145deg,#463047,var(--paper));box-shadow:0 8px 24px #08050a99}
+:host([data-theme=theatre]) .node .copy strong,:host([data-theme=theatre]) .caption{font-family:"Noto Serif SC","Songti SC",serif}
+:host([data-theme=theatre]) .caption{border-radius:2px}
+:host([data-theme=lasttrain]) .frame{border-radius:6px 6px 18px 6px;border-color:#b38b6188;box-shadow:inset 0 0 0 4px #d9a86e0b,0 14px 32px #0008}
+:host([data-theme=lasttrain]) .bar{background:linear-gradient(90deg,#182633,var(--paper) 50%,#182633);border-bottom:2px solid #d9a86e66}
+:host([data-theme=lasttrain]) .stage{background-image:linear-gradient(90deg,transparent 0 19px,#d9a86e12 20px 21px,transparent 22px 42px),linear-gradient(0deg,transparent 0 19px,#d9a86e12 20px 21px,transparent 22px 42px),radial-gradient(ellipse at 20% 0%,#b7793d2b,transparent 48%)}
+:host([data-theme=lasttrain]) .node{border-radius:4px 15px 4px 15px;border-style:dashed;box-shadow:0 7px 16px #050c1388}
+:host([data-theme=lasttrain]) .node::before{content:"";position:absolute;inset:5px;border:1px solid #d9a86e33;pointer-events:none}
+:host([data-theme=lasttrain]) .edge{stroke-dasharray:9 4;stroke-width:2.3}
+:host([data-theme=lasttrain]) .caption{border-radius:3px 9px 3px 9px}
+:host([data-theme=aurora]) .frame{border-radius:18px 5px 18px 5px;border-color:#77bfc58a;box-shadow:inset 0 0 0 1px #90e5d71a,0 0 26px #48c9cf1f}
+:host([data-theme=aurora]) .bar{background:linear-gradient(105deg,#102d45,#174253,var(--paper));border-bottom-color:#90e5d766}
+:host([data-theme=aurora]) .stage{background-image:radial-gradient(ellipse at 18% 8%,#40c9b733,transparent 35%),radial-gradient(ellipse at 80% 22%,#4a9de033,transparent 38%),radial-gradient(ellipse at 55% 90%,#9b73c222,transparent 45%),linear-gradient(150deg,#102c42,#0a1b2a)}
+:host([data-theme=aurora]) .node{border-radius:15px 5px 15px 5px;background:linear-gradient(135deg,color-mix(in srgb,var(--paper) 90%,#3aa99c),var(--paper));box-shadow:0 0 18px #48c9cf25,0 8px 18px #0005}
+:host([data-theme=aurora]) .node::before{content:"";position:absolute;inset:3px;border:1px solid #90e5d733;border-radius:12px 3px 12px 3px;pointer-events:none}
+:host([data-theme=aurora]) .edge{stroke-width:2.3;filter:drop-shadow(0 0 4px #48c9cf44)}
+:host([data-theme=aurora]) .caption{border-radius:999px}
+:host([data-theme=glasshouse]) .frame{border-radius:18px 5px 18px 5px;border-color:#9db79d99;box-shadow:inset 0 0 0 4px #dab4870b,0 14px 30px #0007}
+:host([data-theme=glasshouse]) .bar{background:linear-gradient(90deg,#21392d,var(--paper) 50%,#21392d);border-bottom-color:#dab48766}
+:host([data-theme=glasshouse]) .stage{background-image:linear-gradient(90deg,#b7d5b20d 1px,transparent 1px),linear-gradient(#b7d5b20d 1px,transparent 1px),radial-gradient(ellipse at 75% 25%,#dab48722,transparent 45%);background-size:34px 34px,34px 34px,auto}
+:host([data-theme=glasshouse]) .node{border-radius:17px 5px 17px 5px;background:linear-gradient(135deg,color-mix(in srgb,var(--paper) 94%,#7e9d78),var(--paper));box-shadow:0 8px 20px #0c151055,inset 0 1px #ffffff18}
+:host([data-theme=glasshouse]) .node::before{content:"";position:absolute;inset:4px;border:1px solid #dab4873b;border-radius:13px 3px 13px 3px;pointer-events:none}
+:host([data-theme=glasshouse]) .caption{border-radius:12px 3px 12px 3px}
+:host([data-theme=japan]) .frame{border-radius:12px 12px 18px 18px;border:2px solid #c889a688;box-shadow:inset 0 0 0 5px #dfbd9a0c,0 16px 34px #080a1688}
+:host([data-theme=japan]) .bar{background:repeating-linear-gradient(90deg,transparent 0 20px,#d6b57b0a 21px 22px),linear-gradient(100deg,#292139,var(--paper) 55%,#292139);border-bottom:2px solid #d8b78366}
+:host([data-theme=japan]) .stage{background-image:radial-gradient(circle at 18% 20%,#e8b9c955 0 4px,transparent 5px),radial-gradient(circle at 80% 68%,#e8b9c933 0 6px,transparent 7px),repeating-linear-gradient(90deg,transparent 0 38px,#d8b7830b 39px 40px),linear-gradient(155deg,#292139,#151827)}
+:host([data-theme=japan]) .node{border-radius:12px 12px 18px 18px;border-top:3px solid var(--paint);box-shadow:0 8px 20px #080a1688}
+:host([data-theme=japan]) .node::before{content:"";position:absolute;inset:5px;border:1px solid #dfbd9a33;border-radius:8px 8px 13px 13px;pointer-events:none}
+:host([data-theme=japan]) .node .copy strong,:host([data-theme=japan]) .caption{font-family:"Noto Serif SC","Songti SC",serif}
+:host([data-theme=japan]) .caption{border-radius:10px 3px 10px 3px}
+:host([data-theme=school]) .frame{border-radius:15px;border-color:#b8cbdf;box-shadow:0 12px 28px #5881a822,inset 0 0 0 4px #ffffff88}
+:host([data-theme=school]) .bar{background:linear-gradient(90deg,#f7faff,#fff 50%,#f7faff);border-bottom:2px solid #d5deee}
+:host([data-theme=school]) .stage{background-image:repeating-linear-gradient(0deg,transparent 0 27px,#9bb8d51c 28px 29px),linear-gradient(90deg,transparent 0 34px,#e9a7b522 35px 36px,transparent 37px),radial-gradient(circle at 88% 18%,#f3bdd144 0 20px,transparent 21px)}
+:host([data-theme=school]) .node{border-radius:13px;background:linear-gradient(145deg,#fff,#f5f8fe);border-color:#b8cbdf;box-shadow:0 7px 18px #5881a82a}
+:host([data-theme=school]) .node::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(#f0b6c8,#b8d5ec);pointer-events:none}
+:host([data-theme=school]) .node .portrait{border-radius:10px}
+:host([data-theme=school]) .caption{border-radius:999px;background:#fff;color:#32659b;border-color:#b8cbdf}
+@media(prefers-reduced-motion:reduce){.node,.edge,.caption{transition:none}}
+
+`;
+
+// src/map-canvas.js
+function createCanvas({ doc, map, openings, editable = false, changed = () => {
+}, preview, compact = false, theme = "archive" }) {
+  const host = doc.createElement("div");
+  host.dataset.theme = THEME_IDS.includes(theme) ? theme : "archive";
+  host.setTheme = (next) => {
+    host.dataset.theme = THEME_IDS.includes(next) ? next : "archive";
+  };
+  const shadow = host.attachShadow({ mode: "open" });
+  const view = doc.defaultView;
+  function element(tag, cls = "", text2 = "") {
+    const el = doc.createElement(tag);
+    el.className = cls;
+    el.textContent = text2;
+    return el;
+  }
+  function button(title2, action, cls = "", description = title2) {
+    const el = element("button", cls, title2);
+    el.type = "button";
+    el.title = description;
+    el.setAttribute("aria-label", description);
+    el.onclick = action;
+    return el;
+  }
+  function svg(tag, attrs, parent) {
+    const el = doc.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    parent.append(el);
+    return el;
+  }
+  const frame = element("div", "frame"), bar = element("div", "bar"), tools = element("div", "tools");
+  frame.classList.toggle("embedded", compact);
+  const stage = element("div", "stage"), world = element("div", "world"), drawer = element("div", "drawer");
+  const footer = element("div", "foot"), hint = element("span", "hint"), zoom = element("span", "zoom");
+  const empty = element("div", "empty", "从「＋ 开场」或「＋ 节点」开始");
+  const undo = [], redo = [];
+  let editing = editable, selection = null, source = null, linking = false;
+  let x = 0, y = 0, scale = 1, fitted = true, gesture = null, firstFit = true;
+  const pointers = /* @__PURE__ */ new Map();
+  const title = (node) => node.title.trim() || openings.get(node.key)?.title || (node.key ? "开场已变更" : "未命名");
+  const position = (el, p) => {
+    el.style.left = p.x + "px";
+    el.style.top = p.y + "px";
+  };
+  function transform() {
+    world.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+    zoom.textContent = Math.round(scale * 100) + "%";
+  }
+  function fit() {
+    if (!stage.clientWidth || !stage.clientHeight) return;
+    const b = bounds(map.nodes);
+    scale = Math.min(1.18, stage.clientWidth / b.width, stage.clientHeight / b.height);
+    x = stage.clientWidth / 2 - b.x * scale;
+    y = stage.clientHeight / 2 - b.y * scale;
+    fitted = true;
+    firstFit = false;
+    transform();
+  }
+  function local(e) {
+    const rect = stage.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+  const center = () => ({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
+  const point = (p) => ({ x: (p.x - x) / scale, y: (p.y - y) / scale });
+  function magnify(factor, at = center(), anchor = point(at)) {
+    scale = Math.min(3, Math.max(Math.min(scale, 0.12), scale * factor));
+    x = at.x - anchor.x * scale;
+    y = at.y - anchor.y * scale;
+    fitted = false;
+    transform();
+  }
+  function snapshot() {
+    return { title: map.title, background: map.background, nodes: map.nodes.map((n) => ({ ...n })), links: map.links.map((l) => ({ ...l })) };
+  }
+  function remember() {
+    undo.push(snapshot());
+    if (undo.length > 40) undo.shift();
+    redo.length = 0;
+    historyState();
+  }
+  function historyState() {
+    back.disabled = !undo.length;
+    forward.disabled = !redo.length;
+  }
+  function restore(stack, other) {
+    if (!stack.length) return;
+    other.push(snapshot());
+    Object.assign(map, stack.pop());
+    reset();
+    fit();
+    changed();
+    historyState();
+  }
+  function close() {
+    drawer.hidden = true;
+    drawer.replaceChildren();
+    selection = null;
+  }
+  function reset() {
+    linking = false;
+    source = null;
+    close();
+    paint();
+  }
+  function panel(name2) {
+    drawer.replaceChildren();
+    const head = element("div", "row");
+    head.append(element("strong", "", name2), button("✕", reset, "", "关闭面板"));
+    drawer.append(head);
+    drawer.hidden = false;
+  }
+  function field(name2, control) {
+    const label2 = element("label", "", name2);
+    label2.append(control);
+    drawer.append(label2);
+    return control;
+  }
+  function textField(name2, obj, key, placeholder = "") {
+    const box = element("input");
+    box.maxLength = 80;
+    box.value = obj[key] || "";
+    box.placeholder = placeholder;
+    let started = false;
+    box.oninput = () => {
+      if (!started) remember();
+      started = true;
+      obj[key] = box.value;
+      paint();
+      changed();
+    };
+    box.onblur = () => {
+      started = false;
+    };
+    return field(name2, box);
+  }
+  function choose(name2, options2, value, update) {
+    const box = element("select");
+    for (const [k, v] of options2) {
+      const opt = element("option", "", v);
+      opt.value = k;
+      box.append(opt);
+    }
+    box.value = value;
+    box.onchange = () => {
+      remember();
+      update(box.value);
+      paint();
+      changed();
+    };
+    field(name2, box);
+  }
+  function color2(obj) {
+    const row = element("div", "row"), box = element("input");
+    box.type = "color";
+    box.value = obj.color || "#dfa969";
+    box.setAttribute("aria-label", "自选颜色");
+    box.onchange = () => {
+      remember();
+      obj.color = box.value;
+      paint();
+      changed();
+    };
+    row.append(box, button("随主题", () => {
+      remember();
+      obj.color = "";
+      paint();
+      changed();
+    }, "outline"));
+    drawer.append(row);
+  }
+  let uploads = 0;
+  host.isUploading = () => uploads > 0;
+  function picture(obj, key, name2) {
+    const file = element("input");
+    file.type = "file";
+    file.accept = "image/png,image/jpeg,image/webp";
+    const feedback = element("span", "hint");
+    file.onchange = async () => {
+      const input = file.files[0];
+      if (!input) return;
+      uploads++;
+      file.disabled = true;
+      try {
+        const bitmap = await view.createImageBitmap(input);
+        if (!drawer.contains(file) || !host.isConnected) {
+          bitmap.close();
+          return;
+        }
+        const canvas = element("canvas");
+        const ratio = Math.min(1, (key === "image" ? 320 : 1440) / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+        canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const data = canvas.toDataURL("image/webp", 0.82);
+        if (data.length > 14e5) throw Error();
+        remember();
+        obj[key] = data;
+        paint();
+        changed();
+        feedback.textContent = "已载入";
+      } catch {
+        feedback.textContent = "图片读取失败，请换一张较小的图片。";
+      } finally {
+        uploads--;
+        file.disabled = false;
+      }
+    };
+    field(name2, file);
+    drawer.append(feedback, button("清除图片", () => {
+      remember();
+      obj[key] = "";
+      file.value = "";
+      feedback.textContent = "";
+      paint();
+      changed();
+    }));
+  }
+  function remove(obj) {
+    const isNode = map.nodes.includes(obj);
+    const remaining = isNode ? map.links.filter((l) => l.from !== obj.id && l.to !== obj.id) : map.links.filter((l) => l !== obj);
+    const prompt = isNode ? "删除「" + title(obj) + "」以及 " + (map.links.length - remaining.length) + " 条连线？" : "删除这条连线？";
+    if (!view.confirm(prompt)) return;
+    remember();
+    map.nodes = map.nodes.filter((n) => n !== obj);
+    map.links = remaining;
+    reset();
+    changed();
+  }
+  function editNode(n, focus = false) {
+    selection = n;
+    panel("编辑节点");
+    const name2 = textField("标题", n, "title", openings.get(n.key)?.title || "输入名称");
+    textField("标签", n, "tag", "如：主角、NPC、支线");
+    choose("样式", [["person", "圆形头像"], ["card", "开场卡片"], ["note", "文字说明"]], n.shape, (v) => n.shape = v);
+    const options2 = [["", "仅说明 · 不跳转"], ...[...openings].map(([key, item], i) => [key, i + 1 + " · " + item.title])];
+    if (n.key && !openings.has(n.key)) options2.push([n.key, "原文已变更，请重新绑定"]);
+    choose("点击行为", options2, n.key, (v) => n.key = v);
+    color2(n);
+    const extra = element("details");
+    extra.append(element("summary", "", "自定义头像或封面"));
+    drawer.append(extra);
+    picture(n, "image", "上传图片");
+    while (extra.nextSibling) extra.append(extra.nextSibling);
+    drawer.append(button("从这里连线", () => {
+      close();
+      linking = true;
+      source = n;
+      paint();
+    }, "outline"), button("删除节点", () => remove(n), "danger"));
+    paint();
+    if (focus) name2.focus();
+  }
+  function editLink(link) {
+    selection = link;
+    panel("编辑连线");
+    const name2 = textField("关系或条件", link, "label", "如：暗恋、接受邀请");
+    choose("方向", [["one", "单向 →"], ["both", "双向 ↔"]], link.mutual ? "both" : "one", (v) => link.mutual = v === "both");
+    drawer.append(button("交换起点与终点", () => {
+      remember();
+      [link.from, link.to] = [link.to, link.from];
+      paint();
+      changed();
+    }, "outline"));
+    color2(link);
+    drawer.append(button("删除连线", () => remove(link), "danger"));
+    paint();
+    name2.focus();
+    name2.select();
+  }
+  function connect(from, to) {
+    if (!from || !to || from === to) return;
+    remember();
+    const link = { from: from.id, to: to.id, label: "", mutual: false, color: "" };
+    map.links.push(link);
+    source = null;
+    linking = false;
+    editLink(link);
+    changed();
+  }
+  function addNodes(keys, at = point(center())) {
+    remember();
+    close();
+    linking = false;
+    source = null;
+    const ids = new Set(map.nodes.map((n) => n.id));
+    let id = map.nodes.length + 1;
+    for (const key of keys) {
+      while (ids.has(String(id))) id++;
+      const node = { id: String(id++), title: "", tag: "", key, shape: key ? "card" : "person", color: "", image: "", x: Math.round(at.x), y: Math.round(at.y) };
+      let step = 0;
+      while (map.nodes.some((n) => Math.abs(n.x - node.x) < 176 && Math.abs(n.y - node.y) < 108)) {
+        step++;
+        node.x = Math.round(at.x) + step % 3 * 206;
+        node.y = Math.round(at.y) + Math.floor(step / 3) * 140;
+      }
+      map.nodes.push(node);
+    }
+    paint();
+    fit();
+    changed();
+    if (keys.length === 1) editNode(map.nodes.at(-1), true);
+  }
+  function picker() {
+    reset();
+    panel("添加开场");
+    const search = element("input"), list2 = element("div"), selected = /* @__PURE__ */ new Set();
+    search.type = "search";
+    search.placeholder = "搜索标题、人物或正文";
+    const submit = button("添加所选", () => addNodes([...selected]), "primary");
+    submit.disabled = true;
+    function filter() {
+      list2.replaceChildren();
+      for (const [key, item] of openings) {
+        if (![item.title, item.names, item.body].join(" ").toLowerCase().includes(search.value.trim().toLowerCase())) continue;
+        const line = element("label", "pick"), check = element("input"), copy = element("span", "pick-copy");
+        check.type = "checkbox";
+        check.checked = selected.has(key);
+        check.setAttribute("aria-label", `选择开场 ${item.title}`);
+        check.onchange = () => {
+          if (check.checked) selected.add(key);
+          else selected.delete(key);
+          submit.disabled = !selected.size;
+          submit.textContent = "添加所选 · " + selected.size;
+        };
+        const heading = element("span", "pick-heading");
+        heading.append(element("span", "pick-number", String(item.id ?? item.index + 1).padStart(2, "0")), element("strong", "", item.title || "未命名开场"));
+        copy.append(heading);
+        if (item.description) copy.append(element("span", "pick-description", item.description));
+        if (item.names) copy.append(element("span", "pick-people", "人物 · " + item.names));
+        line.append(check, copy);
+        list2.append(line);
+      }
+      if (!list2.children.length) list2.textContent = "没有匹配的开场";
+    }
+    search.oninput = filter;
+    filter();
+    drawer.append(search, submit, list2);
+    search.focus();
+  }
+  function inspect(node, target) {
+    const item = openings.get(node.key);
+    if (linking) {
+      if (source) connect(source, node);
+      else {
+        source = node;
+        paint();
+      }
+    } else if (editing) editNode(node);
+    else if (item && preview) preview(item, target);
+    else {
+      selection = node;
+      paint();
+      panel(item ? item.title : title(node));
+      drawer.append(element("div", "body", item?.body || "仅说明 · " + (node.tag || title(node))));
+    }
+  }
+  function paint() {
+    world.replaceChildren();
+    empty.hidden = map.nodes.length > 0;
+    stage.classList.toggle("edit", editing);
+    stage.style.backgroundImage = map.background ? 'url("' + map.background + '")' : "";
+    stage.style.backgroundSize = map.background ? "cover" : "";
+    linkTool.setAttribute("aria-pressed", String(linking));
+    hint.textContent = linking ? source ? "选择终点" : "选择起点，再选择终点" : editing ? "拖动节点排版，拖动圆点连线 · 按钮缩放" : "拖动画布浏览 · 按钮缩放 · 实线可预览 · 虚线仅说明";
+    const lines = svg("svg", { "aria-hidden": "true" }, world);
+    const focus = source || selection;
+    const related = /* @__PURE__ */ new Set();
+    const paths = routes(map.nodes, map.links);
+    map.links.forEach((link, i) => {
+      const route = paths[i], color3 = link.color || "var(--tone)";
+      const current = focus === link || focus && (focus.id === link.from || focus.id === link.to);
+      if (current) {
+        related.add(link.from);
+        related.add(link.to);
+      }
+      const group = svg("g", { opacity: focus && !current ? 0.2 : 1 }, lines);
+      const marker = svg("marker", { id: "end" + i, orient: "auto-start-reverse", markerWidth: 7, markerHeight: 7, refX: 6, refY: 3.5 }, group);
+      svg("path", { d: "M0 0 L7 3.5 L0 7 Z", fill: color3 }, marker);
+      const path = svg("path", { d: route.d, class: "edge", stroke: color3, "marker-end": "url(#end" + i + ")" }, group);
+      if (link.mutual) path.setAttribute("marker-start", "url(#end" + i + ")");
+      if (editing) svg("path", { d: route.d, class: "hit", "data-link": i }, group);
+      if (link.label.trim() || editing) {
+        const caption = editing ? button(link.label || "＋ 关系", () => editLink(link), "caption") : element("span", "caption", link.label);
+        caption.dataset.link = i;
+        caption.title = link.label;
+        caption.style.setProperty("--paint", color3);
+        caption.classList.toggle("selected", focus === link);
+        caption.classList.toggle("dim", !!focus && !current);
+        position(caption, route);
+        world.append(caption);
+      }
+    });
+    for (const n of map.nodes) {
+      const item = openings.get(n.key);
+      const tile = button("", () => inspect(n, tile), "node", title(n) + (item ? " · 预览开场" : " · 仅说明"));
+      tile.dataset.node = n.id;
+      tile.dataset.shape = n.shape;
+      tile.style.setProperty("--paint", n.color || "var(--tone)");
+      tile.classList.toggle("info", !item);
+      if (!editing && !item) tile.setAttribute("aria-label", title(n) + " · 查看关联，不跳转");
+      tile.classList.toggle("action", !!item && !editing);
+      tile.classList.toggle("selected", focus === n);
+      tile.classList.toggle("dim", !!focus && focus !== n && !related.has(n.id));
+      if (n.shape !== "note") {
+        const src = n.image || item?.image;
+        const photo = element(src ? "img" : "span", "portrait", src ? "" : Array.from(title(n))[0]);
+        if (src) {
+          photo.src = src;
+          photo.alt = "";
+          photo.draggable = false;
+        }
+        tile.append(photo);
+      }
+      const copy = element("span", "copy");
+      if (n.tag) copy.append(element("small", "", n.tag));
+      copy.append(element("strong", "", title(n)), element("small", item ? "jump" : "", item ? "预览开场 ›" : n.key ? "绑定失效" : "仅说明"));
+      tile.append(copy);
+      if (editing) tile.append(element("span", "port"));
+      position(tile, n);
+      world.append(tile);
+    }
+  }
+  function under(target) {
+    const id = target?.closest?.("[data-node]")?.dataset.node;
+    return map.nodes.find((n) => n.id === id);
+  }
+  stage.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    const p = local(e);
+    pointers.set(e.pointerId, p);
+    stage.setPointerCapture(e.pointerId);
+    if (pointers.size >= 2) {
+      if (gesture?.moved && gesture.node) changed();
+      gesture = null;
+      return;
+    }
+    const node = under(e.target);
+    gesture = {
+      node,
+      port: e.target.classList.contains("port"),
+      link: e.target.closest("[data-link]")?.dataset.link,
+      start: p,
+      x,
+      y,
+      nx: node?.x,
+      ny: node?.y,
+      moved: false
+    };
+  };
+  stage.onpointermove = (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const p = local(e);
+    pointers.set(e.pointerId, p);
+    if (pointers.size >= 2) return;
+    if (!gesture) return;
+    const g = gesture, dx = p.x - g.start.x, dy = p.y - g.start.y;
+    if (!g.moved && Math.hypot(dx, dy) < 5) return;
+    if (g.port) {
+      if (!g.moved) {
+        close();
+        source = g.node;
+        linking = true;
+        paint();
+        g.line = svg("line", { x1: g.nx, y1: g.ny, stroke: "var(--tone)", "stroke-dasharray": "5 4", "stroke-width": 2, "pointer-events": "none" }, world.querySelector("svg"));
+      }
+      g.line.setAttribute("x2", point(p).x);
+      g.line.setAttribute("y2", point(p).y);
+    } else if (editing && g.node && !linking) {
+      if (!g.moved) {
+        remember();
+        close();
+      }
+      g.node.x = Math.round(g.nx + dx / scale);
+      g.node.y = Math.round(g.ny + dy / scale);
+      fitted = false;
+      paint();
+    } else {
+      x = g.x + dx;
+      y = g.y + dy;
+      fitted = false;
+      transform();
+    }
+    g.moved = true;
+  };
+  function finish(e, cancelled = false) {
+    if (!pointers.delete(e.pointerId)) return;
+    if (pointers.size) {
+      gesture = null;
+      return;
+    }
+    const g = gesture;
+    gesture = null;
+    if (!g) return;
+    if (cancelled) {
+      if (g.moved) changed();
+      reset();
+      return;
+    }
+    if (g.port) {
+      const target = under(shadow.elementFromPoint(e.clientX, e.clientY));
+      if (g.moved && target && target !== g.node) connect(g.node, target);
+      else {
+        close();
+        source = g.node;
+        linking = true;
+        paint();
+      }
+    } else if (g.moved) {
+      if (editing && g.node && !linking) changed();
+    } else if (g.node) {
+      const tile = [...world.querySelectorAll(".node")].find((n) => n.dataset.node === g.node.id);
+      inspect(g.node, tile);
+    } else if (editing && g.link !== void 0) editLink(map.links[Number(g.link)]);
+    else reset();
+  }
+  stage.onpointerup = (e) => finish(e);
+  stage.onpointercancel = (e) => finish(e, true);
+  stage.addEventListener("click", (e) => {
+    if (e.detail) e.stopPropagation();
+  }, true);
+  stage.ondblclick = (e) => {
+    if (editing && !under(e.target) && e.target === stage) addNodes([""], point(local(e)));
+  };
+  const back = button("↶", () => restore(undo, redo), "", "撤销");
+  const forward = button("↷", () => restore(redo, undo), "", "重做");
+  const linkTool = button("连线", () => {
+    close();
+    linking = !linking;
+    source = null;
+    paint();
+  }, "outline");
+  function organize() {
+    reset();
+    panel("自动整理");
+    for (const [mode, name2] of [["tree", "分支树"], ["timeline", "横向时间线"], ["orbit", "环形关系网"]]) {
+      drawer.append(button(name2, () => {
+        remember();
+        arrange(map.nodes, map.links, mode);
+        reset();
+        fit();
+        changed();
+      }, "outline"));
+    }
+  }
+  function options() {
+    reset();
+    panel("画布设置");
+    textField("入口名称", map, "title", "故事图谱");
+    picture(map, "background", "独立背景");
+  }
+  const toggle = button("玩家预览", () => {
+    editing = !editing;
+    tools.hidden = !editing;
+    toggle.textContent = editing ? "玩家预览" : "返回编辑";
+    reset();
+    fit();
+  }, "outline");
+  function expand() {
+    frame.classList.toggle("full");
+    full.textContent = frame.classList.contains("full") ? "退出" : "全屏";
+    view.requestAnimationFrame(fit);
+  }
+  const full = button("全屏", expand);
+  if (editable) {
+    tools.append(
+      button("＋ 开场", picker, "primary"),
+      button("＋ 节点", () => addNodes([""]), "outline"),
+      linkTool,
+      button("整理", organize),
+      back,
+      forward,
+      button("设置", options)
+    );
+    bar.append(tools, toggle);
+  } else bar.append(element("strong", "", map.title || "故事图谱"));
+  bar.append(full);
+  footer.append(hint, button("−", () => magnify(0.82), "", "缩小"), zoom, button("＋", () => magnify(1.22), "", "放大"), button("全图", fit, "outline"));
+  stage.append(world, empty);
+  frame.append(bar, stage, footer, drawer);
+  shadow.append(element("style", "", canvasStyle), frame);
+  frame.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      if (!drawer.hidden || linking) reset();
+      else if (frame.classList.contains("full")) expand();
+    }
+  };
+  host.updateOpenings = (next) => {
+    openings = next;
+    reset();
+    view.requestAnimationFrame(fit);
+  };
+  host.refresh = () => view.requestAnimationFrame(fit);
+  if (map.nodes.some((n) => !Number.isFinite(n.x) || !Number.isFinite(n.y))) arrange(map.nodes, map.links);
+  close();
+  historyState();
+  paint();
+  const observer = new view.ResizeObserver(() => {
+    if (firstFit || fitted) fit();
+  });
+  observer.observe(stage);
+  host.dispose = () => observer.disconnect();
+  view.requestAnimationFrame(fit);
+  return host;
+}
+
+// src/story-map.js
+var label = (value) => typeof value === "string" ? value.slice(0, 80) : "";
+var list = (value) => Array.isArray(value) ? value : [];
+var coordinate = (n) => Number.isFinite(n) ? Math.max(-1e6, Math.min(1e6, n)) : null;
+var color = (value) => typeof value === "string" && /^#[a-f0-9]{6}$/i.test(value) ? value : "";
+var image = (value) => typeof value === "string" && /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(value) ? value : "";
+function normalizeMap(input) {
+  const nodes = [], links = [], ids = /* @__PURE__ */ new Set();
+  for (const item of list(input?.nodes)) {
+    const id = label(item?.id);
+    if (!id || ids.has(id)) continue;
+    ids.add(id);
+    nodes.push({
+      id,
+      key: label(item.key),
+      title: label(item.title),
+      tag: label(item.tag),
+      x: coordinate(item.x),
+      y: coordinate(item.y),
+      color: color(item.color),
+      image: image(item.image),
+      shape: ["person", "card", "note"].includes(item.shape) ? item.shape : item.key ? "card" : "note"
+    });
+  }
+  for (const item of list(input?.links)) {
+    if (!ids.has(item?.from) || !ids.has(item.to) || item.from === item.to) continue;
+    links.push({ from: item.from, to: item.to, label: label(item.label), mutual: item.mutual === true, color: color(item.color) });
+  }
+  return { title: label(input?.title), background: image(input?.background), nodes, links };
+}
+function mapOpenings(items) {
+  const keys = openingFavoriteKeys(items.map((item) => item.body));
+  return new Map(items.flatMap((item, i) => keys[i] ? [[keys[i], item]] : []));
+}
+function mapEntry({ el, className = "", map, items, preview, presentation = "toggle", compact = false, theme = "archive" }) {
+  const wrap = el("div", "uos-map-entry");
+  let currentTheme = theme;
+  const createBoard = (pool) => createCanvas({
+    doc: wrap.ownerDocument,
+    map,
+    openings: mapOpenings(pool),
+    preview: (item, trigger) => preview(item.id, trigger, pool),
+    compact,
+    theme: currentTheme
+  });
+  if (presentation === "embedded") {
+    const board2 = createBoard(items());
+    wrap.append(board2);
+    wrap.setTheme = (next) => {
+      currentTheme = next;
+      board2.setTheme?.(next);
+    };
+    wrap.updateOpenings = (next) => board2.updateOpenings?.(mapOpenings(next));
+    wrap.refresh = () => board2.refresh?.();
+    wrap.dispose = () => board2.dispose?.();
+    return wrap;
+  }
+  const caption = "故事图谱";
+  const button = el("button", className + " uos-story-map-trigger", caption + "　查看");
+  button.type = "button";
+  button.setAttribute("aria-expanded", "false");
+  let board;
+  button.onclick = () => {
+    if (board) {
+      board.dispose?.();
+      board.remove();
+      board = null;
+    } else {
+      board = createBoard(items());
+      wrap.append(board);
+    }
+    button.setAttribute("aria-expanded", String(!!board));
+    button.textContent = caption + (board ? "　收起" : "　查看");
+  };
+  wrap.append(button);
+  wrap.setTheme = (next) => {
+    currentTheme = next;
+    board?.setTheme?.(next);
+  };
+  wrap.dispose = () => {
+    if (board) {
+      board.dispose?.();
+      board.remove();
+      board = null;
+    }
+  };
+  return wrap;
+}
+
+// src/foreground.js
+var effects = { petal: "樱花", firefly: "萤火虫", snow: "飘雪", rain: "细雨", star: "星尘", leaf: "落叶" };
+function startForeground(root, design) {
+  const doc = root.ownerDocument, view = doc.defaultView;
+  const motion = view.matchMedia("(prefers-reduced-motion: reduce)");
+  const canvas = doc.createElement("canvas");
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3";
+  canvas.setAttribute("aria-hidden", "true");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return () => canvas.remove();
+  root.append(canvas);
+  let frame, previous = 0, elapsed = 0, width, height, particles = [];
+  function resize() {
+    width = root.clientWidth;
+    height = Math.min(root.clientHeight, view.innerHeight || 900);
+    if (!width || !height) return;
+    const ratio = Math.min(view.devicePixelRatio || 1, 1.5, 1600 / Math.max(width, height));
+    canvas.width = Math.ceil(width * ratio);
+    canvas.height = Math.ceil(height * ratio);
+    canvas.style.height = height + "px";
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const count = Math.min(width < 550 ? 28 : 65, Math.ceil(width * height / 23e3 * design.amount));
+    particles = Array.from({ length: count }, (_, i) => ({
+      x: Math.random() * width,
+      y: Math.random() * (height + 40),
+      phase: Math.random() * 6.28,
+      size: 0.5 + Math.random(),
+      type: design.effects[i % design.effects.length]
+    }));
+  }
+  function draw(p) {
+    const t = elapsed * p.size, phase = p.phase + t;
+    const glow = p.type === "firefly" || p.type === "star";
+    const speed = { rain: 240, snow: 24, leaf: 36, petal: 32 }[p.type];
+    ctx.save();
+    if (glow) {
+      const drift = p.type === "star" ? 2 : 19;
+      ctx.translate(p.x + drift * Math.sin(phase), p.y + drift * Math.cos(phase * 0.63));
+      ctx.globalAlpha = 0.5 + 0.37 * Math.sin(phase * 1.8);
+      ctx.shadowBlur = 9;
+      ctx.shadowColor = ctx.fillStyle = p.type === "star" ? "#ffefd0" : "#dfff77";
+      ctx.beginPath();
+      ctx.arc(0, 0, p.size * 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const y = (p.y + t * speed) % (height + 40) - 20;
+      ctx.translate(p.x + (p.type === "rain" ? -y * 0.09 : 22 * Math.sin(phase)), y);
+      ctx.globalAlpha = 0.62;
+      ctx.scale(p.size, p.size);
+      if (p.type === "rain") {
+        ctx.rotate(0.09);
+        ctx.fillStyle = "#b9d8ed";
+        ctx.fillRect(0, 0, 1, 14);
+      } else if (p.type === "snow") {
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.arc(0, 0, 2, 0, 6.29);
+        ctx.fill();
+      } else {
+        ctx.rotate(phase * 0.8);
+        ctx.scale(0.25 + 0.75 * Math.abs(Math.sin(phase)), 1);
+        ctx.fillStyle = p.type === "leaf" ? "#e69742" : "#ffadc6";
+        ctx.beginPath();
+        ctx.moveTo(0, 7);
+        ctx.bezierCurveTo(-6, 1, -5, -8, 0, -4);
+        ctx.bezierCurveTo(5, -8, 6, 1, 0, 7);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  function tick(now) {
+    frame = view.requestAnimationFrame(tick);
+    if (now - previous < 32) return;
+    elapsed += Math.min(70, now - previous) * design.speed / 1e3;
+    previous = now;
+    canvas.style.transform = "translateY(" + root.scrollTop + "px)";
+    ctx.clearRect(0, 0, width, height);
+    particles.forEach(draw);
+  }
+  function sync() {
+    view.cancelAnimationFrame(frame);
+    canvas.hidden = motion.matches || doc.hidden;
+    if (!canvas.hidden) frame = view.requestAnimationFrame(tick);
+  }
+  const observer = new view.ResizeObserver(resize);
+  observer.observe(root);
+  doc.addEventListener("visibilitychange", sync);
+  motion.addEventListener("change", sync);
+  resize();
+  sync();
+  return () => {
+    observer.disconnect();
+    motion.removeEventListener("change", sync);
+    doc.removeEventListener("visibilitychange", sync);
+    view.cancelAnimationFrame(frame);
+    canvas.remove();
+  };
+}
+
+// src/media-files.js
+function readMediaFile(file, view = globalThis) {
+  return new Promise((resolve2, reject) => {
+    const reader = new view.FileReader();
+    reader.onload = () => resolve2(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+async function readLyrics(file) {
+  return (await file.text()).slice(0, 3e5);
+}
+async function optimizeCoverData(source, file, doc = document) {
+  if (file?.type === "image/gif" || !/^data:image\/(?:png|jpeg|webp);base64,/i.test(source)) return source;
+  try {
+    const ImageClass = doc.defaultView?.Image || Image;
+    const image2 = new ImageClass();
+    await new Promise((resolve2, reject) => {
+      image2.onload = resolve2;
+      image2.onerror = reject;
+      image2.src = source;
+    });
+    const width = image2.naturalWidth || image2.width, height = image2.naturalHeight || image2.height;
+    if (!width || !height) return source;
+    const scale = Math.min(1, 960 / Math.max(width, height));
+    const canvas = doc.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) return source;
+    context.drawImage(image2, 0, 0, canvas.width, canvas.height);
+    const optimized = canvas.toDataURL("image/webp", 0.82);
+    return optimized.startsWith("data:image/webp;base64,") && optimized.length < source.length ? optimized : source;
+  } catch {
+    return source;
+  }
+}
+
+// src/card-design.js
+var fonts = { system: "system-ui,sans-serif", song: '"Songti SC",SimSun,serif', kai: "KaiTi,STKaiti,serif", mono: "monospace" };
+var shapes = { square: "2px", round: "16px", glass: "14px" };
+var colors = { accent: "强调色", text: "文字", surface: "卡片底色" };
+var validImage = (value) => typeof value === "string" && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
+var bounded = (n, min, max, fallback) => Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+var known = (obj, key) => typeof key === "string" && Object.hasOwn(obj, key);
+function normalizeDesign(raw = {}) {
+  raw = raw || {};
+  const result = {
+    image: validImage(raw.image) ? raw.image : "",
+    focus: bounded(raw.focus, 0, 100, 50),
+    opacity: bounded(raw.opacity, 0, 100, 100),
+    font: known(fonts, raw.font) ? raw.font : "",
+    shape: known(shapes, raw.shape) ? raw.shape : "",
+    amount: bounded(raw.amount, 0.3, 2, 1),
+    speed: bounded(raw.speed, 0.3, 2, 1),
+    effects: [...new Set(Array.isArray(raw.effects) ? raw.effects : [])].filter((k) => known(effects, k)).slice(0, 2)
+  };
+  for (const key of Object.keys(colors)) result[key] = typeof raw[key] === "string" && /^#[\da-f]{6}$/i.test(raw[key]) ? raw[key] : "";
+  return result;
+}
+function mountDesign(root, raw, host, avatar, controls, el, className) {
+  const key = "uos_motion_off_" + avatar;
+  let paused = false;
+  try {
+    paused = host.localStorage.getItem(key) === "1";
+  } catch {
+  }
+  let dispose = applyDesign(root, raw, !paused);
+  if (!normalizeDesign(raw).effects.length) return dispose;
+  const toggle = el("button", className);
+  toggle.type = "button";
+  function update() {
+    toggle.textContent = paused ? "开启动效" : "暂停动效";
+    toggle.setAttribute("aria-pressed", String(!paused));
+  }
+  toggle.onclick = () => {
+    paused = !paused;
+    try {
+      host.localStorage.setItem(key, paused ? "1" : "0");
+    } catch {
+    }
+    dispose();
+    dispose = applyDesign(root, raw, !paused);
+    update();
+  };
+  update();
+  controls.append(toggle);
+  return () => {
+    dispose();
+    toggle.remove();
+  };
+}
+function applyDesign(root, raw, animate = true) {
+  const design = normalizeDesign(raw);
+  const style = root.ownerDocument.createElement("style");
+  const token = "uos" + ++nextInstance;
+  const scope = '[data-uos-design="' + token + '"]';
+  const rules = [];
+  const set = (selector, prop, value) => {
+    if (value) rules.push(scope + selector + "{" + prop + ":" + value + "!important}");
+  };
+  for (const key of ["text", "accent"]) set("", "--" + key, design[key]);
+  if (design.text) set("", "--muted", design.text);
+  if (design.font) set(" :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)", "font-family", fonts[design.font]);
+  const cards = " :is(.uos-card,.uos-user-card)";
+  if (design.shape) set(cards, "border-radius", shapes[design.shape]);
+  if (design.shape === "glass") set(cards, "backdrop-filter", "blur(10px)");
+  if (design.surface || design.opacity !== 100 || design.shape === "glass") {
+    const base = design.surface || "var(--panel,var(--surface))";
+    const alpha = design.shape === "glass" && design.opacity === 100 ? 78 : design.opacity;
+    set(cards, "background", "color-mix(in srgb," + base + " " + alpha + "%,transparent)");
+  }
+  if (design.image) {
+    const art = " :is(.uos-background-art,.uos-user-background)";
+    set(art, "background-image", 'url("' + design.image + '")');
+    set(art, "background-position", "center " + design.focus + "%");
+    set(art, "background-size", "cover");
+    set(art, "mix-blend-mode", "normal");
+  }
+  style.textContent = rules.join("\n");
+  root.setAttribute("data-uos-design", token);
+  root.append(style);
+  const stop = animate && design.effects.length ? startForeground(root, design) : null;
+  return () => {
+    stop?.();
+    style.remove();
+    if (root.dataset.uosDesign === token) root.removeAttribute("data-uos-design");
+  };
+}
+var nextInstance = 0;
+function createDesignEditor({ el, design, fileField, refresh }) {
+  const area = el("div", "uos-map-editor");
+  function group(title) {
+    const body = el("details");
+    body.append(el("summary", "", title));
+    area.append(body);
+    return body;
+  }
+  function row(parent, title, control) {
+    const label2 = el("label", "", title);
+    label2.append(control);
+    parent.append(label2);
+  }
+  function choose(parent, title, values, initial, onChange) {
+    const box = el("select");
+    for (const [key, name2] of Object.entries(values)) {
+      const option = el("option", "", name2);
+      option.value = key;
+      box.append(option);
+    }
+    box.value = initial;
+    box.onchange = () => {
+      onChange(box.value);
+      refresh();
+    };
+    row(parent, title, box);
+    return box;
+  }
+  function slider(parent, title, key, min, max, step) {
+    const input = el("input");
+    Object.assign(input, { type: "range", min, max, step, value: design[key] });
+    const caption = el("span", "", title + " · " + design[key]);
+    const wrap = el("label");
+    input.oninput = () => {
+      design[key] = Number(input.value);
+      caption.textContent = title + " · " + input.value;
+      refresh();
+    };
+    wrap.append(caption, input);
+    parent.append(wrap);
+  }
+  const motion = group("前景动效");
+  const choices = { "": "无", ...effects };
+  const boxes = [0, 1].map((i) => choose(motion, i ? "叠加效果" : "主要效果", choices, design.effects[i] || "", () => {
+    design.effects = [...new Set(boxes.map((b) => b.value).filter(Boolean))];
+    boxes.forEach((b, j) => b.value = design.effects[j] || "");
+  }));
+  slider(motion, "密度", "amount", 0.3, 2, 0.1);
+  slider(motion, "速度", "speed", 0.3, 2, 0.1);
+  const art = group("背景图片");
+  const reset = el("button", "", "恢复主题背景");
+  reset.type = "button";
+  const upload = fileField("上传横幅 · PNG、JPG、WebP", "image/png,image/jpeg,image/webp", 6 * 1024 * 1024, async (source, file) => {
+    if (!validImage(source)) throw Error("请选择 PNG、JPG 或 WebP 图片");
+    const image2 = await optimizeCoverData(source, file, area.ownerDocument);
+    if (!area.isConnected) return;
+    if (image2.length > 14e5) throw Error("压缩后仍超过约 1 MB，请使用更小的背景图");
+    design.image = image2;
+    refresh();
+  });
+  reset.onclick = () => {
+    design.image = "";
+    upload.querySelector("input").value = "";
+    refresh();
+  };
+  art.append(upload, reset);
+  slider(art, "垂直取景", "focus", 0, 100, 1);
+  const look = group("配色、字体和卡片");
+  for (const [key, title] of Object.entries(colors)) {
+    const line = el("div", "row"), color2 = el("input"), clear = el("button", "", "随主题");
+    color2.type = "color";
+    color2.value = design[key] || { text: "#eeeeee", surface: "#242933", accent: "#ecbd91" }[key];
+    color2.oninput = () => {
+      design[key] = color2.value;
+      clear.disabled = false;
+      refresh();
+    };
+    clear.type = "button";
+    clear.disabled = !design[key];
+    clear.onclick = () => {
+      design[key] = "";
+      clear.disabled = true;
+      refresh();
+    };
+    row(line, title, color2);
+    line.append(clear);
+    look.append(line);
+  }
+  choose(look, "字体", { "": "随主题", system: "系统字体", song: "宋体", kai: "楷体", mono: "等宽" }, design.font, (k) => design.font = k);
+  choose(look, "卡片样式", { "": "随主题", square: "直角", round: "圆角", glass: "毛玻璃" }, design.shape, (k) => design.shape = k);
+  slider(look, "卡片不透明度 %", "opacity", 0, 100, 1);
+  return area;
+}
+
 // src/module-help-content.js
 var MODULE_HELP = {
   authorMenu: { title: "开场白选择器入口", purpose: "从酒馆左下角菜单打开作者设置，按确认结果准备角色卡。", steps: ["先选择一张单人角色卡，再打开左下角扩展菜单（附加文件、生成图片所在菜单）中的「开场白选择器入口」。", "已有标记时直接打开；没有标记时先确认是否自动添加并迁移原主开场。", "编辑后保存到角色卡，再导出分享。"], options: [["自动添加并迁移", "原主开场完整移至备用开场第一条，其他顺序顺延；空主开场不新增空条目。"]], buttons: [["取消", "关闭提示，不修改角色卡。"]], notes: ["这是手动入口，加载脚本不会自动迁移任何卡。", "已经开始的聊天保持原样；新建聊天使用选择页。"] },
@@ -276,8 +1653,8 @@ function createModuleHelp({ doc, getDialogDocument } = {}) {
     const body = el("div", "", "uos-module-help-body");
     body.append(el("p", guide.purpose));
     dialog.append(body);
-    const section = (label, expanded = false) => {
-      const details = el("details"), summary = el("summary", label);
+    const section = (label2, expanded = false) => {
+      const details = el("details"), summary = el("summary", label2);
       details.open = expanded;
       details.append(summary);
       body.append(details);
@@ -287,8 +1664,8 @@ function createModuleHelp({ doc, getDialogDocument } = {}) {
     for (const step of guide.steps) steps.append(el("li", step));
     quick.append(steps);
     const controls = section("选项与按钮");
-    for (const [label, rows] of [["选项说明", guide.options], ["按钮说明", guide.buttons]]) {
-      controls.append(el("h3", label));
+    for (const [label2, rows] of [["选项说明", guide.options], ["按钮说明", guide.buttons]]) {
+      controls.append(el("h3", label2));
       const mapping = el("dl");
       for (const [name2, description] of rows) {
         const row = el("div", "", "uos-module-help-row");
@@ -370,14 +1747,14 @@ function createModuleHelp({ doc, getDialogDocument } = {}) {
     else container.append(button);
     return button;
   }
-  function heading(container, topic, label) {
+  function heading(container, topic, label2) {
     const owner = container.ownerDocument || doc;
     if (!owner) return null;
     const row = owner.createElement("div");
     row.style.cssText = "display:flex;align-items:center;gap:8px;min-width:0";
     row.dataset.moduleHelpHeading = topic;
     const title = owner.createElement("h3");
-    title.textContent = label || MODULE_HELP[topic]?.title;
+    title.textContent = label2 || MODULE_HELP[topic]?.title;
     title.style.cssText = "margin:0;flex:1;min-width:0;font-size:16px";
     row.append(title);
     attach(row, topic);
@@ -455,7 +1832,7 @@ function buildOpeningPrompt(value, { worldbookContext = "", previous = "" } = {}
     `篇幅参考：${{ short: "短篇，约 200–400 字", medium: "中篇，约 500–800 字", long: "长篇，约 900–1400 字" }[o.length]}；输出长度仍受当前主 API 的回复上限约束。`,
     o.names.length ? `指定登场人物：${o.names.join("、")}。围绕这些人物组织开场，不擅自增加主要登场人物；名字本身不是人设依据。` : "未指定人物：优先使用当前角色，避免无依据地引入主要人物。"
   ];
-  for (const [label, content] of [["故事种子", seed], ["时间与场景", o.scene], ["人物关系与玩家身份", o.relationship], ["这次开场的核心事件", o.idea], ["必须遵守／避免的内容", o.constraints]]) if (content) lines.push(`${label}：${content}`);
+  for (const [label2, content] of [["故事种子", seed], ["时间与场景", o.scene], ["人物关系与玩家身份", o.relationship], ["这次开场的核心事件", o.idea], ["必须遵守／避免的内容", o.constraints]]) if (content) lines.push(`${label2}：${content}`);
   if (o.format === "plain") lines.push("正文使用普通叙事和对话；不添加状态栏、HTML、XML 或额外元数据。");
   if (o.format === "reference") lines.push(o.reference ? "沿用参考开场的正文标签、状态栏与占位符结构，重新填写与本次场景一致的内容；不要复制原剧情，不新增运行脚本。" : "没有参考开场时采用普通叙事；不凭空发明状态栏。");
   if (o.format === "custom") lines.push(`正文格式要求：${o.formatRules || "普通叙事与对话"}。`);
@@ -668,9 +2045,9 @@ function normalizePeopleRoster(value, limit = PEOPLE_ROSTER_LIMIT) {
 function validatePeopleRoster(value) {
   const roster = normalizePeopleRoster(value, Infinity);
   const labels = { confirmed: "保留人物", excluded: "排除人物（含删除）", added: "补充人物", deleted: "删除人物" };
-  for (const [key, label] of Object.entries(labels)) {
+  for (const [key, label2] of Object.entries(labels)) {
     if (roster[key].length > PEOPLE_ROSTER_LIMIT) {
-      const error = new RangeError(`${label}有 ${roster[key].length} 位，最多 ${PEOPLE_ROSTER_LIMIT} 位；请调整后再保存，当前编辑仍保留。`);
+      const error = new RangeError(`${label2}有 ${roster[key].length} 位，最多 ${PEOPLE_ROSTER_LIMIT} 位；请调整后再保存，当前编辑仍保留。`);
       error.code = "PEOPLE_ROSTER_LIMIT";
       throw error;
     }
@@ -796,30 +2173,30 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
     function updateSummary() {
       const query = search.value.trim().toLocaleLowerCase();
       let kept = 0, visible = 0;
-      for (const input of list.querySelectorAll("input")) {
+      for (const input of list2.querySelectorAll("input")) {
         const row = input.parentNode || input.parent;
         if (input.checked) kept++;
         row.hidden = !!(query && !`${input.value} ${input.dataset.peopleSource || ""}`.toLocaleLowerCase().includes(query)) || pendingOnly.checked && input.dataset.peoplePending !== "true";
         if (!row.hidden) visible++;
       }
-      summary.textContent = automaticDraft ? "保存后恢复自动识别，清除本机名单限制。" : `已保留 ${kept} / ${list.querySelectorAll("input").length} 位 · 当前显示 ${visible} 位 · 补充 ${rosterNames(added.value, Infinity).length} 位 · 已删除 ${deleted.size} 位`;
+      summary.textContent = automaticDraft ? "保存后恢复自动识别，清除本机名单限制。" : `已保留 ${kept} / ${list2.querySelectorAll("input").length} 位 · 当前显示 ${visible} 位 · 补充 ${rosterNames(added.value, Infinity).length} 位 · 已删除 ${deleted.size} 位`;
     }
     search.oninput = updateSummary;
     pendingOnly.onchange = updateSummary;
-    const list = el("div");
-    list.className = "uos-people-editor-list";
-    dialog.append(list);
+    const list2 = el("div");
+    list2.className = "uos-people-editor-list";
+    dialog.append(list2);
     const actions = el("div");
     actions.className = "uos-people-editor-actions";
     dialog.append(actions);
     const setChecks = (checked) => {
       automaticDraft = false;
-      for (const input of list.querySelectorAll("input")) input.checked = checked;
+      for (const input of list2.querySelectorAll("input")) input.checked = checked;
       updateSummary();
     };
     const confirmPending = button("确认已勾选人物", () => {
       automaticDraft = false;
-      for (const input of list.querySelectorAll("input")) if (input.checked) input.confirmPerson?.();
+      for (const input of list2.querySelectorAll("input")) if (input.checked) input.confirmPerson?.();
       updateSummary();
     });
     const all = button("全选", () => setChecks(true)), none = button("取消全选", () => setChecks(false)), reset = button("恢复读取名单", () => {
@@ -830,7 +2207,7 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
       updateSummary();
     }), removePending = button("取消勾选待确认", () => {
       automaticDraft = false;
-      for (const input of list.querySelectorAll("input")) if (input.dataset.peoplePending === "true") input.checked = false;
+      for (const input of list2.querySelectorAll("input")) if (input.dataset.peoplePending === "true") input.checked = false;
       updateSummary();
     }), reload = button("重新读取人物", () => {
       void load(true);
@@ -838,7 +2215,7 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
     function deletePeople(predicate) {
       if (loading || closed) return;
       automaticDraft = false;
-      for (const input of list.querySelectorAll("input")) if (predicate(input)) {
+      for (const input of list2.querySelectorAll("input")) if (predicate(input)) {
         deleted.add(input.value);
         (input.parentNode || input.parent).remove();
       }
@@ -847,7 +2224,7 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
     }
     const deleteUnchecked = button("删除未勾选", () => deletePeople((input) => !input.checked)), deletePending = button("删除待确认", () => deletePeople((input) => input.dataset.peoplePending === "true"));
     actions.append(all, none, confirmPending, removePending, deleteUnchecked, deletePending, reset, reload);
-    const label = el("label", "补充人物（可修改或删除）"), added = el("textarea");
+    const label2 = el("label", "补充人物（可修改或删除）"), added = el("textarea");
     added.dataset.peopleAdded = "";
     added.setAttribute("aria-label", "补充人物");
     added.placeholder = "用顿号、逗号或换行分隔";
@@ -857,8 +2234,8 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
       automaticDraft = false;
       updateSummary();
     };
-    label.append(added);
-    dialog.append(label);
+    label2.append(added);
+    dialog.append(label2);
     const footer = el("div");
     footer.className = "uos-people-editor-actions";
     dialog.append(footer);
@@ -869,8 +2246,8 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
         return;
       }
       const excluded = [...roster.excluded.filter((name2) => !available.has(name2)), ...deleted];
-      for (const input of list.querySelectorAll("input")) if (!input.checked) excluded.push(input.value);
-      const confirmed = [...roster.confirmed.filter((name2) => !available.has(name2) && !roster.added.includes(name2) && !deleted.has(name2)), ...[...list.querySelectorAll("input")].filter((input) => input.checked).map((input) => input.value)];
+      for (const input of list2.querySelectorAll("input")) if (!input.checked) excluded.push(input.value);
+      const confirmed = [...roster.confirmed.filter((name2) => !available.has(name2) && !roster.added.includes(name2) && !deleted.has(name2)), ...[...list2.querySelectorAll("input")].filter((input) => input.checked).map((input) => input.value)];
       try {
         writePeopleRoster(host, avatar, automaticDraft ? { managed: false, excluded: [], added: [], deleted: [] } : { managed: true, confirmed, excluded, added: rosterNames(added.value, Infinity), deleted: [...deleted] });
       } catch (error) {
@@ -885,7 +2262,7 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
       updateSummary();
     }), button("取消", close));
     function renderPeople(draft = /* @__PURE__ */ new Map()) {
-      list.replaceChildren();
+      list2.replaceChildren();
       for (const person of available.values()) {
         if (deleted.has(person.name)) continue;
         const row = el("label"), input = el("input"), previous = draft.get(person.name);
@@ -918,13 +2295,13 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
           };
           row.append(confirm);
         }
-        list.append(row);
+        list2.append(row);
       }
       updateSummary();
     }
     async function load(refresh = false) {
       if (loading || closed) return;
-      const draft = new Map([...list.querySelectorAll("input")].map((input) => [input.value, { checked: input.checked, pending: input.dataset.peoplePending }]));
+      const draft = new Map([...list2.querySelectorAll("input")].map((input) => [input.value, { checked: input.checked, pending: input.dataset.peoplePending }]));
       const controls = [save, reload, all, none, reset, removePending, confirmPending, deleteUnchecked, deletePending];
       loading = true;
       controls.forEach((node) => node.disabled = true);
@@ -936,13 +2313,13 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
           return;
         }
         available = new Map(result.people.map((person) => [person.name, person]));
-        const known = rosterNames([
+        const known2 = rosterNames([
           card.data?.name || card.name,
           ...getKnownNames(),
           ...roster.confirmed.filter((name2) => !roster.added.includes(name2)),
           ...roster.excluded.filter((name2) => !roster.deleted.includes(name2))
         ], Infinity);
-        for (const name2 of known) {
+        for (const name2 of known2) {
           if (!available.has(name2)) available.set(name2, { name: name2, sources: ["角色卡"], trusted: true });
         }
         for (const name2 of rosterNames(getSuggestedNames(), Infinity)) {
@@ -1120,104 +2497,36 @@ function coverPresentation(entry = {}) {
 function applyOpeningCover(cover, entry, identity, index, host, { shade = false } = {}) {
   const { coverSlot, coverFocus, coverSeedIndex } = coverPresentation(entry);
   const custom = /^(data:image\/(?:png|jpeg|webp|gif);base64,|https?:\/\/)/i.test(entry?.image || "");
-  const image = custom ? `url("${entry.image.replace(/["\\\r\n]/g, "")}")` : `var(--uos-default-cover-${coverSlot || defaultCoverSlot(identity, coverSeedIndex ?? index, host)})`;
+  const image2 = custom ? `url("${entry.image.replace(/["\\\r\n]/g, "")}")` : `var(--uos-default-cover-${coverSlot || defaultCoverSlot(identity, coverSeedIndex ?? index, host)})`;
   cover.classList.add("has-image");
-  cover.style.backgroundImage = (shade ? "linear-gradient(0deg,#0005,transparent)," : "") + image;
+  cover.style.backgroundImage = (shade ? "linear-gradient(0deg,#0005,transparent)," : "") + image2;
   cover.style.backgroundPosition = `${coverFocus.x}% ${coverFocus.y}%`;
 }
 
 // src/blind-box-art.js
 function createBlindBoxArt(el, kind, theme) {
-  const image = el("img", "uos-blind-art"), sources = blindBoxAssetCandidates(kind, theme);
+  const image2 = el("img", "uos-blind-art"), sources = blindBoxAssetCandidates(kind, theme);
   let source = 0;
-  image.alt = "";
-  image.draggable = false;
-  image.decoding = "async";
-  image.loading = "eager";
-  image.setAttribute("aria-hidden", "true");
-  image.onload = () => {
-    if (image.isConnected === false) return;
-    image.dataset.ready = "true";
-    if (image.parentElement) image.parentElement.dataset.artReady = "true";
+  image2.alt = "";
+  image2.draggable = false;
+  image2.decoding = "async";
+  image2.loading = "eager";
+  image2.setAttribute("aria-hidden", "true");
+  image2.onload = () => {
+    if (image2.isConnected === false) return;
+    image2.dataset.ready = "true";
+    if (image2.parentElement) image2.parentElement.dataset.artReady = "true";
   };
-  image.onerror = () => {
-    if (image.isConnected === false) return;
-    if (++source < sources.length) image.src = sources[source];
+  image2.onerror = () => {
+    if (image2.isConnected === false) return;
+    if (++source < sources.length) image2.src = sources[source];
     else {
-      image.dataset.failed = "true";
-      image.onload = image.onerror = null;
+      image2.dataset.failed = "true";
+      image2.onload = image2.onerror = null;
     }
   };
-  image.src = sources[0];
-  return image;
-}
-
-// src/opening-favorites.js
-function openingFavoriteKeys(bodies) {
-  const occurrences = /* @__PURE__ */ new Map();
-  return bodies.map((value) => {
-    const body = String(value || "");
-    if (!body) return null;
-    let a = 2166136261, b = 2654435769;
-    for (let i = 0; i < body.length; i++) {
-      const code = body.charCodeAt(i);
-      a = Math.imul(a ^ code, 16777619);
-      b = Math.imul(b ^ code, 2246822507);
-    }
-    const base = (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0") + ":" + body.length;
-    const occurrence = occurrences.get(base) || 0;
-    occurrences.set(base, occurrence + 1);
-    return base + ":" + occurrence;
-  });
-}
-var validKey = (key) => typeof key === "string" && /^[0-9a-f]{16}:\d{1,10}:\d{1,10}$/.test(key);
-function createOpeningFavorites(host, avatar) {
-  const storageKey = avatar ? "uos_favorites_v1_" + encodeURIComponent(String(avatar)) : null;
-  let memory = /* @__PURE__ */ new Set(), lastBodies = [], lastKeys = [];
-  const pending = /* @__PURE__ */ new Map();
-  function snapshot() {
-    try {
-      const raw = storageKey && host?.localStorage?.getItem(storageKey);
-      if (raw != null) {
-        const value = JSON.parse(raw);
-        memory = new Set(value?.version === 1 && Array.isArray(value.keys) ? value.keys.filter(validKey).slice(0, 5e3) : []);
-      }
-    } catch {
-    }
-    for (const [key, selected] of pending) {
-      if (selected) memory.add(key);
-      else memory.delete(key);
-    }
-    return new Set(memory);
-  }
-  return {
-    keys(bodies) {
-      if (bodies.length !== lastBodies.length || bodies.some((body, i) => body !== lastBodies[i])) {
-        lastBodies = bodies.slice();
-        lastKeys = openingFavoriteKeys(bodies);
-      }
-      return lastKeys.slice();
-    },
-    snapshot,
-    toggle(key) {
-      if (!validKey(key)) return { selected: false, persisted: false };
-      const next = snapshot(), selected = !next.has(key);
-      if (selected) next.add(key);
-      else next.delete(key);
-      memory = next;
-      let persisted = false;
-      try {
-        if (storageKey && host?.localStorage) {
-          host.localStorage.setItem(storageKey, JSON.stringify({ version: 1, keys: [...next] }));
-          persisted = true;
-          pending.clear();
-        }
-      } catch {
-      }
-      if (!persisted) pending.set(key, selected);
-      return { selected, persisted };
-    }
-  };
+  image2.src = sources[0];
+  return image2;
 }
 
 // src/opening-blind-range.js
@@ -1340,20 +2649,20 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       return node;
     };
     const field = (text2, control) => {
-      const label = el("label", "uos-blind-range-field");
-      label.append(el("span", "", text2), control);
+      const label2 = el("label", "uos-blind-range-field");
+      label2.append(el("span", "", text2), control);
       control.setAttribute("aria-label", text2);
-      return label;
+      return label2;
     };
     const experience = section("抽卡体验"), experienceFields = el("div", "uos-blind-range-experience"), hand = el("select", "uos-blind-hand-size"), show = el("select", "uos-blind-show-setting");
-    for (const [value, label] of [[3, "三张卡"], [5, "五张卡"]]) {
-      const option = el("option", "", label);
+    for (const [value, label2] of [[3, "三张卡"], [5, "五张卡"]]) {
+      const option = el("option", "", label2);
       option.value = String(value);
       hand.append(option);
     }
     hand.value = String(prefs.handSize);
-    for (const [value, label] of [["theme", "主题专属演出"], ["simple", "简洁卡牌"]]) {
-      const option = el("option", "", label);
+    for (const [value, label2] of [["theme", "主题专属演出"], ["simple", "简洁卡牌"]]) {
+      const option = el("option", "", label2);
       option.value = value;
       show.append(option);
     }
@@ -1373,8 +2682,8 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
     poolSection.append(field("切换卡池", poolSelect), field("卡池名称", name2), poolActions, message);
     const rangeSection = section("抽取范围");
     mode.setAttribute("aria-label", "抽取范围模式");
-    for (const [value, label] of [["filtered", "沿用首页当前筛选"], ["manual", "只抽手动勾选的开场"]]) {
-      const option = el("option", "", label);
+    for (const [value, label2] of [["filtered", "沿用首页当前筛选"], ["manual", "只抽手动勾选的开场"]]) {
+      const option = el("option", "", label2);
       option.value = value;
       mode.append(option);
     }
@@ -1385,11 +2694,11 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
     const tools = el("div", "uos-blind-range-tools"), all = el("button", "", "全部勾选"), none = el("button", "", "全部清空"), filtered = el("button", "", "仅选当前筛选");
     for (const button of [all, none, filtered]) button.type = "button";
     tools.append(all, none, filtered);
-    const count = el("p", "uos-blind-range-count"), list = el("div", "uos-blind-range-list"), hint = el("p", "", "点选开场会切换到手动范围，独立于首页筛选；只保存在本机。当前开场与空正文不参与抽取。");
+    const count = el("p", "uos-blind-range-count"), list2 = el("div", "uos-blind-range-list"), hint = el("p", "", "点选开场会切换到手动范围，独立于首页筛选；只保存在本机。当前开场与空正文不参与抽取。");
     count.setAttribute("role", "status");
     const save = el("button", "uos-blind-enter uos-blind-range-save", "应用抽卡设置");
     save.type = "button";
-    rangeSection.append(mode, hint, search, tools, count, list);
+    rangeSection.append(mode, hint, search, tools, count, list2);
     body.append(experience, poolSection, rangeSection, save);
     dialog.append(header, body);
     let checkboxes = [], renderVersion = 0;
@@ -1497,7 +2806,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
     };
     function render() {
       const version = ++renderVersion;
-      list.replaceChildren();
+      list2.replaceChildren();
       checkboxes = [];
       const query = String(search.value || "").trim().toLocaleLowerCase();
       for (const item of items) {
@@ -1517,9 +2826,9 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
           updateCount();
         };
         checkboxes.push(checkbox);
-        list.append(row);
+        list2.append(row);
       }
-      if (!checkboxes.length) list.append(el("p", "", "没有匹配的开场。"));
+      if (!checkboxes.length) list2.append(el("p", "", "没有匹配的开场。"));
       updateCount();
     }
     mode.onchange = () => {
@@ -1740,9 +3049,9 @@ function setBlindBoxTheme(button, theme) {
   state.art.dataset.artReady = "false";
   state.art.append(symbol);
   for (let i = -1; i <= 1; i++) {
-    const image = createBlindBoxArt(state.el, "card-back", theme);
-    image.style.setProperty("--fan", i);
-    state.art.append(image);
+    const image2 = createBlindBoxArt(state.el, "card-back", theme);
+    image2.style.setProperty("--fan", i);
+    state.art.append(image2);
   }
 }
 function openingBlindRangeButton(el, onOpen) {
@@ -2060,9 +3369,9 @@ function openingFavoriteButton(el, { key, title, selected = false, onToggle }) {
   button.type = "button";
   icon.setAttribute("aria-hidden", "true");
   button.append(icon);
-  const label = (selected ? "取消收藏：" : "收藏：") + title;
-  button.setAttribute("aria-label", label);
-  button.setAttribute("title", label);
+  const label2 = (selected ? "取消收藏：" : "收藏：") + title;
+  button.setAttribute("aria-label", label2);
+  button.setAttribute("title", label2);
   button.setAttribute("aria-pressed", String(selected));
   button.dataset.favoriteKey = key || "";
   if (onToggle) button.onclick = onToggle;
@@ -2228,12 +3537,12 @@ function createPlayerPanelSession(dialog, { onDispose = () => {
 function createPlayerButtonDrag(button, { positionKey = "uos_player_button_position" } = {}) {
   const doc = button.ownerDocument, host = doc.defaultView;
   let gesture = null, frame = 0, disposed = false, ignoreClick = false;
-  function bounds() {
+  function bounds2() {
     const view = host.visualViewport;
     return { left: view?.offsetLeft || 0, top: view?.offsetTop || 0, width: view?.width || host.innerWidth, height: view?.height || host.innerHeight };
   }
   function place(left, top) {
-    const view = bounds(), rect = button.getBoundingClientRect();
+    const view = bounds2(), rect = button.getBoundingClientRect();
     const x = Math.max(view.left + 8, Math.min(left, view.left + view.width - rect.width - 8));
     const y = Math.max(view.top + 8, Math.min(top, view.top + view.height - rect.height - 8));
     button.style.left = `${x}px`;
@@ -2434,12 +3743,12 @@ function createMascotNote(el, kind, text2, cls = "") {
   } };
 }
 function createBrandMark(el) {
-  const element = el("div", "uos-brand"), image = el("span", "uos-brand-avatar"), copy = el("div", "uos-brand-copy");
-  image.setAttribute("role", "img");
-  image.setAttribute("aria-label", "主题看板娘 Logo");
-  image.dataset.uosThemeMascot = "";
+  const element = el("div", "uos-brand"), image2 = el("span", "uos-brand-avatar"), copy = el("div", "uos-brand-copy");
+  image2.setAttribute("role", "img");
+  image2.setAttribute("aria-label", "主题看板娘 Logo");
+  image2.dataset.uosThemeMascot = "";
   copy.append(el("strong", "", "红豆粉开场白选择器"), el("small", "", "ALICENEKO · OPENING SELECTOR"));
-  element.append(image, copy);
+  element.append(image2, copy);
   return { element };
 }
 
@@ -2649,10 +3958,10 @@ function showPlayerUnsavedPrompt(doc, dialog, panel, groups, canSaveToCard, { si
       }
       resolve2(value);
     };
-    const addButton = (label, value, primary = false) => {
+    const addButton = (label2, value, primary = false) => {
       const button = doc.createElement("button");
       button.type = "button";
-      button.textContent = label;
+      button.textContent = label2;
       button.style.cssText = `min-height:40px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:${primary ? "var(--accent)" : "var(--surface)"};color:${primary ? "var(--bg)" : "var(--text)"};font:600 12px/1.35 system-ui,sans-serif;cursor:pointer`;
       button.onclick = () => finish(value);
       buttons.push(button);
@@ -3065,13 +4374,13 @@ function extractWorldbookPeople(books, { diagnostics = [] } = {}) {
   const ordered = new Set(records.flatMap((record) => [...record.accepted]));
   return [...ordered].map((name2) => found.get(name2));
 }
-function renderWorldbookPeopleList(doc, list, people, diagnostics = []) {
-  list.className = "uos-worldbook-people";
-  list.replaceChildren();
+function renderWorldbookPeopleList(doc, list2, people, diagnostics = []) {
+  list2.className = "uos-worldbook-people";
+  list2.replaceChildren();
   if (!people.length) {
     const empty = doc.createElement("p");
     empty.textContent = "未提取到人物名单，可查看未采纳原因或在下方填写姓名与别名。";
-    list.append(empty);
+    list2.append(empty);
   }
   for (const person of people) {
     const row = doc.createElement("li"), name2 = doc.createElement("strong");
@@ -3082,7 +4391,7 @@ function renderWorldbookPeopleList(doc, list, people, diagnostics = []) {
     const source = doc.createElement("p");
     source.textContent = `来源：${person.sources?.join("；") || "人物名单"}`;
     row.append(aliases, source);
-    list.append(row);
+    list2.append(row);
     if (person.candidateAliases?.length) {
       const candidates = doc.createElement("p");
       candidates.textContent = `待确认关键词（未用于匹配）：${person.candidateAliases.join("、")}；可在人物与别名中确认。`;
@@ -3104,7 +4413,7 @@ function renderWorldbookPeopleList(doc, list, people, diagnostics = []) {
       details.append(note);
     }
     row.append(details);
-    list.append(row);
+    list2.append(row);
   }
 }
 function formatWorldbookPeopleStatus(result) {
@@ -3332,8 +4641,8 @@ function detectGreetingPeople(body, { knownNames = [], characterName = "", alias
 }
 function detectGreetingCollection(bodies, options = {}) {
   const first = bodies.map((body) => detectGreetingPeople(body, options));
-  const known = [.../* @__PURE__ */ new Set([...options.knownNames || [], ...first.flatMap((result) => result.names.filter((name2) => result.evidence[name2] === "明确标注"))])];
-  return bodies.map((body) => detectGreetingPeople(body, { ...options, knownNames: known }));
+  const known2 = [.../* @__PURE__ */ new Set([...options.knownNames || [], ...first.flatMap((result) => result.names.filter((name2) => result.evidence[name2] === "明确标注"))])];
+  return bodies.map((body) => detectGreetingPeople(body, { ...options, knownNames: known2 }));
 }
 function isLegacyGeneratedEntry(body, entry, index) {
   if (!entry || typeof entry !== "object") return false;
@@ -3499,13 +4808,13 @@ dialog.uos-opening-preview:is([data-theme=paper],[data-theme=school]){color-sche
 .uos-opening-preview .uos-preview-cast-label{color:var(--muted);font-size:12px}
 .uos-opening-preview .uos-preview-taxonomy{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .uos-opening-preview .uos-preview-taxonomy span{padding:3px 8px;border:1px solid var(--line);border-radius:5px;max-width:100%}
-.uos-opening-preview .uos-preview-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0 0;padding:18px 0;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:var(--uos-reading-font-size,16px);line-height:var(--uos-reading-line-height,1.7);word-break:normal}
+.uos-opening-preview .uos-preview-body{overflow-wrap:anywhere;margin:18px 0 0;padding:18px 0;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:var(--uos-reading-font-size,16px);line-height:var(--uos-reading-line-height,1.7);word-break:normal}.uos-opening-preview .uos-preview-body[data-format=plain]{white-space:pre-wrap}.uos-opening-preview .uos-preview-body p{margin:0 0 .85em}.uos-opening-preview .uos-preview-body :is(img,video){max-width:100%;height:auto}.uos-opening-preview .uos-preview-body pre{max-width:100%;overflow:auto;white-space:pre}.uos-opening-preview .uos-preview-body table{display:block;max-width:100%;overflow:auto}
 .uos-opening-preview .uos-preview-diagnostics{margin:12px 0;color:var(--muted);font-size:12px}
 .uos-opening-preview .uos-preview-diagnostics summary{cursor:pointer;color:var(--accent)}
 .uos-opening-preview .uos-preview-diagnostics p{overflow-wrap:anywhere;margin:8px 0}
 @media(max-width:480px){dialog.uos-opening-preview{width:calc(100vw - 16px);height:calc(100vh - 16px);height:calc(100dvh - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);border-radius:12px}.uos-opening-preview .uos-preview-content{padding:14px}.uos-opening-preview .uos-preview-header,.uos-opening-preview .uos-preview-footer{padding:10px 12px;gap:8px}.uos-opening-preview .uos-preview-footer button{flex:1}.uos-opening-preview .uos-preview-pager{flex-basis:100%;text-align:center;margin:0}.uos-opening-preview button{min-height:44px;padding:8px}.uos-opening-preview .uos-preview-title{font-size:21px}}
 `;
-function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.defaultView }) {
+function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.defaultView, getCharacterName, formatMessage }) {
   const moduleHelp = createModuleHelp({ doc });
   let disposed = false, active = null;
   const preferences = createReadingPreferences(host);
@@ -3519,6 +4828,53 @@ function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.
     if (text2 != null) node.textContent = String(text2);
     return node;
   };
+  let formatterModulePromise;
+  function messageModuleUrl() {
+    const scripts = doc.querySelectorAll?.("script[src]") || [];
+    for (const script of scripts) {
+      const src = script.src || script.getAttribute?.("src") || "";
+      if (/(?:^|\/)script\.js(?:[?#]|$)/i.test(src)) return script.src || new URL(src, host.location.href).href;
+    }
+    try {
+      return new URL("script.js", host.location.href).href;
+    } catch {
+      return "";
+    }
+  }
+  function loadTavernModule() {
+    if (!formatterModulePromise) {
+      const url = messageModuleUrl();
+      formatterModulePromise = url ? import(url).then((module) => typeof module?.messageFormatting === "function" ? module : null).catch(() => null) : Promise.resolve(null);
+    }
+    return formatterModulePromise;
+  }
+  function renderMessageBody(raw) {
+    if (typeof formatMessage === "function") {
+      const name2 = String(getCharacterName?.() || "");
+      return Promise.resolve(formatMessage(raw, name2));
+    }
+    return loadTavernModule().then((module) => {
+      if (!module) return null;
+      const chat = module.chat, first = Array.isArray(chat) ? chat[0] : null, messageId = first ? 0 : -1;
+      let restore = () => {
+      };
+      if (first && first.mes === raw) {
+        const previousExtra = first.extra;
+        const extra = previousExtra && typeof previousExtra === "object" && !Array.isArray(previousExtra) ? { ...previousExtra } : {};
+        extra.display_text = raw;
+        first.extra = extra;
+        restore = () => {
+          first.extra = previousExtra;
+        };
+      }
+      try {
+        const name2 = String(getCharacterName?.() || host.SillyTavern?.getContext?.()?.name2 || "");
+        return module.messageFormatting(raw, name2, false, false, messageId, {}, false);
+      } finally {
+        restore();
+      }
+    });
+  }
   function close() {
     moduleHelp.close();
     const current = active;
@@ -3554,15 +4910,15 @@ function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.
     const font = el("select", "uos-preview-font-size"), spacing = el("select", "uos-preview-line-spacing"), focus = el("button", "uos-preview-focus", "专注正文");
     focus.type = "button";
     for (const [select, title, options] of [[font, "正文字号", READING_FONT_SIZES], [spacing, "正文行距", READING_LINE_SPACING]]) {
-      const label = el("label");
-      label.append(el("span", "", title), select);
+      const label2 = el("label");
+      label2.append(el("span", "", title), select);
       select.setAttribute("aria-label", title);
       for (const [id2, name2] of options) {
         const option = el("option", "", name2);
         option.value = id2;
         select.append(option);
       }
-      controls.append(label);
+      controls.append(label2);
     }
     controls.append(focus);
     const content = el("div", "uos-preview-content"), footer = el("div", "uos-preview-footer"), pager = el("p", "uos-preview-pager"), previous = el("button", "", "上一条"), next = el("button", "", "下一条"), choose = el("button", "uos-preview-select", "选择此开场");
@@ -3571,7 +4927,7 @@ function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.
     footer.append(pager, previous, next, choose);
     window2.append(header, content, footer);
     dialog.append(window2);
-    let index = start, prefs = preferences.read(), extras = [], diagnosticsSummary = null;
+    let index = start, prefs = preferences.read(), extras = [], diagnosticsSummary = null, bodyRenderToken = 0;
     function applyReading(next2 = prefs) {
       prefs = next2;
       font.value = prefs.fontSize;
@@ -3597,9 +4953,9 @@ function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.
       cover.setAttribute("aria-hidden", "true");
       applyOpeningCover(cover, item, item.body, item.coverIndex ?? item.id, host);
       content.append(cover);
-      const label = el("p", "uos-preview-label", `开场 ${item.number} ${item.label ? "· " + item.label : ""}`);
-      content.append(el("h2", "uos-preview-title", item.title), label);
-      extras.push(cover, label);
+      const label2 = el("p", "uos-preview-label", `开场 ${item.number} ${item.label ? "· " + item.label : ""}`);
+      content.append(el("h2", "uos-preview-title", item.title), label2);
+      extras.push(cover, label2);
       if (item.description) {
         const description = el("p", "uos-preview-description", item.description);
         content.append(description);
@@ -3620,7 +4976,16 @@ function createOpeningPreview({ doc, getItems, getPalette, onChoose, host = doc.
         content.append(cast);
         extras.push(cast);
       }
-      content.append(el("pre", "uos-preview-body", item.body));
+      const raw = String(item.body ?? ""), body = el("div", "uos-preview-body", raw);
+      body.dataset.format = "plain";
+      content.append(body);
+      const renderToken = ++bodyRenderToken;
+      void renderMessageBody(raw).then((html) => {
+        if (typeof html !== "string" || disposed || active?.dialog !== dialog || renderToken !== bodyRenderToken || !body.isConnected) return;
+        body.innerHTML = html;
+        body.dataset.format = "rendered";
+      }).catch(() => {
+      });
       if (item.titleSource || item.suggestions?.length) {
         const info = el("details", "uos-preview-diagnostics");
         diagnosticsSummary = el("summary", "", "识别信息");
@@ -3718,8 +5083,8 @@ function createOpeningCategoryFilters({ el, onChange }) {
   function options(select, values, all, format) {
     const selected = select.value;
     select.replaceChildren();
-    for (const [value, label] of [["", all], ...values.map(format)]) {
-      const option = el("option", "", label);
+    for (const [value, label2] of [["", all], ...values.map(format)]) {
+      const option = el("option", "", label2);
       option.value = value;
       select.append(option);
     }
@@ -3826,13 +5191,13 @@ function decorateOpeningPreviewButton(button, el) {
 // src/update-control.js
 function bindUpdateControl(button, hostDocument, { versionElements = [], autoCheckInput = null, autoCheckHint = null } = {}) {
   const doc = button.ownerDocument, host = hostDocument.defaultView || hostDocument;
-  const label = doc.createElement("span");
-  label.textContent = "检查更新";
+  const label2 = doc.createElement("span");
+  label2.textContent = "检查更新";
   button.textContent = "";
   button.setAttribute("data-uos-update-control", "");
   button.type = "button";
   button.style.whiteSpace = "nowrap";
-  button.append(label);
+  button.append(label2);
   const result = doc.createElement("p");
   result.setAttribute("data-uos-update-result", "");
   result.setAttribute("role", "status");
@@ -3861,7 +5226,7 @@ function bindUpdateControl(button, hostDocument, { versionElements = [], autoChe
     result.textContent = api?.statusMessage || "";
     result.hidden = !result.textContent;
     if (autoCheckHint) autoCheckHint.textContent = api?.autoCheckEnabled === false ? "启动时不自动检查；仍可手动检查更新。" : "启动时检查新版本；也可以随时手动检查。";
-    label.textContent = busy ? "检查中…" : "检查更新";
+    label2.textContent = busy ? "检查中…" : "检查更新";
     button.disabled = busy;
     button.setAttribute("aria-label", busy ? "正在检查更新" : pending ? "查看新版更新说明" : "检查更新");
     button.title = busy ? "正在检查更新" : pending ? "有新版本，点击查看更新说明" : "检查当前通道是否有新版本";
@@ -4081,8 +5446,8 @@ function createOpeningGenerator({ doc, host, sources, getContext, helper, readWo
     };
     main.append(el("p", "使用当前主 API。先生成、再编辑确认，最后追加到角色卡的备用开场；不会自动进入故事。"), el("small", "选项与最近 5 份草稿按角色保存在本机，不随卡分享。"));
     const controls = {};
-    function field(parent, name2, label, { choices = null, multiline = false, placeholder = "", value = options[name2] } = {}) {
-      const row = el("label", "", "uos-generator-field"), caption = el("span", label), input = el(choices ? "select" : multiline ? "textarea" : "input");
+    function field(parent, name2, label2, { choices = null, multiline = false, placeholder = "", value = options[name2] } = {}) {
+      const row = el("label", "", "uos-generator-field"), caption = el("span", label2), input = el(choices ? "select" : multiline ? "textarea" : "input");
       if (choices) for (const [id, text2] of choices) {
         const option = el("option", text2);
         option.value = id;
@@ -4091,7 +5456,7 @@ function createOpeningGenerator({ doc, host, sources, getContext, helper, readWo
       else if (!multiline) input.type = "text";
       input.value = Array.isArray(value) ? value.join("、") : value ?? "";
       input.placeholder = placeholder;
-      input.setAttribute("aria-label", label);
+      input.setAttribute("aria-label", label2);
       input.dataset.generationField = name2;
       input.oninput = () => {
         capture();
@@ -4233,21 +5598,21 @@ function createOpeningGenerator({ doc, host, sources, getContext, helper, readWo
         worldbookResult = result;
         cast.replaceChildren();
         const saved = (data.extensions?.universal_opening_selector ?? card.extensions?.universal_opening_selector) || {};
-        const known = openingNames([data.name || card.name, ...(saved.entries || []).map((entry) => entry.names || ""), ...getKnownNames()]);
+        const known2 = openingNames([data.name || card.name, ...(saved.entries || []).map((entry) => entry.names || ""), ...getKnownNames()]);
         const rawPeople = new Map(result.people.map((person) => [person.name, person]));
-        for (const name2 of known) if (!rawPeople.has(name2)) rawPeople.set(name2, { name: name2, sources: ["角色卡"], trusted: true });
+        for (const name2 of known2) if (!rawPeople.has(name2)) rawPeople.set(name2, { name: name2, sources: ["角色卡"], trusted: true });
         const roster = readPeopleRoster(host, card.avatar), people = applyPeopleRoster([...rawPeople.values()], roster);
         controls.names.value = filterRosterNames(openingNames(controls.names.value), roster).join("、");
         capture();
         persist();
         for (const person of people) {
-          const label = el("label", "", "uos-generator-person"), input = el("input");
+          const label2 = el("label", "", "uos-generator-person"), input = el("input");
           input.type = "checkbox";
           input.value = person.name;
           input.setAttribute("aria-label", `选择人物 ${person.name}`);
-          label.title = person.sources?.join("；") || "";
-          label.append(input, el("span", person.name + (person.trusted === false ? "（待确认）" : "")));
-          cast.append(label);
+          label2.title = person.sources?.join("；") || "";
+          label2.append(input, el("span", person.name + (person.trusted === false ? "（待确认）" : "")));
+          cast.append(label2);
           input.onchange = () => {
             const picked = openingNames(controls.names.value);
             controls.names.value = (input.checked ? [...picked, person.name] : picked.filter((name2) => name2 !== person.name)).join("、");
@@ -4938,6 +6303,7 @@ dialog.uos-user-overlay::backdrop{background:transparent}
 
 
 `;
+var DISPLAY_MODE_CSS = '.uos-user-panel [hidden]{display:none!important}\n.uos-display-mode{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,340px);min-height:52px;margin:0 auto 12px;padding:4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,var(--bg));box-shadow:inset 0 1px 3px #0002}\n.uos-display-mode::before{content:"";position:absolute;z-index:0;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:999px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 82%,white),var(--accent));box-shadow:0 2px 10px color-mix(in srgb,var(--accent) 30%,transparent);transition:transform .24s cubic-bezier(.2,.8,.2,1)}\n.uos-display-mode[data-mode=map]::before{transform:translateX(100%)}\n.uos-display-mode-option{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;padding:7px 10px;border:0!important;border-radius:999px;background:transparent!important;color:var(--muted)!important;font:600 13px/1.2 system-ui,sans-serif!important;white-space:nowrap;cursor:pointer;transition:color .2s}\n.uos-display-mode-option[aria-pressed=true]{color:var(--bg)!important}\n.uos-display-mode-option:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}\n.uos-display-mode-icon{font-size:16px;line-height:1}\n.uos-user-panel[data-display-mode=map] .uos-user-search,.uos-user-panel[data-display-mode=map] .uos-user-results,.uos-user-panel[data-display-mode=map] .uos-user-list{display:none!important}\n.uos-map-entry{min-width:0;width:100%}\n@media(prefers-reduced-motion:reduce){.uos-display-mode::before,.uos-display-mode-option{transition:none}}';
 var PLAYER_BRAND_SETTINGS_CSS = `
 .uos-user-brand-visibility{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .uos-user-brand-visibility-title{color:var(--text);font-size:13px;font-weight:600}
@@ -5023,7 +6389,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
   });
   const style = doc.createElement("style");
   style.dataset.uosUserStyle = "";
-  style.textContent = CSS5 + BRAND_CSS + PLAYER_BRAND_SETTINGS_CSS + defaultCoverStyles(".uos-user-panel") + OPENING_LAYOUT_CSS + OPENING_CATEGORY_CSS + OPENING_ACTION_CSS + OPENING_FAVORITES_CSS + BLIND_BOX_CONTROL_CSS + "\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}";
+  style.textContent = CSS5 + DISPLAY_MODE_CSS + BRAND_CSS + PLAYER_BRAND_SETTINGS_CSS + defaultCoverStyles(".uos-user-panel") + OPENING_LAYOUT_CSS + OPENING_CATEGORY_CSS + OPENING_ACTION_CSS + OPENING_FAVORITES_CSS + BLIND_BOX_CONTROL_CSS + "\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}";
   (doc.head || doc.documentElement).append(style);
   let trigger = null, triggerDrag = null, stopTriggerBrand = () => {
   }, triggerCount = null, panelSession = null, updating = false;
@@ -5211,6 +6577,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     select.value = panel.dataset.theme;
     select.onchange = () => {
       panel.dataset.theme = select.value;
+      mapView?.setTheme?.(select.value);
       setBlindBoxTheme(blindTrigger, select.value);
       void backgroundControl?.setTheme(select.value);
       kicker.textContent = THEME_CAPTIONS[select.value];
@@ -5224,7 +6591,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     const themeControl = el("label", "uos-user-theme-control");
     themeControl.append(el("span", "uos-user-theme-label", "主题"), select);
     tools.append(themeControl);
-    const list = el("div", "uos-user-list"), status = el("p", "uos-user-status");
+    const list2 = el("div", "uos-user-list"), status = el("p", "uos-user-status");
     const settingsLayout = createPlayerSettingsLayout(el);
     const { settings, button: settingsButton } = settingsLayout;
     tools.append(settingsButton);
@@ -5232,8 +6599,8 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     const floatingStyle = el("label", "uos-user-floating-style");
     const floatingStyleSelect = el("select");
     floatingStyleSelect.setAttribute("aria-label", "悬浮窗样式");
-    for (const [value, label] of [["simple", "简洁版"], ["mascot", "看板娘版"]]) {
-      const option = el("option", "", label);
+    for (const [value, label2] of [["simple", "简洁版"], ["mascot", "看板娘版"]]) {
+      const option = el("option", "", label2);
       option.value = value;
       floatingStyleSelect.append(option);
     }
@@ -5248,12 +6615,12 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     const brandVisibility = el("div", "uos-user-brand-visibility");
     brandVisibility.append(el("strong", "uos-user-brand-visibility-title", "页面标识"));
     const brandVisibilityHint = el("small", "", "只保存在本机；初始值沿用角色卡设置。");
-    const addBrandVisibilityToggle = (key, label) => {
+    const addBrandVisibilityToggle = (key, label2) => {
       const row = el("label", "uos-user-brand-option"), input = el("input");
       input.type = "checkbox";
       input.checked = brandVisibilityPreference.get()[key];
-      input.setAttribute("aria-label", label);
-      row.append(input, el("span", "", label));
+      input.setAttribute("aria-label", label2);
+      row.append(input, el("span", "", label2));
       input.onchange = () => {
         const result = brandVisibilityPreference.set({ ...brandVisibilityPreference.get(), [key]: input.checked });
         applyBrandVisibility(panel, result.value);
@@ -5291,7 +6658,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     tools.insertBefore(layoutControl, settingsButton);
     const authorEntries = Array.isArray(authorConfig.entries) ? authorConfig.entries.map((entry, i) => isLegacyGeneratedEntry(snapshot.entries[i]?.body, entry, i) ? { ...entry, title: "", description: "" } : entry) : [];
     let previewItems = [], allDrawItems = [];
-    const openingPreview = createOpeningPreview({ doc, host, getItems: () => previewItems, getPalette: () => panel, onChoose: (item) => chooseOpening(item) });
+    const openingPreview = createOpeningPreview({ doc, host, getItems: () => previewItems, getPalette: () => panel, getCharacterName: () => cardCharacter?.data?.name || cardCharacter?.name || host.SillyTavern?.getContext?.()?.name2 || "", onChoose: (item) => chooseOpening(item) });
     session.own(() => openingPreview.dispose());
     const blindBox = createOpeningBlindBox({
       doc,
@@ -5383,8 +6750,8 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     function updatePeople() {
       const conflicts = personAliases([authorConfig.personAliases, localPersonRules.personAliases].filter(Boolean).join(";")).conflicts;
       conflictNote.textContent = conflicts.length ? `重复别名未参与匹配：${conflicts.join("、")}。请只保留一个归属。` : "";
-      const known = [...authorEntries.flatMap((entry) => typeof entry?.names === "string" ? parseNames(entry.names) : []), ...Object.values(localEdits).flatMap((entry) => typeof entry?.names === "string" ? parseNames(entry.names) : [])];
-      const detected = detectGreetingCollection(snapshot.entries.map((entry) => entry.body), { characterName: cardCharacter?.data?.name || cardCharacter?.name, knownNames: known, aliases: [authorConfig.personAliases, localPersonRules.personAliases].filter(Boolean).join(";"), worldbookPeople, peopleRoster: readPeopleRoster(host, snapshot.avatar) });
+      const known2 = [...authorEntries.flatMap((entry) => typeof entry?.names === "string" ? parseNames(entry.names) : []), ...Object.values(localEdits).flatMap((entry) => typeof entry?.names === "string" ? parseNames(entry.names) : [])];
+      const detected = detectGreetingCollection(snapshot.entries.map((entry) => entry.body), { characterName: cardCharacter?.data?.name || cardCharacter?.name, knownNames: known2, aliases: [authorConfig.personAliases, localPersonRules.personAliases].filter(Boolean).join(";"), worldbookPeople, peopleRoster: readPeopleRoster(host, snapshot.avatar) });
       snapshot.entries.forEach((entry, i) => {
         entry.names = detected[i].names;
         entry.nameEvidence = detected[i].evidence;
@@ -5600,6 +6967,54 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     search.append(query, person);
     const results = el("p", "uos-user-results");
     results.setAttribute("role", "status");
+    const map = normalizeMap(authorConfig.storyMap);
+    const displayModeKey = "uos_player_display_mode_" + snapshot.avatar;
+    let displayMode = "cards", mapView = null;
+    if (map.nodes.length) try {
+      const saved = host.localStorage.getItem(displayModeKey);
+      if (saved === "cards" || saved === "map") displayMode = saved;
+    } catch {
+    }
+    panel.dataset.displayMode = map.nodes.length ? displayMode : "cards";
+    const modeSwitch = map.nodes.length ? el("div", "uos-display-mode") : null;
+    let cardModeButton = null, graphModeButton = null;
+    if (modeSwitch) {
+      modeSwitch.dataset.mode = displayMode;
+      modeSwitch.setAttribute("role", "group");
+      modeSwitch.setAttribute("aria-label", "开场展示模式");
+      const makeModeButton = (mode, glyph, label2) => {
+        const button = el("button", "uos-display-mode-option");
+        button.type = "button";
+        button.dataset.mode = mode;
+        button.setAttribute("aria-pressed", String(displayMode === mode));
+        const icon = el("span", "uos-display-mode-icon", glyph);
+        icon.setAttribute("aria-hidden", "true");
+        button.append(icon, doc.createTextNode(label2));
+        button.onclick = () => setDisplayMode(mode);
+        return button;
+      };
+      cardModeButton = makeModeButton("cards", "▤", "卡片模式");
+      graphModeButton = makeModeButton("map", "⌘", "图谱模式");
+      modeSwitch.append(cardModeButton, graphModeButton);
+    }
+    function setDisplayMode(mode, persist = true) {
+      if (!modeSwitch) return;
+      displayMode = mode === "map" ? "map" : "cards";
+      const graph = displayMode === "map";
+      panel.dataset.displayMode = displayMode;
+      modeSwitch.dataset.mode = displayMode;
+      cardModeButton.setAttribute("aria-pressed", String(!graph));
+      graphModeButton.setAttribute("aria-pressed", String(graph));
+      search.hidden = graph;
+      results.hidden = graph;
+      list2.hidden = graph;
+      if (mapView) mapView.hidden = !graph;
+      if (persist) try {
+        host.localStorage.setItem(displayModeKey, displayMode);
+      } catch {
+      }
+    }
+    if (modeSwitch) setDisplayMode(displayMode, false);
     const categories = createOpeningCategoryFilters({ el, onChange: () => renderCards() });
     search.append(categories.element);
     const favoritesStore = createOpeningFavorites(host, snapshot.avatar);
@@ -5659,7 +7074,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     }
     function renderCards() {
       updatePeople();
-      list.replaceChildren();
+      list2.replaceChildren();
       previewItems = [];
       const resolved = snapshot.entries.map((entry) => resolveDisplayEntry(entry, authorEntries[entry.index], localEdits[entry.index], [...authorExcluded, ...localExcluded], readPeopleRoster(host, snapshot.avatar)));
       const selected = person.value;
@@ -5677,7 +7092,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
       categories.update(rows);
       allDrawItems = rows.map((entry) => ({ ...authorEntries[entry.index], ...openingMetadata(entry), id: entry.index, index: entry.index, number: entry.index + 1, coverIndex: entry.index, title: entry.title, description: entry.description, label: entry.label, names: entry.names, body: entry.body, titleSource: entry.titleSource, suggestions: entry.nameSuggestions, isCurrent: entry.index === snapshot.swipeId }));
       const categoryValues = categories.values(), filtered = rows.filter((row) => (!favoriteUI.onlyFavorites() || row.favorite) && matchesOpening(row, { query: query.value, person: person.value, ...categoryValues })), visible = filtered.length;
-      openingGroups.render(filtered, list, (entry, target) => {
+      openingGroups.render(filtered, list2, (entry, target) => {
         const display = entry;
         const card = el("article", "uos-user-card");
         card.dataset.current = String(entry.index === snapshot.swipeId);
@@ -5721,7 +7136,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
       blindRangeTrigger.hidden = !blindBox.enabled();
       blindRangeTrigger.textContent = blindBox.rangeSummary();
       results.textContent = favoriteUI.onlyFavorites() || query.value.trim() || person.value || categoryValues.group !== null || categoryValues.tag ? `找到 ${visible} / ${snapshot.entries.length} 个开场` : `${snapshot.entries.length} 个开场`;
-      if (!visible) list.append(createMascotNote(el, "search", favoriteUI.onlyFavorites() ? "没有匹配的收藏开场；关闭「只看收藏」，点击卡片旁的 ☆ 添加收藏。" : "没有匹配的开场，请调整关键词或筛选条件。", "uos-user-empty").element);
+      if (!visible) list2.append(createMascotNote(el, "search", favoriteUI.onlyFavorites() ? "没有匹配的收藏开场；关闭「只看收藏」，点击卡片旁的 ☆ 添加收藏。" : "没有匹配的开场，请调整关键词或筛选条件。", "uos-user-empty").element);
     }
     updatePeople();
     renderCards();
@@ -5737,13 +7152,34 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     const welcome = createMascotNote(el, "welcome", "按需要展开一项设置，修改后使用该项的保存按钮。");
     settings.querySelector(".uos-user-settings-intro").replaceWith(welcome.element);
     session.own(welcome.dispose);
-    panel.append(head, tools, settings, search, results, list, status, mark);
+    if (map.nodes.length) {
+      mapView = mapEntry({
+        el,
+        className: "uos-user-preview-button",
+        map,
+        items: () => allDrawItems,
+        preview: (id, button, pool) => openingPreview.open(id, button, pool),
+        presentation: "embedded",
+        compact: true,
+        theme: panel.dataset.theme
+      });
+      mapView.hidden = displayMode !== "map";
+      mapView.setAttribute("role", "region");
+      mapView.setAttribute("aria-label", "故事图谱");
+      session.own(() => mapView?.dispose?.());
+    }
+    panel.append(head, tools, settings);
+    if (modeSwitch) panel.append(modeSwitch);
+    panel.append(search, results);
+    if (mapView) panel.append(mapView);
+    panel.append(list2, status, mark);
+    if (authorConfig.design) session.own(mountDesign(panel, authorConfig.design, host, snapshot.avatar, tools, el, "uos-user-preview-button"));
     overlay.append(panel);
     (doc.body || doc.documentElement).append(overlay);
     const stopBrandImages = bindBrandImages(panel);
     session.own(stopBrandImages);
     function overrideCleanupWarning() {
-      const failed = [["排除字段", exclusionKey], ["人物规则", personKey], ["开场修正", editKey]].filter(([, key]) => overrideStore.hasPending(key)).map(([label]) => label);
+      const failed = [["排除字段", exclusionKey], ["人物规则", personKey], ["开场修正", editKey]].filter(([, key]) => overrideStore.hasPending(key)).map(([label2]) => label2);
       return failed.length ? ` 本机旧覆盖尚未清除：${failed.join("、")}。本次运行已忽略旧值；重新载入脚本后可能恢复，请允许本机存储后再打开选择器。` : "";
     }
     if (overrideCleanupWarning()) status.textContent = overrideCleanupWarning().trim();
@@ -5835,6 +7271,24 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
   doc.__uosPlayer = api;
   if (runnerWindow !== host) runnerWindow?.addEventListener?.("pagehide", onPageHide, { once: true });
   return api;
+}
+
+// src/map-editor.js
+function createMapEditor({ el, map, getItems, changed, getTheme = () => "archive" }) {
+  const section = el("section", "uos-graph-settings");
+  let board;
+  section.isUploading = () => board?.isUploading() || false;
+  section.refreshMap = () => {
+    const openings = mapOpenings(getItems());
+    if (board) {
+      board.updateOpenings(openings);
+      board.setTheme?.(getTheme());
+    } else {
+      board = createCanvas({ doc: section.ownerDocument, map, openings, changed, editable: true, theme: getTheme() });
+      section.append(board);
+    }
+  };
+  return section;
 }
 
 // src/author-popup-session.js
@@ -5990,11 +7444,11 @@ async function saveOpeningOrder({ host, getContext, helper, identity, expectedSt
 function createOpeningOrderEditor({ el, doc, getOrder, getItems, onChange, isDisabled = () => false }) {
   const section = el("section", "uos-settings-group uos-order"), heading = el("h3", "", "开场顺序");
   section.append(heading, el("p", "uos-help", "拖动左侧手柄调整顺序，也可用上下箭头微调。保存到角色卡后生效，封面和世界书预设一起移动。"));
-  const list = el("div", "uos-order-list"), note = el("p", "uos-help"), reset = el("button", "uos-icon", "恢复原顺序");
-  list.setAttribute("role", "list");
+  const list2 = el("div", "uos-order-list"), note = el("p", "uos-help"), reset = el("button", "uos-icon", "恢复原顺序");
+  list2.setAttribute("role", "list");
   note.setAttribute("role", "status");
   reset.type = "button";
-  section.append(list, note, reset);
+  section.append(list2, note, reset);
   let drag = null, animation = null, closed = false;
   const rows = /* @__PURE__ */ new Map(), view = doc.defaultView;
   function apply(order) {
@@ -6112,11 +7566,11 @@ function createOpeningOrderEditor({ el, doc, getOrder, getItems, onChange, isDis
       item.up.disabled = isDisabled() || position2 === 0;
       item.down.disabled = isDisabled() || position2 === order.length - 1;
       item.handle.disabled = isDisabled() || order.length < 2;
-      const desired = list.children[position2];
+      const desired = list2.children[position2];
       if (desired !== item.row) {
         if (drag?.row === item.row) {
-          while (list.children[position2] !== item.row) list.append(list.children[position2]);
-        } else list.insertBefore(item.row, desired || null);
+          while (list2.children[position2] !== item.row) list2.append(list2.children[position2]);
+        } else list2.insertBefore(item.row, desired || null);
       }
     }
     const changed = order.some((value, i) => value !== i);
@@ -6146,6 +7600,7 @@ function createSettingsViews({ el, fields, views, initial }) {
   function select(id) {
     for (const view of views) {
       const active = view.id === id;
+      if (active) view.onShow?.();
       for (const node of view.nodes) node.hidden = !active;
       buttons.get(view.id).setAttribute("aria-pressed", String(active));
     }
@@ -6320,12 +7775,12 @@ function createWorldbookPresetEditor({
     }
     return name2;
   }
-  function renderWorldbookPresetRows(list, preset, query, onChange = () => {
+  function renderWorldbookPresetRows(list2, preset, query, onChange = () => {
   }) {
-    list.replaceChildren();
+    list2.replaceChildren();
     let matches = 0, remaining = 400, limited = false;
     if (!preset) {
-      list.append(el("p", "uos-help", "先新建预设。"));
+      list2.append(el("p", "uos-help", "先新建预设。"));
       return 0;
     }
     for (const book of worldbookPresetData.books) {
@@ -6344,7 +7799,7 @@ function createWorldbookPresetEditor({
         rows.replaceChildren();
         if (!group.open) return;
         for (const item of shown) {
-          const uid = item.uid ?? item.id, key = uid == null ? "" : String(uid), label = el("label", "uos-worldbook-entry-toggle"), input = el("input");
+          const uid = item.uid ?? item.id, key = uid == null ? "" : String(uid), label2 = el("label", "uos-worldbook-entry-toggle"), input = el("input");
           input.type = "checkbox";
           input.checked = worldbookPresetState(preset, book, item);
           input.disabled = !key || worldbookPresetData.warnings.length > 0;
@@ -6359,20 +7814,20 @@ function createWorldbookPresetEditor({
               status("无法记录此条目：" + (error.message || error));
             }
           };
-          label.append(input, el("span", "uos-worldbook-entry-name", String(item.name || item.comment || "未命名条目 " + (key || "（无 UID）"))));
+          label2.append(input, el("span", "uos-worldbook-entry-name", String(item.name || item.comment || "未命名条目 " + (key || "（无 UID）"))));
           const keys = Array.isArray(item.keys) ? item.keys : Array.isArray(item.strategy?.keys) ? item.strategy.keys : [];
-          if (keys.length) label.append(el("small", "uos-worldbook-entry-keys", "关键词：" + keys.map((value) => String(value)).slice(0, 5).join("、") + (keys.length > 5 ? "…" : "")));
-          if (!key) label.append(el("small", "uos-worldbook-entry-keys", "缺少 UID，无法切换"));
-          rows.append(label);
+          if (keys.length) label2.append(el("small", "uos-worldbook-entry-keys", "关键词：" + keys.map((value) => String(value)).slice(0, 5).join("、") + (keys.length > 5 ? "…" : "")));
+          if (!key) label2.append(el("small", "uos-worldbook-entry-keys", "缺少 UID，无法切换"));
+          rows.append(label2);
         }
       };
       group.addEventListener("toggle", renderEntries);
       group.append(rows);
       renderEntries();
-      list.append(group);
+      list2.append(group);
     }
-    if (!matches) list.append(el("p", "uos-help", query ? "没有匹配条目。" : "没有可编辑条目。"));
-    if (limited) list.append(el("p", "uos-help", "结果过多，请缩小搜索范围。"));
+    if (!matches) list2.append(el("p", "uos-help", query ? "没有匹配条目。" : "没有可编辑条目。"));
+    if (limited) list2.append(el("p", "uos-help", "结果过多，请缩小搜索范围。"));
     return matches;
   }
   function render() {
@@ -6615,7 +8070,7 @@ function createWorldbookPresetEditor({
       var _a;
       (_a = draft.entries)[index] || (_a[index] = { ...entry });
       entry = draft.entries[index];
-      const row = el("label", "uos-worldbook-assignment"), label = el("span", "uos-worldbook-assignment-name", index + 1 + " · " + entry.title);
+      const row = el("label", "uos-worldbook-assignment"), label2 = el("span", "uos-worldbook-assignment-name", index + 1 + " · " + entry.title);
       const choice = el("select", "uos-worldbook-select");
       choice.setAttribute("aria-label", entry.title + " 世界书预设");
       const none = doc.createElement("option");
@@ -6634,7 +8089,7 @@ function createWorldbookPresetEditor({
         else delete entry.worldbookPresetId;
         status("分配已修改，保存到角色卡后生效。");
       };
-      row.append(label, choice);
+      row.append(label2, choice);
       assignments.append(row);
     });
     if (!openings.length) assignments.append(el("p", "uos-help", "没有可分配的开场。"));
@@ -6652,44 +8107,6 @@ function createWorldbookPresetEditor({
       reset();
     }
   };
-}
-
-// src/media-files.js
-function readMediaFile(file, view = globalThis) {
-  return new Promise((resolve2, reject) => {
-    const reader = new view.FileReader();
-    reader.onload = () => resolve2(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-async function readLyrics(file) {
-  return (await file.text()).slice(0, 3e5);
-}
-async function optimizeCoverData(source, file, doc = document) {
-  if (file?.type === "image/gif" || !/^data:image\/(?:png|jpeg|webp);base64,/i.test(source)) return source;
-  try {
-    const ImageClass = doc.defaultView?.Image || Image;
-    const image = new ImageClass();
-    await new Promise((resolve2, reject) => {
-      image.onload = resolve2;
-      image.onerror = reject;
-      image.src = source;
-    });
-    const width = image.naturalWidth || image.width, height = image.naturalHeight || image.height;
-    if (!width || !height) return source;
-    const scale = Math.min(1, 960 / Math.max(width, height));
-    const canvas = doc.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) return source;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const optimized = canvas.toDataURL("image/webp", 0.82);
-    return optimized.startsWith("data:image/webp;base64,") && optimized.length < source.length ? optimized : source;
-  } catch {
-    return source;
-  }
 }
 
 // src/media-player.js
@@ -6802,32 +8219,32 @@ function createSettingsFields({ el, view = globalThis, getDraft, status, onPendi
 } }) {
   let pending = 0, closed = false;
   const current = (target) => !closed && (!target || target === getDraft());
-  function field(label, value, change, multiline = false) {
+  function field(label2, value, change, multiline = false) {
     const wrap = el("label", "uos-field"), input = el(multiline ? "textarea" : "input");
-    wrap.append(el("span", "", label));
+    wrap.append(el("span", "", label2));
     input.value = value || "";
     input.addEventListener("input", () => change(input.value));
     wrap.append(input);
     return wrap;
   }
-  function toggleField(label, value, change) {
+  function toggleField(label2, value, change) {
     const wrap = el("label", "uos-toggle"), input = el("input");
     input.type = "checkbox";
     input.checked = Boolean(value);
     input.onchange = () => change(input.checked);
-    wrap.append(input, el("span", "", label));
+    wrap.append(input, el("span", "", label2));
     return wrap;
   }
-  function fileField(label, accept, max, onload) {
+  function fileField(label2, accept, max, onload) {
     const target = getDraft(), wrap = el("label", "uos-field"), input = el("input");
-    wrap.append(el("span", "", label));
+    wrap.append(el("span", "", label2));
     input.type = "file";
     input.accept = accept;
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file || !current(target)) return;
       if (file.size > max) {
-        status(`${label}超过 ${Math.round(max / 1048576)} MB 限制`);
+        status(`${label2}超过 ${Math.round(max / 1048576)} MB 限制`);
         input.value = "";
         return;
       }
@@ -6836,7 +8253,7 @@ function createSettingsFields({ el, view = globalThis, getDraft, status, onPendi
         const result = await readMediaFile(file, view);
         if (!current(target)) return;
         const message = await onload(result, file, target);
-        if (current(target)) status(message || `${label}已载入，点击保存后随角色卡导出。`);
+        if (current(target)) status(message || `${label2}已载入，点击保存后随角色卡导出。`);
       } catch (error) {
         if (current(target)) status(`文件读取失败：${error.message}`);
       } finally {
@@ -7357,6 +8774,36 @@ var AUTHOR_CSS = `:root{color-scheme:dark;font-family:system-ui,"Noto Sans SC",s
 .uos-masthead .uos-icon{padding:8px 12px;font-size:12px;min-height:36px}
 .uos-masthead .uos-version-badge{font:10px/1.4 system-ui,sans-serif;letter-spacing:0;margin:0;white-space:nowrap;opacity:.75}
 @media(max-width:600px){.uos-masthead{padding-top:0;margin-bottom:16px;padding-bottom:16px}.uos .uos-masthead h1{font-size:26px;margin-top:9px}.uos .uos-masthead .uos-intro{font-size:13px;margin-bottom:14px}.uos .uos-masthead .uos-actions{margin-left:0;width:100%}.uos-masthead .uos-version-badge{margin-left:auto}.uos-masthead .uos-header-ornament{width:48px;height:48px}}
+.uos-map-editor{display:grid;gap:10px;padding:4px 0 14px;min-width:0;font:14px/1.5 system-ui;color:var(--text)}
+.uos-map-editor[hidden]{display:none}
+.uos-map-editor .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.uos-map-editor label{display:grid;gap:4px;flex:1 1 125px;min-width:0;color:var(--text);font-size:14px}
+.uos-map-editor :is(input,select,button){box-sizing:border-box;min-width:0;min-height:40px;width:100%;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);padding:6px 9px;margin:0}
+.uos-map-editor button{width:auto;cursor:pointer}
+.uos-map-editor button[aria-pressed=true]{color:var(--bg);background:var(--accent)}
+.uos-map-editor summary{cursor:pointer;padding:9px 0;font-weight:600;font-size:15px}
+.uos-map-editor details{border-top:1px solid var(--line)}
+.uos-map-editor .hint{font-size:13px;color:var(--muted);margin:2px 0}
+@media(max-width:540px){.uos-map-editor :is(input,select){font-size:16px}.uos-map-editor :is(input,select,button){min-height:44px}}
+
+.uos-graph-settings{min-width:0;grid-column:1/-1}
+.uos-story-map-trigger{min-height:42px!important;padding:9px 15px!important;border:1px solid var(--accent)!important;border-radius:11px!important;background:color-mix(in srgb,var(--accent) 15%,var(--panel))!important;color:var(--text)!important;font-size:13px!important;font-weight:650!important;letter-spacing:.02em;box-shadow:0 3px 13px color-mix(in srgb,var(--accent) 15%,transparent)}
+.uos-story-map-trigger:hover,.uos-story-map-trigger[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 24%,var(--panel))!important;border-color:var(--accent)!important;color:var(--text)!important}
+@media(max-width:600px){.uos-map-entry{width:100%}.uos-story-map-trigger{width:100%;justify-content:center}}
+@media(max-width:520px){.uos-settings-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.uos-settings-views button{font-size:14px;padding:6px}}
+
+/* Card / story-map display mode on the author opening page. */
+.uos .uos-display-mode{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,360px);min-height:54px;margin:0 auto 18px;padding:4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 88%,var(--bg));box-shadow:inset 0 1px 3px #0003}
+.uos .uos-display-mode:before{content:"";position:absolute;z-index:0;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:999px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 82%,white),var(--accent));box-shadow:0 2px 12px color-mix(in srgb,var(--accent) 30%,transparent);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+.uos .uos-display-mode[data-mode=map]:before{transform:translateX(100%)}
+.uos .uos-display-mode-option{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:7px 12px;border:0!important;border-radius:999px;background:transparent!important;color:var(--muted)!important;font:650 13px/1.2 system-ui,sans-serif!important;white-space:nowrap;cursor:pointer;transition:color .2s}
+.uos .uos-display-mode-option[aria-pressed=true]{color:var(--bg)!important}
+.uos .uos-display-mode-option:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
+.uos .uos-display-mode-icon{font-size:16px;line-height:1}
+.uos[data-display-mode=map] .uos-search,.uos[data-display-mode=map] .uos-results,.uos[data-display-mode=map] [data-grid]{display:none!important}
+.uos .uos-map-entry{width:100%;min-width:0}
+@media(max-width:600px){.uos .uos-display-mode{width:100%;margin-bottom:14px}.uos .uos-display-mode-option{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.uos .uos-display-mode:before,.uos .uos-display-mode-option{transition:none}}
 
 
 .uos[data-layout=gallery] .uos-grid,.uos-user-panel[data-layout=gallery] .uos-user-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));align-items:start}
@@ -7641,6 +9088,7 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
   tools.append(phone, desktop);
   const stage = el("div", "uos-page-preview-stage");
   element.append(summary, el("p", "uos-help", "编辑时自动同步；预览只用于查看，点击保存后写入角色卡。"), tools, stage);
+  let clearDesign;
   let width = 390, frame = null, background = null, groups = null, timer = null, observer = null, disposed = false, stopMascot = () => {
   };
   const controls = () => {
@@ -7694,6 +9142,17 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     initialize();
     const model = readModel();
     if (!model) return;
+    clearDesign?.();
+    const root = frame.contentDocument.querySelector("[data-uos]");
+    root.querySelector(".uos-map-entry")?.remove();
+    if (model.storyMap?.nodes.length) {
+      const link = frame.contentDocument.createElement("button");
+      link.className = "uos-map-entry uos-icon uos-story-map-trigger";
+      link.type = "button";
+      link.textContent = "故事图谱　查看";
+      root.querySelector(".uos-masthead").after(link);
+    }
+    clearDesign = applyDesign(root, model.design);
     renderAuthorPagePreview({ doc: frame.contentDocument, model, host, groups });
     void background.setTheme(model.theme);
     fit();
@@ -7706,6 +9165,7 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     if (disposed) return;
     action.textContent = element.open ? "收起预览" : "展开预览";
     if (element.open) refresh();
+    else clearDesign?.();
   };
   element.addEventListener("toggle", onToggle);
   watch?.addEventListener("input", refresh);
@@ -7731,6 +9191,7 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     watch?.removeEventListener("change", refresh);
     view.removeEventListener("resize", fit);
     observer?.disconnect();
+    clearDesign?.();
     stopMascot();
     background?.close();
     frame?.remove();
@@ -7779,15 +9240,15 @@ function createCoverSettings({ el, entry, onChange }) {
     onChange();
   };
   const controls = el("div", "uos-cover-focus"), inputs = [];
-  for (const [axis, label] of [["x", "横向焦点"], ["y", "纵向焦点"]]) {
+  for (const [axis, label2] of [["x", "横向焦点"], ["y", "纵向焦点"]]) {
     const field = el("label"), caption = el("span"), input = el("input");
     input.type = "range";
     input.min = "0";
     input.max = "100";
     input.step = "1";
     input.value = String(coverPresentation(entry).coverFocus[axis]);
-    input.setAttribute("aria-label", label);
-    const updateCaption = () => caption.textContent = `${label} · ${input.value}%`;
+    input.setAttribute("aria-label", label2);
+    const updateCaption = () => caption.textContent = `${label2} · ${input.value}%`;
     input.oninput = () => {
       entry.coverFocus = { ...coverPresentation(entry).coverFocus, [axis]: Number(input.value) };
       updateCaption();
@@ -7856,11 +9317,14 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
   }, cancelPresetDelete = () => {
   };
   const worldbookRequests = createLatestRequest();
+  let clearDesign, lastDesign, lastStoryMap, authorMapView = null, authorModeSwitch = null;
   let previewItems = [], allDrawItems = [];
   moduleHelp = createModuleHelp({ doc, getDialogDocument: (source) => source === doc ? root.__uosHostDocument || host.document || doc : source });
   root.__uosDispose = () => {
     if (disposed) return;
     disposed = true;
+    clearDesign?.();
+    authorMapView?.dispose?.();
     activePopup?.dispose();
     closeThemePreviews();
     moduleHelp?.dispose();
@@ -7934,8 +9398,8 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     pagePreview?.refresh();
     const note = $("[data-worldbook-status]");
     if (note) note.textContent = worldbookMessage;
-    const list = $("[data-worldbook-list]");
-    if (list) renderWorldbookPeopleList(doc, list, applyPeopleRoster(worldbookPeople, readPeopleRoster(host, character()?.avatar)), worldbookDiagnostics);
+    const list2 = $("[data-worldbook-list]");
+    if (list2) renderWorldbookPeopleList(doc, list2, applyPeopleRoster(worldbookPeople, readPeopleRoster(host, character()?.avatar)), worldbookDiagnostics);
   }
   const stored = character()?.data?.extensions?.[KEY3] ?? character()?.extensions?.[KEY3];
   let config = normalize2(stored || seed);
@@ -8011,6 +9475,52 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
   });
   const openingGroups = createOpeningGroupRenderer({ el, gridClass: "uos-grid" });
   const previewAvatar = character()?.avatar, previewCharacterId = context()?.characterId;
+  const authorDisplayModeKey = `uos_author_display_mode_${previewAvatar || "current"}`;
+  let authorDisplayMode = "cards";
+  try {
+    const saved = host.localStorage.getItem(authorDisplayModeKey);
+    if (saved === "cards" || saved === "map") authorDisplayMode = saved;
+  } catch {
+  }
+  function setAuthorDisplayMode(mode, persist = true) {
+    authorDisplayMode = mode === "map" ? "map" : "cards";
+    const graph = authorDisplayMode === "map";
+    root.dataset.displayMode = authorDisplayMode;
+    if (authorModeSwitch) {
+      authorModeSwitch.dataset.mode = authorDisplayMode;
+      for (const button of authorModeSwitch.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.mode === authorDisplayMode));
+    }
+    const filters = root.querySelector(".uos-search"), result = root.querySelector(".uos-results"), grid = root.querySelector("[data-grid]");
+    if (filters) filters.hidden = graph;
+    if (result) result.hidden = graph;
+    if (grid) grid.hidden = graph;
+    if (authorMapView) {
+      authorMapView.hidden = !graph;
+      if (graph) authorMapView.refresh?.();
+    }
+    if (persist) try {
+      host.localStorage.setItem(authorDisplayModeKey, authorDisplayMode);
+    } catch {
+    }
+  }
+  function createAuthorDisplaySwitch() {
+    const control = el("div", "uos-display-mode");
+    control.dataset.mode = authorDisplayMode;
+    control.setAttribute("role", "group");
+    control.setAttribute("aria-label", "开场白展示模式");
+    for (const [mode, glyph, label2] of [["cards", "▤", "卡片模式"], ["map", "✧", "图谱模式"]]) {
+      const button = el("button", "uos-display-mode-option");
+      button.type = "button";
+      button.dataset.mode = mode;
+      button.setAttribute("aria-pressed", String(mode === authorDisplayMode));
+      const icon = el("span", "uos-display-mode-icon", glyph);
+      icon.setAttribute("aria-hidden", "true");
+      button.append(icon, doc.createTextNode(label2));
+      button.onclick = () => setAuthorDisplayMode(mode);
+      control.append(button);
+    }
+    return control;
+  }
   const favoritesStore = createOpeningFavorites(host, previewAvatar);
   favoriteUI = createOpeningFavoritesUI({
     el,
@@ -8024,6 +9534,10 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     host,
     getItems: () => previewItems,
     getPalette: () => root,
+    getCharacterName: () => {
+      const current = context(), card = current?.characters?.[current?.characterId], data = card?.data || card;
+      return data?.name || card?.name || current?.name2 || "";
+    },
     onChoose: async (item) => {
       if (context()?.characterId !== previewCharacterId || character()?.avatar !== previewAvatar || root.isConnected === false) {
         status("角色或聊天已变化，请重新打开选择器。");
@@ -8087,6 +9601,8 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       subtitle: String(x.subtitle || "选择一个开场，故事将从那里继续。").slice(0, 400),
       theme: THEMES.some((t) => t[0] === x.theme) ? x.theme : "archive",
       branding: normalizeBrandVisibility(x.branding),
+      storyMap: normalizeMap(x.storyMap),
+      design: normalizeDesign(x.design),
       layout: openingLayout(x.layout),
       excludedTags: String(x.excludedTags || "").slice(0, 500),
       personAliases: String(x.personAliases || "").slice(0, 1500),
@@ -8141,6 +9657,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
   function setTheme(value, remember = true) {
     displayTheme = value;
     root.dataset.theme = value;
+    authorMapView?.setTheme?.(value);
     setBlindBoxTheme(blindTrigger, value);
     void backgroundControl?.setTheme(value);
     syncDialogTheme();
@@ -8206,11 +9723,11 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         resolve2(value);
       };
       cancelSettingsPrompt = () => finish("stay");
-      const makeButton = (label, className, value) => {
+      const makeButton = (label2, className, value) => {
         const button = frameDoc.createElement("button");
         button.type = "button";
         button.className = className;
-        button.textContent = label;
+        button.textContent = label2;
         button.onclick = () => finish(value);
         buttons.push(button);
         actions.append(button);
@@ -8410,6 +9927,26 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
   }
   function render() {
     setTheme(displayTheme, false);
+    if (lastDesign !== config.design) {
+      clearDesign?.();
+      lastDesign = config.design;
+      clearDesign = mountDesign(root, config.design, host, previewAvatar, root.querySelector(".uos-actions"), el, "uos-icon");
+    }
+    if (lastStoryMap !== config.storyMap) {
+      authorMapView?.dispose?.();
+      authorMapView?.remove();
+      authorMapView = null;
+      authorModeSwitch?.remove();
+      authorModeSwitch = null;
+      lastStoryMap = config.storyMap;
+      const oldMapEntry = root.querySelector(".uos-map-entry");
+      oldMapEntry?.dispose?.();
+      oldMapEntry?.remove();
+      if (config.storyMap.nodes.length) {
+        authorModeSwitch = createAuthorDisplaySwitch();
+        root.querySelector(".uos-masthead").after(authorModeSwitch);
+      }
+    }
     applyBrandVisibility(root, draft?.branding || config.branding);
     root.dataset.layout = config.layout;
     $("[data-title]").textContent = config.title;
@@ -8485,6 +10022,27 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       grid.before(result);
     }
     result.textContent = favoriteUI.onlyFavorites() || query || person.value || categoryValues.group !== null || categoryValues.tag ? `找到 ${visible} / ${items.length} 个开场` : `${items.length} 个开场 · 点击卡片进入`;
+    if (config.storyMap.nodes.length) {
+      if (!authorMapView) {
+        authorMapView = mapEntry({
+          el,
+          className: "uos-icon",
+          map: config.storyMap,
+          items: () => allDrawItems,
+          preview: (id, button, pool) => {
+            if (!activePopup) openingPreview.open(id, button, pool);
+          },
+          presentation: "embedded",
+          compact: true,
+          theme: displayTheme
+        });
+        authorMapView.setAttribute("role", "region");
+        authorMapView.setAttribute("aria-label", "故事图谱");
+      }
+      authorMapView.updateOpenings?.(allDrawItems);
+      grid.before(authorMapView);
+      setAuthorDisplayMode(authorDisplayMode, false);
+    } else setAuthorDisplayMode("cards", false);
     if (!visible) grid.append(createMascotNote(el, "search", !items.length ? "还没有备用开场。可以先打开「设置」设计选择页、配置世界书和音乐，再用「生成开场白」创作第一条；也可以在酒馆角色编辑器中手动添加备用开场，保存后新建聊天。" : favoriteUI.onlyFavorites() ? "没有匹配的收藏开场；关闭「只看收藏」，点击卡片旁的 ☆ 添加收藏。" : "没有匹配的开场，请调整关键词或筛选条件。", "uos-search-empty").element);
     renderMusic(config.music);
     const actions = root.querySelector(".uos-actions");
@@ -8644,12 +10202,12 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     moduleHelp.attach(pageFields.querySelector("h3"), "page");
     const brandOptions = el("div", "uos-branding-options");
     brandOptions.append(el("strong", "uos-branding-title", "页眉显示"));
-    const addBrandToggle = (key, label) => {
+    const addBrandToggle = (key, label2) => {
       const row = el("label", "uos-toggle"), input = el("input");
       input.type = "checkbox";
       input.checked = draft.branding[key];
-      input.setAttribute("aria-label", label);
-      row.append(input, el("span", "", label));
+      input.setAttribute("aria-label", label2);
+      row.append(input, el("span", "", label2));
       input.onchange = () => {
         draft.branding[key] = input.checked;
         applyBrandVisibility(root, draft.branding);
@@ -8722,10 +10280,10 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       draft.personAliases = v;
       aliasWarning.textContent = personAliases(v).conflicts.length ? `重复别名未参与匹配：${personAliases(v).conflicts.join("、")}。请只保留一个归属。` : "";
     }, true));
-    const list = el("div", "uos-settings-entries");
-    list.append(el("h3", "", "编辑开场"), el("p", "uos-help", "选择一条开场编辑。切换不会丢失修改，完成后统一保存。"));
-    fields.append(list);
-    moduleHelp.attach(list.querySelector("h3"), "cards");
+    const list2 = el("div", "uos-settings-entries");
+    list2.append(el("h3", "", "编辑开场"), el("p", "uos-help", "选择一条开场编辑。切换不会丢失修改，完成后统一保存。"));
+    fields.append(list2);
+    moduleHelp.attach(list2.querySelector("h3"), "cards");
     const greetings = greetingList();
     const items = entries();
     items.forEach((entry, i) => {
@@ -8737,7 +10295,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       box.append(entryHeading);
       box.addEventListener("toggle", () => {
         if (box.open) {
-          for (const other of list.querySelectorAll(".uos-settings-entry")) if (other !== box) other.open = false;
+          for (const other of list2.querySelectorAll(".uos-settings-entry")) if (other !== box) other.open = false;
         }
       });
       if (greetings[i]) {
@@ -8750,15 +10308,15 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       previewWrap.dataset.layout = draft.layout;
       const preview = el("div", "uos-card uos-card-preview"), cover = el("div", "uos-cover"), body = el("div", "uos-card-body");
       cover.append(el("span", "uos-number", String(i + 1).padStart(2, "0")));
-      const label = el("span", "uos-label"), title = el("strong"), description = el("div", "uos-description"), namesPreview = el("p", "uos-card-names"), categoryPreview = el("div", "uos-opening-tags");
-      body.append(label, title, description, namesPreview, categoryPreview);
+      const label2 = el("span", "uos-label"), title = el("strong"), description = el("div", "uos-description"), namesPreview = el("p", "uos-card-names"), categoryPreview = el("div", "uos-opening-tags");
+      body.append(label2, title, description, namesPreview, categoryPreview);
       preview.append(cover, body);
       previewWrap.append(preview);
       box.append(previewWrap);
       let coverSettings;
       const updatePreview = () => {
         entryHeading.textContent = `第 ${i + 1} 条 · ${entry.title || "未命名开场"}`;
-        label.textContent = entry.label || `OPENING ${String(i + 1).padStart(2, "0")}`;
+        label2.textContent = entry.label || `OPENING ${String(i + 1).padStart(2, "0")}`;
         title.textContent = entry.title;
         description.textContent = entry.description;
         namesPreview.textContent = `登场人物 · ${typeof entry.names === "string" ? entry.names || "未识别" : "保存后重新自动识别"}`;
@@ -8848,18 +10406,28 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         status(`第 ${i + 1} 条已改用主题排版封面`);
       };
       box.append(clear);
-      list.append(box);
+      list2.append(box);
       editorRows.push(box);
     });
     orderEditor = createOpeningOrderEditor({ el, doc: activePopup.frame.contentDocument, getOrder: () => draftOpeningOrder || [], getItems: () => draft?.entries || [], isDisabled: () => settingsSaving || disposed, onChange: (order) => {
       draftOpeningOrder = order;
       pagePreview?.refresh();
     } });
-    list.before(orderEditor.element);
+    list2.before(orderEditor.element);
     moduleHelp.attach(orderEditor.heading, "order");
-    openingPicker = createOpeningPicker({ el, container: list, rows: editorRows, getEntries: () => draft?.entries || [] });
-    list.after(recognition);
-    createSettingsViews({ el, fields, views: [{ id: "page", label: "页面与预览", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list, recognition] }], initial: editorRows.length ? "edit" : "page" });
+    openingPicker = createOpeningPicker({ el, container: list2, rows: editorRows, getEntries: () => draft?.entries || [] });
+    list2.after(recognition);
+    const graph = createMapEditor({
+      el,
+      map: draft.storyMap,
+      changed: () => pagePreview.refresh(),
+      getTheme: () => displayTheme,
+      getItems: () => greetings.map((body, i) => ({ body, names: previewDraft.entries[i]?.names, image: previewDraft.entries[i]?.image, title: previewDraft.entries[i]?.title || "开场 " + (i + 1) }))
+    });
+    const design = createDesignEditor({ el, design: draft.design, fileField, refresh: () => pagePreview.refresh() });
+    pageFields.append(design);
+    fields.append(graph);
+    createSettingsViews({ el, fields, views: [{ id: "page", label: "页面与外观", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2, recognition] }, { id: "map", label: "故事图谱", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
     renderMusicSettings({
       root: dlg,
       settings: draft,
@@ -8883,7 +10451,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     settingsDraftBaseline = JSON.stringify(normalize2({ ...draft, theme: displayTheme }));
     saveSettingsToCard = async ({ closeOnSuccess = true, commitPresetDraft = false } = {}) => {
       if (settingsSaving || disposed || !draft) return false;
-      if (pendingSettingsTasks > 0) {
+      if (pendingSettingsTasks > 0 || graph.isUploading()) {
         status("文件仍在处理，请稍候后再保存。");
         return false;
       }
@@ -8903,11 +10471,12 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       const button = $("[data-save]"), controls = [...dlg.querySelectorAll("input,textarea,select,button")], disabled = controls.map((control) => control.disabled);
       controls.forEach((control) => control.disabled = true);
       button.textContent = "正在保存…";
+      graph.inert = true;
       settingsSaving = true;
       orderEditor?.refresh();
       let savedClose = false;
       try {
-        const saveData = { ...draft, theme: displayTheme, entries: draft.entries.slice(0, greetingList().length).map((entry, i) => {
+        const saveData = { ...draft, storyMap: normalizeMap(draft.storyMap), design: normalizeDesign(draft.design), theme: displayTheme, entries: draft.entries.slice(0, greetingList().length).map((entry, i) => {
           const { nameSuggestions, ...saved2 } = entry;
           if (manuallyEditedNames.has(i) || typeof config.entries[i]?.names === "string") return saved2;
           const { names, ...rest } = saved2;
@@ -8960,6 +10529,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         status(`保存失败：${e.message || e}`);
         return false;
       } finally {
+        graph.inert = false;
         settingsSaving = false;
         if (draft) orderEditor?.refresh();
         controls.forEach((control, index) => {

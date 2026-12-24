@@ -1,3 +1,6 @@
+import {normalizeMap,mapEntry} from './story-map.js';
+import {createMapEditor} from './map-editor.js';
+import {normalizeDesign,mountDesign,createDesignEditor} from './card-design.js';
 import {createModuleHelp} from './module-help.js';
 import {createLatestRequest} from './latest-request.js';
 import {createAuthorPopupSession} from './author-popup-session.js';
@@ -63,9 +66,10 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   let mediaPlayer,settingsFields,worldbookEditor,openingPreview,pagePreview,favoriteUI,blindBox,generator,peopleEditor,moduleHelp;
   let disposed=false,activePopup=null,cancelSettingsPrompt=()=>{},cancelPresetDelete=()=>{};
   const worldbookRequests=createLatestRequest();
+  let clearDesign, lastDesign, lastStoryMap, authorMapView=null, authorModeSwitch=null;
   let previewItems=[],allDrawItems=[];
   moduleHelp=createModuleHelp({doc,getDialogDocument:source=>source===doc?(root.__uosHostDocument||host.document||doc):source});
-  root.__uosDispose=()=>{if(disposed)return;disposed=true;activePopup?.dispose();closeThemePreviews();moduleHelp?.dispose();peopleEditor?.dispose();generator?.dispose();stopMascot();orderEditor?.dispose();blindBox?.dispose();favoriteUI?.dispose();pagePreview?.dispose();openingPreview?.dispose();backgroundControl?.close();if(ownsBackgroundService)backgroundService.close();mediaPlayer?.close();settingsFields?.close();worldbookEditor?.close()};
+  root.__uosDispose=()=>{if(disposed)return;disposed=true;clearDesign?.();authorMapView?.dispose?.();activePopup?.dispose();closeThemePreviews();moduleHelp?.dispose();peopleEditor?.dispose();generator?.dispose();stopMascot();orderEditor?.dispose();blindBox?.dispose();favoriteUI?.dispose();pagePreview?.dispose();openingPreview?.dispose();backgroundControl?.close();if(ownsBackgroundService)backgroundService.close();mediaPlayer?.close();settingsFields?.close();worldbookEditor?.close()};
   const seed = JSON.parse(doc.getElementById('uos-seed').textContent);
   let host = doc.defaultView || window;
   for (let i=0;i<8;i++) {
@@ -124,11 +128,38 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     beforeOpen:async()=>{if(!await generator.prepareForUpdate())return false;if(activePopup){await activePopup.complete();if(activePopup)return false}return true},onSaved:()=>{render();pagePreview?.refresh();void refreshWorldbookPeople()}});
   const openingGroups=createOpeningGroupRenderer({el,gridClass:'uos-grid'});
   const previewAvatar=character()?.avatar,previewCharacterId=context()?.characterId;
+  const authorDisplayModeKey=`uos_author_display_mode_${previewAvatar||'current'}`;
+  let authorDisplayMode='cards';
+  try{const saved=host.localStorage.getItem(authorDisplayModeKey);if(saved==='cards'||saved==='map')authorDisplayMode=saved}catch{}
+  function setAuthorDisplayMode(mode,persist=true){
+    authorDisplayMode=mode==='map'?'map':'cards';
+    const graph=authorDisplayMode==='map';
+    root.dataset.displayMode=authorDisplayMode;
+    if(authorModeSwitch){
+      authorModeSwitch.dataset.mode=authorDisplayMode;
+      for(const button of authorModeSwitch.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.mode===authorDisplayMode));
+    }
+    const filters=root.querySelector('.uos-search'),result=root.querySelector('.uos-results'),grid=root.querySelector('[data-grid]');
+    if(filters)filters.hidden=graph;if(result)result.hidden=graph;if(grid)grid.hidden=graph;
+    if(authorMapView){authorMapView.hidden=!graph;if(graph)authorMapView.refresh?.()}
+    if(persist)try{host.localStorage.setItem(authorDisplayModeKey,authorDisplayMode)}catch{}
+  }
+  function createAuthorDisplaySwitch(){
+    const control=el('div','uos-display-mode');control.dataset.mode=authorDisplayMode;
+    control.setAttribute('role','group');control.setAttribute('aria-label','开场白展示模式');
+    for(const [mode,glyph,label] of [['cards','▤','卡片模式'],['map','✧','图谱模式']]){
+      const button=el('button','uos-display-mode-option');button.type='button';button.dataset.mode=mode;
+      button.setAttribute('aria-pressed',String(mode===authorDisplayMode));
+      const icon=el('span','uos-display-mode-icon',glyph);icon.setAttribute('aria-hidden','true');
+      button.append(icon,doc.createTextNode(label));button.onclick=()=>setAuthorDisplayMode(mode);control.append(button);
+    }
+    return control;
+  }
   const favoritesStore=createOpeningFavorites(host,previewAvatar);
   favoriteUI=createOpeningFavoritesUI({el,store:favoritesStore,onChange:()=>render(),
     isActive:()=>root.isConnected!==false&&character()?.avatar===previewAvatar&&context()?.characterId===previewCharacterId,
     onUnavailable:()=>status('浏览器未能保存，收藏暂时只在当前窗口有效。')});
-  openingPreview=createOpeningPreview({doc:host.document,host,getItems:()=>previewItems,getPalette:()=>root,
+  openingPreview=createOpeningPreview({doc:host.document,host,getItems:()=>previewItems,getPalette:()=>root,getCharacterName:()=>{const current=context(),card=current?.characters?.[current?.characterId],data=card?.data||card;return data?.name||card?.name||current?.name2||''},
     onChoose:async item=>{if(context()?.characterId!==previewCharacterId||character()?.avatar!==previewAvatar||root.isConnected===false){status('角色或聊天已变化，请重新打开选择器。');return}await choose(item.id)}});
   blindBox=createOpeningBlindBox({doc:host.document,host,getItems:()=>previewItems,getAllItems:()=>allDrawItems,avatar:previewAvatar,getPalette:()=>root,
     onRangeChange:result=>{render();pagePreview?.refresh();if(!result.persisted)status('浏览器未能保存，抽卡设置暂时只在当前页面有效。')},
@@ -149,6 +180,8 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
       subtitle:String(x.subtitle||'选择一个开场，故事将从那里继续。').slice(0,400),
       theme:THEMES.some(t=>t[0]===x.theme)?x.theme:'archive',
       branding:normalizeBrandVisibility(x.branding),
+      storyMap:normalizeMap(x.storyMap),
+      design:normalizeDesign(x.design),
       layout:openingLayout(x.layout),
       excludedTags:String(x.excludedTags||'').slice(0,500),
       personAliases:String(x.personAliases||'').slice(0,1500),
@@ -187,7 +220,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   }
   function localTheme(){try{return host.localStorage.getItem('uos_theme_'+(character()?.avatar||character()?.name||'current'))}catch{return null}}
   const defaultCoverStyle=doc.createElement('style');defaultCoverStyle.textContent=defaultCoverStyles('.uos');root.append(defaultCoverStyle);
-  function setTheme(value,remember=true){displayTheme=value;root.dataset.theme=value;setBlindBoxTheme(blindTrigger,value);void backgroundControl?.setTheme(value);syncDialogTheme();pagePreview?.refresh();if(remember)try{host.localStorage.setItem('uos_theme_'+(character()?.avatar||character()?.name||'current'),value)}catch{}}
+  function setTheme(value,remember=true){displayTheme=value;root.dataset.theme=value;authorMapView?.setTheme?.(value);setBlindBoxTheme(blindTrigger,value);void backgroundControl?.setTheme(value);syncDialogTheme();pagePreview?.refresh();if(remember)try{host.localStorage.setItem('uos_theme_'+(character()?.avatar||character()?.name||'current'),value)}catch{}}
   function syncDialogTheme(){const style=doc.defaultView.getComputedStyle(root);for(const dlg of portaled){dlg.style.setProperty('color-scheme',style.colorScheme);for(const key of ['--bg','--panel','--text','--muted','--accent','--line','--art',...Array.from({length:5},(_,i)=>`--uos-default-cover-${i+1}`)])dlg.style.setProperty(key,style.getPropertyValue(key));}}
   function hasUnsavedSettings(){
     if(!draft)return false;
@@ -293,6 +326,19 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   function status(message){$('[data-status]').textContent=message;const top=$('[data-top-status]');if(top)top.textContent=message;const inDialog=$('[data-save-state]');if(inDialog)inDialog.textContent=message}
   function render(){
     setTheme(displayTheme,false);
+    if(lastDesign!==config.design){
+      clearDesign?.();
+      lastDesign=config.design;
+      clearDesign=mountDesign(root,config.design,host,previewAvatar,root.querySelector('.uos-actions'),el,'uos-icon');
+    }
+    if(lastStoryMap!==config.storyMap){
+      authorMapView?.dispose?.();authorMapView?.remove();authorMapView=null;
+      authorModeSwitch?.remove();authorModeSwitch=null;lastStoryMap=config.storyMap;
+      const oldMapEntry=root.querySelector('.uos-map-entry');oldMapEntry?.dispose?.();oldMapEntry?.remove();
+      if(config.storyMap.nodes.length){
+        authorModeSwitch=createAuthorDisplaySwitch();root.querySelector('.uos-masthead').after(authorModeSwitch);
+      }
+    }
     applyBrandVisibility(root,draft?.branding||config.branding);
     root.dataset.layout=config.layout;
     $('[data-title]').textContent=config.title;
@@ -320,6 +366,15 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     },rows);
     updateBlindBoxButton(blindTrigger,blindBox.poolItems(),{theme:displayTheme,manual:blindBox.rangeMode()==='manual',enabled:blindBox.enabled()});blindRangeTrigger.hidden=!blindBox.enabled();blindRangeTrigger.textContent=blindBox.rangeSummary();
     let result=root.querySelector('.uos-results');if(!result){result=el('p','uos-results');result.setAttribute('role','status');grid.before(result)}result.textContent=favoriteUI.onlyFavorites()||query||person.value||categoryValues.group!==null||categoryValues.tag?`找到 ${visible} / ${items.length} 个开场`:`${items.length} 个开场 · 点击卡片进入`;
+    if(config.storyMap.nodes.length){
+      if(!authorMapView){
+        authorMapView=mapEntry({el,className:'uos-icon',map:config.storyMap,items:()=>allDrawItems,
+          preview:(id,button,pool)=>{if(!activePopup)openingPreview.open(id,button,pool)},presentation:'embedded',compact:true,theme:displayTheme});
+        authorMapView.setAttribute('role','region');authorMapView.setAttribute('aria-label','故事图谱');
+      }
+      authorMapView.updateOpenings?.(allDrawItems);grid.before(authorMapView);
+      setAuthorDisplayMode(authorDisplayMode,false);
+    }else setAuthorDisplayMode('cards',false);
     if(!visible)grid.append(createMascotNote(el,'search',!items.length?'还没有备用开场。可以先打开「设置」设计选择页、配置世界书和音乐，再用「生成开场白」创作第一条；也可以在酒馆角色编辑器中手动添加备用开场，保存后新建聊天。':favoriteUI.onlyFavorites()?'没有匹配的收藏开场；关闭「只看收藏」，点击卡片旁的 ☆ 添加收藏。':'没有匹配的开场，请调整关键词或筛选条件。','uos-search-empty').element);
     renderMusic(config.music);
     const actions=root.querySelector('.uos-actions');if(actions&&!actions.querySelector('.uos-version-badge'))actions.append(el('small','uos-version-badge',`v${VERSION}`));
@@ -450,7 +505,12 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     orderEditor=createOpeningOrderEditor({el,doc:activePopup.frame.contentDocument,getOrder:()=>draftOpeningOrder||[],getItems:()=>draft?.entries||[],isDisabled:()=>settingsSaving||disposed,onChange:order=>{draftOpeningOrder=order;pagePreview?.refresh()}});
     list.before(orderEditor.element);moduleHelp.attach(orderEditor.heading,'order');
     openingPicker=createOpeningPicker({el,container:list,rows:editorRows,getEntries:()=>draft?.entries||[]});list.after(recognition);
-    createSettingsViews({el,fields,views:[{id:'page',label:'页面与预览',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]}],initial:editorRows.length?'edit':'page'});
+    const graph=createMapEditor({el,map:draft.storyMap,changed:()=>pagePreview.refresh(),getTheme:()=>displayTheme,
+      getItems:()=>greetings.map((body,i)=>({body,names:previewDraft.entries[i]?.names,image:previewDraft.entries[i]?.image,title:previewDraft.entries[i]?.title||'开场 '+(i+1)}))});
+    const design=createDesignEditor({el,design:draft.design,fileField,refresh:()=>pagePreview.refresh()});
+    pageFields.append(design);
+    fields.append(graph);
+    createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]},{id:'map',label:'故事图谱',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});
     renderMusicSettings({root:dlg,settings:draft,isCurrent:settingsFields.isCurrent,
       fields:settingsFields,renderMusic});
     const diag=$('[data-diagnostics]');diag.replaceChildren();for(const [key,value] of diagnostics()){const row=el('div','uos-diagnostic-row');row.append(el('span','',key),el('strong','',value));diag.append(row)}
@@ -462,7 +522,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     settingsDraftBaseline=JSON.stringify(normalize({...draft,theme:displayTheme}));
     saveSettingsToCard=async({closeOnSuccess=true,commitPresetDraft=false}={})=>{
       if(settingsSaving||disposed||!draft)return false;
-      if(pendingSettingsTasks>0){status('文件仍在处理，请稍候后再保存。');return false}
+      if(pendingSettingsTasks>0||graph.isUploading()){status('文件仍在处理，请稍候后再保存。');return false}
       if(worldbookEditor.hasUnsaved()){
         if(!commitPresetDraft){status('当前预设尚未保存；请先点「保存预设」或「撤销修改」。');return false}
         if(!worldbookEditor.commitPending())return false;
@@ -470,9 +530,10 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
       const c=context();if(!c || c.characterId==null || !c.writeExtensionField){status('无法写入角色卡：请在支持角色卡扩展字段的酒馆中编辑。');return false}
       orderEditor?.finishDrag();
       const button=$('[data-save]'),controls=[...dlg.querySelectorAll('input,textarea,select,button')],disabled=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);button.textContent='正在保存…';
+      graph.inert=true;
       settingsSaving=true;orderEditor?.refresh();let savedClose=false;
       try{
-        const saveData={...draft,theme:displayTheme,entries:draft.entries.slice(0,greetingList().length).map((entry,i)=>{
+        const saveData={...draft,storyMap:normalizeMap(draft.storyMap),design:normalizeDesign(draft.design),theme:displayTheme,entries:draft.entries.slice(0,greetingList().length).map((entry,i)=>{
           const {nameSuggestions,...saved}=entry;
           if(manuallyEditedNames.has(i)||typeof config.entries[i]?.names==='string')return saved;
           const {names,...rest}=saved;return rest;
@@ -504,6 +565,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
         return true;
       }catch(e){status(`保存失败：${e.message||e}`);return false}
       finally{
+        graph.inert=false;
         settingsSaving=false;
         if(draft)orderEditor?.refresh();
         controls.forEach((control,index)=>{if(control.isConnected)control.disabled=disabled[index]});button.textContent='保存到角色卡';

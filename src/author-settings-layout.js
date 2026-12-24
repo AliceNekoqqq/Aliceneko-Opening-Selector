@@ -1,7 +1,7 @@
 // Keep every editor mounted so changing views never clears pending fields.
 export function createSettingsViews({el,fields,views,initial}){
   const nav=el('nav','uos-settings-views');nav.setAttribute('aria-label','开场白设置分区');const buttons=new Map();
-  function select(id){for(const view of views){const active=view.id===id;for(const node of view.nodes)node.hidden=!active;buttons.get(view.id).setAttribute('aria-pressed',String(active))}}
+  function select(id){for(const view of views){const active=view.id===id;if(active)view.onShow?.();for(const node of view.nodes)node.hidden=!active;buttons.get(view.id).setAttribute('aria-pressed',String(active))}}
   for(const view of views){const button=el('button','uos-icon',view.label);button.type='button';button.onclick=()=>select(view.id);buttons.set(view.id,button);nav.append(button)}
   fields.prepend(nav);select(initial||views[0].id);return {select};
 }
