@@ -1,3 +1,6 @@
+import {normalizeMap,mapEntry} from './story-map.js';
+import {createMapEditor} from './map-editor.js';
+import {normalizeDesign,mountDesign,createDesignEditor} from './card-design.js';
 import {createModuleHelp} from './module-help.js';
 import {createLatestRequest} from './latest-request.js';
 import {createAuthorPopupSession} from './author-popup-session.js';
@@ -63,9 +66,10 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   let mediaPlayer,settingsFields,worldbookEditor,openingPreview,pagePreview,favoriteUI,blindBox,generator,peopleEditor,moduleHelp;
   let disposed=false,activePopup=null,cancelSettingsPrompt=()=>{},cancelPresetDelete=()=>{};
   const worldbookRequests=createLatestRequest();
+  let clearDesign, lastDesign;
   let previewItems=[],allDrawItems=[];
   moduleHelp=createModuleHelp({doc,getDialogDocument:source=>source===doc?(root.__uosHostDocument||host.document||doc):source});
-  root.__uosDispose=()=>{if(disposed)return;disposed=true;activePopup?.dispose();closeThemePreviews();moduleHelp?.dispose();peopleEditor?.dispose();generator?.dispose();stopMascot();orderEditor?.dispose();blindBox?.dispose();favoriteUI?.dispose();pagePreview?.dispose();openingPreview?.dispose();backgroundControl?.close();if(ownsBackgroundService)backgroundService.close();mediaPlayer?.close();settingsFields?.close();worldbookEditor?.close()};
+  root.__uosDispose=()=>{if(disposed)return;disposed=true;clearDesign?.();activePopup?.dispose();closeThemePreviews();moduleHelp?.dispose();peopleEditor?.dispose();generator?.dispose();stopMascot();orderEditor?.dispose();blindBox?.dispose();favoriteUI?.dispose();pagePreview?.dispose();openingPreview?.dispose();backgroundControl?.close();if(ownsBackgroundService)backgroundService.close();mediaPlayer?.close();settingsFields?.close();worldbookEditor?.close()};
   const seed = JSON.parse(doc.getElementById('uos-seed').textContent);
   let host = doc.defaultView || window;
   for (let i=0;i<8;i++) {
@@ -149,6 +153,8 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
       subtitle:String(x.subtitle||'选择一个开场，故事将从那里继续。').slice(0,400),
       theme:THEMES.some(t=>t[0]===x.theme)?x.theme:'archive',
       branding:normalizeBrandVisibility(x.branding),
+      storyMap:normalizeMap(x.storyMap),
+      design:normalizeDesign(x.design),
       layout:openingLayout(x.layout),
       excludedTags:String(x.excludedTags||'').slice(0,500),
       personAliases:String(x.personAliases||'').slice(0,1500),
@@ -293,6 +299,17 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   function status(message){$('[data-status]').textContent=message;const top=$('[data-top-status]');if(top)top.textContent=message;const inDialog=$('[data-save-state]');if(inDialog)inDialog.textContent=message}
   function render(){
     setTheme(displayTheme,false);
+    if(lastDesign!==config.design){
+      clearDesign?.();
+      lastDesign=config.design;
+      clearDesign=mountDesign(root,config.design,host,previewAvatar,root.querySelector('.uos-actions'),el,'uos-icon');
+      root.querySelector('.uos-map-entry')?.remove();
+      if(config.storyMap.nodes.length){
+        const entry=mapEntry({el,className:'uos-icon',map:config.storyMap,items:()=>allDrawItems,
+          preview:(id,button,pool)=>{if(!activePopup)openingPreview.open(id,button,pool)}});
+        root.querySelector('.uos-masthead').after(entry);
+      }
+    }
     applyBrandVisibility(root,draft?.branding||config.branding);
     root.dataset.layout=config.layout;
     $('[data-title]').textContent=config.title;
@@ -450,7 +467,12 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     orderEditor=createOpeningOrderEditor({el,doc:activePopup.frame.contentDocument,getOrder:()=>draftOpeningOrder||[],getItems:()=>draft?.entries||[],isDisabled:()=>settingsSaving||disposed,onChange:order=>{draftOpeningOrder=order;pagePreview?.refresh()}});
     list.before(orderEditor.element);moduleHelp.attach(orderEditor.heading,'order');
     openingPicker=createOpeningPicker({el,container:list,rows:editorRows,getEntries:()=>draft?.entries||[]});list.after(recognition);
-    createSettingsViews({el,fields,views:[{id:'page',label:'页面与预览',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]}],initial:editorRows.length?'edit':'page'});
+    const graph=createMapEditor({el,map:draft.storyMap,changed:()=>pagePreview.refresh(),
+      getItems:()=>greetings.map((body,i)=>({body,names:previewDraft.entries[i]?.names,image:previewDraft.entries[i]?.image,title:previewDraft.entries[i]?.title||'开场 '+(i+1)}))});
+    const design=createDesignEditor({el,design:draft.design,fileField,refresh:()=>pagePreview.refresh()});
+    pageFields.append(design);
+    fields.append(graph);
+    createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]},{id:'map',label:'关系图',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});
     renderMusicSettings({root:dlg,settings:draft,isCurrent:settingsFields.isCurrent,
       fields:settingsFields,renderMusic});
     const diag=$('[data-diagnostics]');diag.replaceChildren();for(const [key,value] of diagnostics()){const row=el('div','uos-diagnostic-row');row.append(el('span','',key),el('strong','',value));diag.append(row)}
@@ -462,7 +484,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     settingsDraftBaseline=JSON.stringify(normalize({...draft,theme:displayTheme}));
     saveSettingsToCard=async({closeOnSuccess=true,commitPresetDraft=false}={})=>{
       if(settingsSaving||disposed||!draft)return false;
-      if(pendingSettingsTasks>0){status('文件仍在处理，请稍候后再保存。');return false}
+      if(pendingSettingsTasks>0||graph.isUploading()){status('文件仍在处理，请稍候后再保存。');return false}
       if(worldbookEditor.hasUnsaved()){
         if(!commitPresetDraft){status('当前预设尚未保存；请先点「保存预设」或「撤销修改」。');return false}
         if(!worldbookEditor.commitPending())return false;
@@ -470,9 +492,10 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
       const c=context();if(!c || c.characterId==null || !c.writeExtensionField){status('无法写入角色卡：请在支持角色卡扩展字段的酒馆中编辑。');return false}
       orderEditor?.finishDrag();
       const button=$('[data-save]'),controls=[...dlg.querySelectorAll('input,textarea,select,button')],disabled=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);button.textContent='正在保存…';
+      graph.inert=true;
       settingsSaving=true;orderEditor?.refresh();let savedClose=false;
       try{
-        const saveData={...draft,theme:displayTheme,entries:draft.entries.slice(0,greetingList().length).map((entry,i)=>{
+        const saveData={...draft,storyMap:normalizeMap(draft.storyMap),design:normalizeDesign(draft.design),theme:displayTheme,entries:draft.entries.slice(0,greetingList().length).map((entry,i)=>{
           const {nameSuggestions,...saved}=entry;
           if(manuallyEditedNames.has(i)||typeof config.entries[i]?.names==='string')return saved;
           const {names,...rest}=saved;return rest;
@@ -504,6 +527,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
         return true;
       }catch(e){status(`保存失败：${e.message||e}`);return false}
       finally{
+        graph.inert=false;
         settingsSaving=false;
         if(draft)orderEditor?.refresh();
         controls.forEach((control,index)=>{if(control.isConnected)control.disabled=disabled[index]});button.textContent='保存到角色卡';

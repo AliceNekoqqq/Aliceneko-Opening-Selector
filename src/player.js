@@ -1,3 +1,5 @@
+import {normalizeMap,mapEntry} from './story-map.js';
+import {mountDesign} from './card-design.js';
 import {createModuleHelp} from './module-help.js';
 import {savePlayerCardSettings} from './player-card-settings.js';
 import {createPlayerOverrideStore} from './player-override-store.js';
@@ -604,6 +606,10 @@ export function mountPlayerSelector(startDocument=document,helperApi,{background
     const welcome=createMascotNote(el,'welcome','按需要展开一项设置，修改后使用该项的保存按钮。');
     settings.querySelector('.uos-user-settings-intro').replaceWith(welcome.element);session.own(welcome.dispose);
     panel.append(head,tools,settings,search,results,list,status,mark);
+    const map=normalizeMap(authorConfig.storyMap);
+    if(map.nodes.length)search.before(mapEntry({el,className:'uos-user-preview-button',map,
+      items:()=>allDrawItems,preview:(id,button,pool)=>openingPreview.open(id,button,pool)}));
+    if(authorConfig.design)session.own(mountDesign(panel,authorConfig.design,host,snapshot.avatar,tools,el,'uos-user-preview-button'));
     overlay.append(panel);(doc.body||doc.documentElement).append(overlay);
     const stopBrandImages=bindBrandImages(panel);session.own(stopBrandImages);
     function overrideCleanupWarning(){

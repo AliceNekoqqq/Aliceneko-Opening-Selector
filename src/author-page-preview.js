@@ -1,3 +1,4 @@
+import {applyDesign} from './card-design.js';
 import {openingBlindBoxButton,updateBlindBoxButton,openingBlindRangeButton,setBlindBoxTheme} from './opening-blind-box.js';
 import {openingFavoritesFilter} from './opening-favorites-ui.js';
 import {buildAuthorHtml} from './author-template.js';
@@ -43,6 +44,7 @@ export function createAuthorPagePreview({doc,readModel,host,backgroundService,wa
   copy.append(el('strong','','点击预览整个选择页'),el('small','','查看手机／电脑效果，修改后实时更新'));summary.append(icon,copy,action);
   phone.type=desktop.type='button';tools.setAttribute('role','group');tools.setAttribute('aria-label','整页预览宽度');tools.append(phone,desktop);
   const stage=el('div','uos-page-preview-stage');element.append(summary,el('p','uos-help','编辑时自动同步；预览只用于查看，点击保存后写入角色卡。'),tools,stage);
+  let clearDesign;
   let width=390,frame=null,background=null,groups=null,timer=null,observer=null,disposed=false,stopMascot=()=>{};
   const controls=()=>{phone.setAttribute('aria-pressed',String(width===390));desktop.setAttribute('aria-pressed',String(width===900))};controls();
   function fit(){
@@ -66,11 +68,21 @@ export function createAuthorPagePreview({doc,readModel,host,backgroundService,wa
   function update(){
     timer=null;if(disposed||!element.open||element.isConnected===false)return;
     initialize();const model=readModel();if(!model)return;
+    clearDesign?.();
+    const root=frame.contentDocument.querySelector('[data-uos]');
+    root.querySelector('.uos-map-entry')?.remove();
+    if(model.storyMap?.nodes.length){
+      const link=frame.contentDocument.createElement('button');
+      link.className='uos-map-entry uos-icon';
+      link.textContent=model.storyMap.title.trim()||'关系图';
+      root.querySelector('.uos-masthead').after(link);
+    }
+    clearDesign=applyDesign(root,model.design);
     renderAuthorPagePreview({doc:frame.contentDocument,model,host,groups});void background.setTheme(model.theme);fit();
   }
   function refresh(){if(disposed||!element.open||timer!==null)return;timer=view.setTimeout(update,80)}
-  const onToggle=()=>{if(disposed)return;action.textContent=element.open?'收起预览':'展开预览';if(element.open)refresh()};element.addEventListener('toggle',onToggle);
+  const onToggle=()=>{if(disposed)return;action.textContent=element.open?'收起预览':'展开预览';if(element.open)refresh();else clearDesign?.()};element.addEventListener('toggle',onToggle);
   watch?.addEventListener('input',refresh);watch?.addEventListener('change',refresh);
   phone.onclick=()=>{if(disposed)return;width=390;controls();fit()};desktop.onclick=()=>{if(disposed)return;width=900;controls();fit()};
-  return {element,refresh,dispose(){if(disposed)return;disposed=true;if(timer!==null)view.clearTimeout(timer);element.removeEventListener('toggle',onToggle);watch?.removeEventListener('input',refresh);watch?.removeEventListener('change',refresh);view.removeEventListener('resize',fit);observer?.disconnect();stopMascot();background?.close();frame?.remove();element.remove()}};
+  return {element,refresh,dispose(){if(disposed)return;disposed=true;if(timer!==null)view.clearTimeout(timer);element.removeEventListener('toggle',onToggle);watch?.removeEventListener('input',refresh);watch?.removeEventListener('change',refresh);view.removeEventListener('resize',fit);observer?.disconnect();clearDesign?.();stopMascot();background?.close();frame?.remove();element.remove()}};
 }

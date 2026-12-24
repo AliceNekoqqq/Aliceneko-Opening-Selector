@@ -411,3 +411,17 @@
 .uos-masthead .uos-icon{padding:8px 12px;font-size:12px;min-height:36px}
 .uos-masthead .uos-version-badge{font:10px/1.4 system-ui,sans-serif;letter-spacing:0;margin:0;white-space:nowrap;opacity:.75}
 @media(max-width:600px){.uos-masthead{padding-top:0;margin-bottom:16px;padding-bottom:16px}.uos .uos-masthead h1{font-size:26px;margin-top:9px}.uos .uos-masthead .uos-intro{font-size:13px;margin-bottom:14px}.uos .uos-masthead .uos-actions{margin-left:0;width:100%}.uos-masthead .uos-version-badge{margin-left:auto}.uos-masthead .uos-header-ornament{width:48px;height:48px}}
+.uos-map-editor{display:grid;gap:10px;padding:4px 0 14px;min-width:0;font:14px/1.5 system-ui;color:var(--text)}
+.uos-map-editor[hidden]{display:none}
+.uos-map-editor .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.uos-map-editor label{display:grid;gap:4px;flex:1 1 125px;min-width:0;color:var(--text);font-size:14px}
+.uos-map-editor :is(input,select,button){box-sizing:border-box;min-width:0;min-height:40px;width:100%;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);padding:6px 9px;margin:0}
+.uos-map-editor button{width:auto;cursor:pointer}
+.uos-map-editor button[aria-pressed=true]{color:var(--bg);background:var(--accent)}
+.uos-map-editor summary{cursor:pointer;padding:9px 0;font-weight:600;font-size:15px}
+.uos-map-editor details{border-top:1px solid var(--line)}
+.uos-map-editor .hint{font-size:13px;color:var(--muted);margin:2px 0}
+@media(max-width:540px){.uos-map-editor :is(input,select){font-size:16px}.uos-map-editor :is(input,select,button){min-height:44px}}
+
+.uos-graph-settings{min-width:0;grid-column:1/-1}
+@media(max-width:520px){.uos-settings-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.uos-settings-views button{font-size:14px;padding:6px}}

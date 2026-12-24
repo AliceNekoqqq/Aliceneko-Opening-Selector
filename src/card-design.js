@@ -1,0 +1,154 @@
+import {effects,startForeground} from './foreground.js';
+import {optimizeCoverData} from './media-files.js';
+
+const fonts = {system:'system-ui,sans-serif',song:'"Songti SC",SimSun,serif',kai:'KaiTi,STKaiti,serif',mono:'monospace'};
+const shapes = {square:'2px',round:'16px',glass:'14px'};
+const colors = {accent:'强调色',text:'文字',surface:'卡片底色'};
+const validImage = value => typeof value==='string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
+const bounded = (n,min,max,fallback) => Number.isFinite(n) ? Math.max(min,Math.min(max,n)) : fallback;
+const known = (obj,key) => typeof key==='string' && Object.hasOwn(obj,key);
+
+export function normalizeDesign(raw={}) {
+  raw = raw || {};
+  const result = {
+    image:validImage(raw.image)?raw.image:'',
+    focus:bounded(raw.focus,0,100,50),
+    opacity:bounded(raw.opacity,0,100,100),
+    font:known(fonts,raw.font)?raw.font:'',
+    shape:known(shapes,raw.shape)?raw.shape:'',
+    amount:bounded(raw.amount,0.3,2,1),
+    speed:bounded(raw.speed,0.3,2,1),
+    effects:[...new Set(Array.isArray(raw.effects)?raw.effects:[])].filter(k=>known(effects,k)).slice(0,2)
+  };
+  for (const key of Object.keys(colors)) result[key] = typeof raw[key]==='string' && /^#[\da-f]{6}$/i.test(raw[key]) ? raw[key] : '';
+  return result;
+}
+
+export function mountDesign(root, raw, host, avatar, controls, el, className) {
+  const key='uos_motion_off_'+avatar;
+  let paused=false;
+  try{paused=host.localStorage.getItem(key)==='1'}catch{}
+  let dispose=applyDesign(root,raw,!paused);
+  if (!normalizeDesign(raw).effects.length) return dispose;
+  const toggle=el('button',className);
+  toggle.type='button';
+  function update(){
+    toggle.textContent=paused?'开启动效':'暂停动效';
+    toggle.setAttribute('aria-pressed',String(!paused));
+  }
+  toggle.onclick=()=>{
+    paused=!paused;
+    try{host.localStorage.setItem(key,paused?'1':'0')}catch{}
+    dispose();
+    dispose=applyDesign(root,raw,!paused);
+    update();
+  };
+  update();
+  controls.append(toggle);
+  return ()=>{dispose();toggle.remove()};
+}
+
+export function applyDesign(root, raw, animate=true) {
+  const design = normalizeDesign(raw);
+  const style = root.ownerDocument.createElement('style');
+  const token = 'uos'+(++nextInstance);
+  const scope = '[data-uos-design="'+token+'"]';
+  const rules = [];
+  const set = (selector,prop,value) => {
+    if (value) rules.push(scope + selector + '{' + prop + ':' + value + '!important}');
+  };
+  for (const key of ['text','accent']) set('', '--'+key, design[key]);
+  if (design.text) set('', '--muted',design.text);
+  if (design.font) set(' :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)','font-family',fonts[design.font]);
+  const cards = ' :is(.uos-card,.uos-user-card)';
+  if (design.shape) set(cards,'border-radius',shapes[design.shape]);
+  if (design.shape==='glass') set(cards,'backdrop-filter','blur(10px)');
+  if (design.surface || design.opacity!==100 || design.shape==='glass') {
+    const base = design.surface || 'var(--panel,var(--surface))';
+    const alpha = design.shape==='glass' && design.opacity===100 ? 78 : design.opacity;
+    set(cards,'background','color-mix(in srgb,'+base+' '+alpha+'%,transparent)');
+  }
+  if (design.image) {
+    const art = ' :is(.uos-background-art,.uos-user-background)';
+    set(art,'background-image','url("'+design.image+'")');
+    set(art,'background-position','center '+design.focus+'%');
+    set(art,'background-size','cover');
+    set(art,'mix-blend-mode','normal');
+  }
+  style.textContent=rules.join('\n');
+  // Keep per-card rules isolated even when more than one selector is mounted.
+  root.setAttribute('data-uos-design',token);
+  root.append(style);
+  const stop = animate && design.effects.length ? startForeground(root,design) : null;
+  return () => {stop?.();style.remove();if(root.dataset.uosDesign===token)root.removeAttribute('data-uos-design')};
+}
+let nextInstance=0;
+
+export function createDesignEditor({el,design,fileField,refresh}) {
+  const area = el('div','uos-map-editor');
+  function group(title) {
+    const body=el('details');
+    body.append(el('summary','',title));
+    area.append(body);
+    return body;
+  }
+  function row(parent,title,control) {
+    const label=el('label','',title);
+    label.append(control);
+    parent.append(label);
+  }
+  function choose(parent,title,values,initial,onChange) {
+    const box=el('select');
+    for(const [key,name] of Object.entries(values)) {
+      const option=el('option','',name);
+      option.value=key;
+      box.append(option);
+    }
+    box.value=initial;
+    box.onchange=()=>{onChange(box.value);refresh()};
+    row(parent,title,box);
+    return box;
+  }
+  function slider(parent,title,key,min,max,step) {
+    const input=el('input');
+    Object.assign(input,{type:'range',min,max,step,value:design[key]});
+    const caption=el('span','',title+' · '+design[key]);
+    const wrap=el('label');
+    input.oninput=()=>{design[key]=Number(input.value);caption.textContent=title+' · '+input.value;refresh()};
+    wrap.append(caption,input);parent.append(wrap);
+  }
+  const motion=group('前景动效');
+  const choices={'':'无',...effects};
+  const boxes=[0,1].map(i=>choose(motion,i?'叠加效果':'主要效果',choices,design.effects[i]||'',()=>{
+    design.effects=[...new Set(boxes.map(b=>b.value).filter(Boolean))];
+    boxes.forEach((b,j)=>b.value=design.effects[j]||'');
+  }));
+  slider(motion,'密度','amount',0.3,2,0.1);
+  slider(motion,'速度','speed',0.3,2,0.1);
+  const art=group('背景图片');
+  const reset=el('button','','恢复主题背景');
+  reset.type='button';
+  const upload=fileField('上传横幅 · PNG、JPG、WebP','image/png,image/jpeg,image/webp',6*1024*1024,async(source,file)=>{
+    if(!validImage(source))throw Error('请选择 PNG、JPG 或 WebP 图片');
+    const image=await optimizeCoverData(source,file,area.ownerDocument);
+    if(!area.isConnected)return;
+    if(image.length>1400000)throw Error('压缩后仍超过约 1 MB，请使用更小的背景图');
+    design.image=image;refresh();
+  });
+  reset.onclick=()=>{design.image='';upload.querySelector('input').value='';refresh()};
+  art.append(upload,reset);
+  slider(art,'垂直取景','focus',0,100,1);
+  const look=group('配色、字体和卡片');
+  for(const [key,title] of Object.entries(colors)) {
+    const line=el('div','row'), color=el('input'), clear=el('button','','随主题');
+    color.type='color';color.value=design[key]||({text:'#eeeeee',surface:'#242933',accent:'#ecbd91'})[key];
+    color.oninput=()=>{design[key]=color.value;clear.disabled=false;refresh()};
+    clear.type='button';clear.disabled=!design[key];
+    clear.onclick=()=>{design[key]='';clear.disabled=true;refresh()};
+    row(line,title,color);line.append(clear);look.append(line);
+  }
+  choose(look,'字体',{'':'随主题',system:'系统字体',song:'宋体',kai:'楷体',mono:'等宽'},design.font,k=>design.font=k);
+  choose(look,'卡片样式',{'':'随主题',square:'直角',round:'圆角',glass:'毛玻璃'},design.shape,k=>design.shape=k);
+  slider(look,'卡片不透明度 %','opacity',0,100,1);
+  return area;
+}
