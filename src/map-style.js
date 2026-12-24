@@ -73,6 +73,9 @@ input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
 .danger{color:var(--ink);border-color:#ce706b}
 .body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;max-height:35dvh;overflow:auto}
 .empty{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none;color:var(--muted)}
+@container(min-width:581px){
+.frame.embedded:not(.full){height:clamp(420px,50cqw,570px)}
+}
 @container(max-width:580px){
 .map-backdrop img{object-position:center 30%}
 .bar{gap:3px;padding:5px}.bar .tools{flex-basis:100%;gap:3px}

@@ -98,6 +98,11 @@ test('all current themes have a dedicated graph skin and live theme propagation'
   assert.match(playerMapSource,/mapView\?\.setTheme\?\.\(select\.value\)/);
 });
 
+test('desktop graph mode uses a taller canvas and a wider player panel',()=>{
+  assert.match(canvasStyle,/@container\(min-width:581px\)\{\s*\.frame\.embedded:not\(\.full\)\{height:clamp\(420px,50cqw,570px\)/);
+  assert.match(playerMapSource,/@media\(min-width:800px\)\{dialog\.uos-user-overlay:has\(\.uos-user-panel\[data-display-mode=map\]\)\{width:min\(940px,/);
+});
+
 test('story-map backdrops reuse the full theme backgrounds and respect custom images',()=>{
   for(const theme of THEME_IDS){
     assert.equal(themeBackgroundCandidates(theme).length,3);
