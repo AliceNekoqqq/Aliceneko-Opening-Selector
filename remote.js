@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.1-beta.1" : "development";
+var RUNTIME_VERSION = true ? "1.1.1-beta.2" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -2527,7 +2527,52 @@ function defaultCoverStyles(selector) {
 var OPENING_LAYOUTS = [["classic", "原有卡片"], ["gallery", "画廊"], ["catalog", "故事目录"], ["dossier", "档案"]];
 var COVER_SIZES = [["", "跟随版式"], ["wide", "横幅 · 16:9"], ["landscape", "横图 · 4:3"], ["square", "方图 · 1:1"], ["portrait", "竖图 · 3:4"], ["custom", "自定义高度"]];
 var COVER_HEIGHT = Object.freeze({ min: 80, max: 540, default: 240 });
+var POSTER_STYLE_DEFAULTS = Object.freeze({
+  titleSize: 24,
+  bodySize: 13,
+  metaSize: 11,
+  titleWeight: 700,
+  fontFamily: "theme",
+  textAlign: "left",
+  lineHeight: 1.65,
+  letterSpacing: 0,
+  overlayOpacity: 78
+});
 var coverRatios = { wide: "16 / 9", landscape: "4 / 3", square: "1 / 1", portrait: "3 / 4" };
+var posterColorKeys = ["titleColor", "bodyColor", "metaColor", "accentColor", "overlayColor"];
+var posterWeights = [400, 500, 600, 700, 800];
+var posterFonts = ["sans", "serif", "mono"];
+var posterAlignments = ["left", "center", "right"];
+function posterNumber(value, min, max, step, digits = 0) {
+  if (value === void 0 || value === null || value === "") return void 0;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return void 0;
+  const clamped = Math.max(min, Math.min(max, number));
+  return Number((Math.round(clamped / step) * step).toFixed(digits));
+}
+function normalizePosterStyle(value) {
+  const source = value && typeof value === "object" && !Array.isArray(value) ? value : {}, result = {};
+  for (const key of posterColorKeys) {
+    const color2 = typeof source[key] === "string" ? source[key].trim() : "";
+    if (/^#[0-9a-f]{6}$/i.test(color2)) result[key] = color2.toLowerCase();
+  }
+  for (const [key, min, max, step, digits] of [
+    ["titleSize", 16, 36, 1, 0],
+    ["bodySize", 11, 20, 1, 0],
+    ["metaSize", 9, 16, 1, 0],
+    ["lineHeight", 1.2, 2, 0.1, 1],
+    ["letterSpacing", -0.05, 0.15, 0.01, 2],
+    ["overlayOpacity", 0, 95, 1, 0]
+  ]) {
+    const next = posterNumber(source[key], min, max, step, digits);
+    if (next !== void 0) result[key] = next;
+  }
+  const weight = Number(source.titleWeight);
+  if (posterWeights.includes(weight)) result.titleWeight = weight;
+  if (posterFonts.includes(source.fontFamily)) result.fontFamily = source.fontFamily;
+  if (posterAlignments.includes(source.textAlign)) result.textAlign = source.textAlign;
+  return result;
+}
 function openingLayout(value) {
   return OPENING_LAYOUTS.some(([id]) => id === value) ? value : "classic";
 }
@@ -2535,12 +2580,14 @@ function coverPresentation(entry = {}) {
   entry = entry && typeof entry === "object" ? entry : {};
   const point = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
   const coverSize = COVER_SIZES.some(([id]) => id === entry.coverSize) ? entry.coverSize : "";
+  const posterStyle = normalizePosterStyle(entry.posterStyle);
   return {
     coverSlot: Number.isInteger(entry.coverSlot) && entry.coverSlot >= 1 && entry.coverSlot <= 5 ? entry.coverSlot : 0,
     ...Number.isInteger(entry.coverSeedIndex) && entry.coverSeedIndex >= 0 ? { coverSeedIndex: entry.coverSeedIndex } : {},
     coverFocus: { x: point(entry.coverFocus?.x), y: point(entry.coverFocus?.y) },
     ...entry.coverFit === "contain" ? { coverFit: "contain" } : {},
     ...entry.coverStyle === "poster" ? { coverStyle: "poster" } : {},
+    ...Object.keys(posterStyle).length ? { posterStyle } : {},
     ...coverSize ? { coverSize } : {},
     ...coverSize === "custom" ? { coverHeight: Number.isFinite(entry.coverHeight) ? Math.max(COVER_HEIGHT.min, Math.min(COVER_HEIGHT.max, Math.round(entry.coverHeight))) : COVER_HEIGHT.default } : {}
   };
@@ -2548,31 +2595,59 @@ function coverPresentation(entry = {}) {
 function applyOpeningCover(cover, entry, identity, index, host, { shade = false } = {}) {
   const { coverSlot, coverFocus, coverSeedIndex, coverFit } = coverPresentation(entry);
   const custom = /^(data:image\/(?:png|jpeg|webp|gif);base64,|https?:\/\/)/i.test(entry?.image || "");
-  const image2 = custom ? `url("${entry.image.replace(/["\\\r\n]/g, "")}")` : `var(--uos-default-cover-${coverSlot || defaultCoverSlot(identity, coverSeedIndex ?? index, host)})`;
+  const image2 = custom ? 'url("' + entry.image.replace(/["\\\r\n]/g, "") + '")' : "var(--uos-default-cover-" + (coverSlot || defaultCoverSlot(identity, coverSeedIndex ?? index, host)) + ")";
   cover.classList.add("has-image");
   cover.style.backgroundImage = (shade ? "linear-gradient(0deg,#0005,transparent)," : "") + image2;
-  cover.style.backgroundPosition = `${coverFocus.x}% ${coverFocus.y}%`;
+  cover.style.backgroundPosition = coverFocus.x + "% " + coverFocus.y + "%";
   const fullImage = coverFit === "contain";
   cover.style.backgroundSize = fullImage ? shade ? "100% 100%, contain" : "contain" : "";
   cover.style.backgroundRepeat = fullImage ? "no-repeat" : "";
   cover.style.backgroundColor = fullImage ? "var(--surface,var(--panel,var(--bg)))" : "";
 }
+function applyPosterStyle(card, value) {
+  const style = normalizePosterStyle(value), alignment = style.textAlign || "left";
+  const families = { sans: 'system-ui,"Noto Sans SC",sans-serif', serif: '"Noto Serif SC","Songti SC",serif', mono: "ui-monospace,SFMono-Regular,Consolas,monospace" };
+  const variables = {
+    "--uos-poster-title-color": style.titleColor,
+    "--uos-poster-body-color": style.bodyColor,
+    "--uos-poster-meta-color": style.metaColor,
+    "--uos-poster-accent-color": style.accentColor,
+    "--uos-poster-overlay-color": style.overlayColor,
+    "--uos-poster-title-size": style.titleSize === void 0 ? "" : style.titleSize + "px",
+    "--uos-poster-body-size": style.bodySize === void 0 ? "" : style.bodySize + "px",
+    "--uos-poster-meta-size": style.metaSize === void 0 ? "" : style.metaSize + "px",
+    "--uos-poster-title-weight": style.titleWeight === void 0 ? "" : String(style.titleWeight),
+    "--uos-poster-font-family": families[style.fontFamily] || "",
+    "--uos-poster-text-align": alignment,
+    "--uos-poster-align-items": alignment === "center" ? "center" : alignment === "right" ? "flex-end" : "flex-start",
+    "--uos-poster-justify-content": alignment === "center" ? "center" : alignment === "right" ? "flex-end" : "flex-start",
+    "--uos-poster-line-height": style.lineHeight === void 0 ? "" : String(style.lineHeight),
+    "--uos-poster-letter-spacing": style.letterSpacing === void 0 ? "" : style.letterSpacing + "em",
+    "--uos-poster-overlay-opacity": style.overlayOpacity === void 0 ? "" : style.overlayOpacity + "%"
+  };
+  for (const [name2, next] of Object.entries(variables)) {
+    if (typeof card.style?.setProperty === "function") card.style.setProperty(name2, next || "");
+    else if (next) card.style[name2] = next;
+    else if (card.style) delete card.style[name2];
+  }
+}
 function applyCoverGeometry(cover, size, height) {
-  cover.style.height = size === "custom" ? `${height}px` : size ? "auto" : "";
+  cover.style.height = size === "custom" ? height + "px" : size ? "auto" : "";
   cover.style.aspectRatio = coverRatios[size] || "";
   cover.style.minHeight = size ? "0" : "";
   cover.style.alignSelf = size ? "start" : "";
 }
 function applyOpeningCardCover(card, cover, entry, identity, index, host, { shade = false } = {}) {
-  const { coverStyle, coverSize, coverHeight } = coverPresentation(entry);
+  const { coverStyle, coverSize, coverHeight, posterStyle } = coverPresentation(entry);
   const poster = coverStyle === "poster";
   if (poster) card.dataset.coverStyle = "poster";
   else delete card.dataset.coverStyle;
+  applyPosterStyle(card, posterStyle);
   applyOpeningCover(cover, entry, identity, index, host, { shade: shade && !poster });
   applyCoverGeometry(cover, poster ? "" : coverSize, coverHeight);
   if (poster) cover.style.backgroundColor = "transparent";
   card.style.aspectRatio = poster && coverSize !== "custom" ? coverRatios[coverSize] || "3 / 4" : "";
-  card.style.minHeight = poster && coverSize === "custom" ? `${coverHeight}px` : "";
+  card.style.minHeight = poster && coverSize === "custom" ? coverHeight + "px" : "";
   return poster;
 }
 
@@ -4777,6 +4852,22 @@ var OPENING_LAYOUT_CSS = `
  .uos-user-panel[data-layout=catalog] .uos-user-default-cover{min-height:120px}
  .uos-cover-focus{grid-template-columns:minmax(0,1fr)}
 }
+.uos-poster-style-settings{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--text)}
+.uos-poster-style-settings>summary{padding:4px 0;color:var(--accent);cursor:pointer}
+.uos-poster-style-section{display:grid;gap:9px;margin-top:14px}
+.uos-poster-style-heading{color:var(--text);font-size:12px}
+.uos-poster-style-colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px}
+.uos-poster-color-field{display:grid;grid-template-columns:18px minmax(0,1fr) 42px;align-items:center;gap:8px;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--muted);font-size:12px}
+.uos-poster-color-field input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.uos-poster-color-field input[type=color]{width:42px;height:36px;min-height:36px;padding:2px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.uos-poster-color-field input[type=color]:disabled{opacity:.38}
+.uos-poster-style-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px}
+.uos-poster-range-field,.uos-poster-select-field{display:grid;gap:6px;min-width:0;color:var(--muted);font-size:12px}
+.uos-poster-range-caption{color:var(--text);font-size:12px}
+.uos-poster-range-field input[type=range]{width:100%;min-width:0;accent-color:var(--accent)}
+.uos-poster-range-field output{color:var(--accent);font-size:11px;font-variant-numeric:tabular-nums}
+.uos-poster-select-field select{width:100%;min-height:40px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
+.uos-poster-style-reset{min-height:40px;margin-top:14px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--accent);font:inherit;cursor:pointer}
 :is(.uos[data-layout] .uos-card-shell,.uos-layout-preview,.uos-user-panel[data-layout]) [data-cover-style=poster]{
   display:flex;flex-direction:column;align-items:stretch;gap:8px;position:relative;isolation:isolate;
   overflow:hidden;padding:46px 0 0;background:transparent!important;
@@ -4785,24 +4876,51 @@ var OPENING_LAYOUT_CSS = `
 .uos-user-panel[data-layout] .uos-user-card[data-cover-style=poster]{padding:54px 14px 14px}
 [data-cover-style=poster] > :is(.uos-cover,.uos-user-default-cover){
   position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;border:0;
-  align-items:flex-start;border-radius:inherit;z-index:-1;
+  align-items:flex-start;border-radius:inherit;z-index:-2;
 }
 .uos-layout-preview [data-cover-style=poster] > .uos-cover,
 .uos[data-layout] .uos-card-shell [data-cover-style=poster] > .uos-cover,
 .uos-user-panel[data-layout] [data-cover-style=poster] > .uos-user-default-cover{height:100%;min-height:0;aspect-ratio:auto}
 [data-cover-style=poster] > :is(.uos-card-body,.uos-user-card-body){
-  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
-  min-width:0;min-height:0;margin-top:auto;border:0;background:transparent;
+  display:flex;flex-direction:column;align-items:var(--uos-poster-align-items,flex-start);gap:8px;
+  width:100%;box-sizing:border-box;min-width:0;min-height:0;margin-top:auto;border:0;
+  padding:36px 16px 18px;
+  background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--uos-poster-overlay-color,var(--bg,#101820)) 22%,transparent) 18%,color-mix(in srgb,var(--uos-poster-overlay-color,var(--bg,#101820)) var(--uos-poster-overlay-opacity,78%),transparent) 100%);
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+  text-align:var(--uos-poster-text-align,left);
 }
 .uos .uos-card-shell [data-cover-style=poster] > .uos-card-body{min-height:0}
 [data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
 .uos-card-preview[data-cover-style=poster] .uos-card-names{
-  max-width:100%;width:fit-content;min-height:0;margin:0;padding:4px 7px;
-  border:0;border-radius:5px;background:#15202af2;color:#fff;overflow-wrap:anywhere;text-shadow:none;
+  max-width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;
+  color:var(--uos-poster-meta-color,var(--muted,var(--text)));overflow-wrap:anywhere;
+  font-family:var(--uos-poster-font-family,var(--display,inherit));text-shadow:0 1px 10px #0007;
 }
-[data-cover-style=poster] :is(.uos-card-names,.uos-user-names){margin:0;padding:0;border:0;gap:5px}
-[data-cover-style=poster] .uos-card-body>strong,.uos-user-panel[data-layout] [data-cover-style=poster] .uos-user-card-body>h3{margin:0;padding:4px 7px;color:#fff}
+[data-cover-style=poster] :is(.uos-card-body>strong,.uos-user-card-body>h3){
+  width:100%;color:var(--uos-poster-title-color,var(--text,#fff));
+  font-size:var(--uos-poster-title-size,24px);font-weight:var(--uos-poster-title-weight,700);
+  line-height:1.25;letter-spacing:var(--uos-poster-letter-spacing,0);text-align:var(--uos-poster-text-align,left);
+}
+[data-cover-style=poster] :is(.uos-description,.uos-user-description){
+  width:100%;color:var(--uos-poster-body-color,color-mix(in srgb,var(--text,#fff) 86%,transparent));
+  font-size:var(--uos-poster-body-size,13px);line-height:var(--uos-poster-line-height,1.65);
+  text-align:var(--uos-poster-text-align,left);
+}
+[data-cover-style=poster] :is(.uos-label,.uos-opening-tags>span,.uos-name-chip){
+  width:auto;padding:3px 9px;border:1px solid color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 55%,transparent);
+  border-radius:999px;background:color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 12%,transparent);
+  color:var(--uos-poster-accent-color,var(--accent));font-size:var(--uos-poster-meta-size,11px);line-height:1.45;
+}
+[data-cover-style=poster] .uos-cast-label{width:100%;font-size:var(--uos-poster-meta-size,11px);color:var(--uos-poster-meta-color,var(--muted,var(--text)))}
+[data-cover-style=poster] :is(.uos-card-names,.uos-user-names,.uos-opening-tags){
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:var(--uos-poster-justify-content,flex-start);
+  width:100%;gap:6px;margin:2px 0 0;padding:0;border:0;background:transparent;
+  color:var(--uos-poster-meta-color,var(--muted,var(--text)));font-size:var(--uos-poster-meta-size,11px);
+  text-align:var(--uos-poster-text-align,left);
+}
+[data-cover-style=poster] .uos-user-names{font-size:var(--uos-poster-meta-size,11px)}
 .uos-user-panel[data-layout=catalog] [data-cover-style=poster]>.uos-user-select{grid-column:auto}
+
 `;
 
 // src/opening-categories.js
@@ -8961,6 +9079,22 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
  .uos-user-panel[data-layout=catalog] .uos-user-default-cover{min-height:120px}
  .uos-cover-focus{grid-template-columns:minmax(0,1fr)}
 }
+.uos-poster-style-settings{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--text)}
+.uos-poster-style-settings>summary{padding:4px 0;color:var(--accent);cursor:pointer}
+.uos-poster-style-section{display:grid;gap:9px;margin-top:14px}
+.uos-poster-style-heading{color:var(--text);font-size:12px}
+.uos-poster-style-colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px}
+.uos-poster-color-field{display:grid;grid-template-columns:18px minmax(0,1fr) 42px;align-items:center;gap:8px;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--muted);font-size:12px}
+.uos-poster-color-field input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.uos-poster-color-field input[type=color]{width:42px;height:36px;min-height:36px;padding:2px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.uos-poster-color-field input[type=color]:disabled{opacity:.38}
+.uos-poster-style-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px}
+.uos-poster-range-field,.uos-poster-select-field{display:grid;gap:6px;min-width:0;color:var(--muted);font-size:12px}
+.uos-poster-range-caption{color:var(--text);font-size:12px}
+.uos-poster-range-field input[type=range]{width:100%;min-width:0;accent-color:var(--accent)}
+.uos-poster-range-field output{color:var(--accent);font-size:11px;font-variant-numeric:tabular-nums}
+.uos-poster-select-field select{width:100%;min-height:40px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
+.uos-poster-style-reset{min-height:40px;margin-top:14px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--accent);font:inherit;cursor:pointer}
 :is(.uos[data-layout] .uos-card-shell,.uos-layout-preview,.uos-user-panel[data-layout]) [data-cover-style=poster]{
   display:flex;flex-direction:column;align-items:stretch;gap:8px;position:relative;isolation:isolate;
   overflow:hidden;padding:46px 0 0;background:transparent!important;
@@ -8969,24 +9103,51 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-user-panel[data-layout] .uos-user-card[data-cover-style=poster]{padding:54px 14px 14px}
 [data-cover-style=poster] > :is(.uos-cover,.uos-user-default-cover){
   position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;border:0;
-  align-items:flex-start;border-radius:inherit;z-index:-1;
+  align-items:flex-start;border-radius:inherit;z-index:-2;
 }
 .uos-layout-preview [data-cover-style=poster] > .uos-cover,
 .uos[data-layout] .uos-card-shell [data-cover-style=poster] > .uos-cover,
 .uos-user-panel[data-layout] [data-cover-style=poster] > .uos-user-default-cover{height:100%;min-height:0;aspect-ratio:auto}
 [data-cover-style=poster] > :is(.uos-card-body,.uos-user-card-body){
-  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
-  min-width:0;min-height:0;margin-top:auto;border:0;background:transparent;
+  display:flex;flex-direction:column;align-items:var(--uos-poster-align-items,flex-start);gap:8px;
+  width:100%;box-sizing:border-box;min-width:0;min-height:0;margin-top:auto;border:0;
+  padding:36px 16px 18px;
+  background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--uos-poster-overlay-color,var(--bg,#101820)) 22%,transparent) 18%,color-mix(in srgb,var(--uos-poster-overlay-color,var(--bg,#101820)) var(--uos-poster-overlay-opacity,78%),transparent) 100%);
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+  text-align:var(--uos-poster-text-align,left);
 }
 .uos .uos-card-shell [data-cover-style=poster] > .uos-card-body{min-height:0}
 [data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
 .uos-card-preview[data-cover-style=poster] .uos-card-names{
-  max-width:100%;width:fit-content;min-height:0;margin:0;padding:4px 7px;
-  border:0;border-radius:5px;background:#15202af2;color:#fff;overflow-wrap:anywhere;text-shadow:none;
+  max-width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;
+  color:var(--uos-poster-meta-color,var(--muted,var(--text)));overflow-wrap:anywhere;
+  font-family:var(--uos-poster-font-family,var(--display,inherit));text-shadow:0 1px 10px #0007;
 }
-[data-cover-style=poster] :is(.uos-card-names,.uos-user-names){margin:0;padding:0;border:0;gap:5px}
-[data-cover-style=poster] .uos-card-body>strong,.uos-user-panel[data-layout] [data-cover-style=poster] .uos-user-card-body>h3{margin:0;padding:4px 7px;color:#fff}
+[data-cover-style=poster] :is(.uos-card-body>strong,.uos-user-card-body>h3){
+  width:100%;color:var(--uos-poster-title-color,var(--text,#fff));
+  font-size:var(--uos-poster-title-size,24px);font-weight:var(--uos-poster-title-weight,700);
+  line-height:1.25;letter-spacing:var(--uos-poster-letter-spacing,0);text-align:var(--uos-poster-text-align,left);
+}
+[data-cover-style=poster] :is(.uos-description,.uos-user-description){
+  width:100%;color:var(--uos-poster-body-color,color-mix(in srgb,var(--text,#fff) 86%,transparent));
+  font-size:var(--uos-poster-body-size,13px);line-height:var(--uos-poster-line-height,1.65);
+  text-align:var(--uos-poster-text-align,left);
+}
+[data-cover-style=poster] :is(.uos-label,.uos-opening-tags>span,.uos-name-chip){
+  width:auto;padding:3px 9px;border:1px solid color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 55%,transparent);
+  border-radius:999px;background:color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 12%,transparent);
+  color:var(--uos-poster-accent-color,var(--accent));font-size:var(--uos-poster-meta-size,11px);line-height:1.45;
+}
+[data-cover-style=poster] .uos-cast-label{width:100%;font-size:var(--uos-poster-meta-size,11px);color:var(--uos-poster-meta-color,var(--muted,var(--text)))}
+[data-cover-style=poster] :is(.uos-card-names,.uos-user-names,.uos-opening-tags){
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:var(--uos-poster-justify-content,flex-start);
+  width:100%;gap:6px;margin:2px 0 0;padding:0;border:0;background:transparent;
+  color:var(--uos-poster-meta-color,var(--muted,var(--text)));font-size:var(--uos-poster-meta-size,11px);
+  text-align:var(--uos-poster-text-align,left);
+}
+[data-cover-style=poster] .uos-user-names{font-size:var(--uos-poster-meta-size,11px)}
 .uos-user-panel[data-layout=catalog] [data-cover-style=poster]>.uos-user-select{grid-column:auto}
+
 
 
 .uos-user-panel .uos-user-search,.uos .uos-search{flex-wrap:wrap}
@@ -9453,6 +9614,123 @@ function createCoverSettings({ el, entry, onChange }) {
   panel.append(choices, note, random, el("p", "uos-help", "调整取景位置，卡片预览同步显示。"), controls, reset, geometry);
   refresh();
   return { element: panel, refresh };
+}
+
+// src/opening-typography-settings.js
+var COLORS = [
+  ["titleColor", "标题文字", "#ffffff"],
+  ["bodyColor", "简介文字", "#e8edf1"],
+  ["metaColor", "标注文字", "#cbd5dc"],
+  ["accentColor", "人物与标签", "#f0c58b"],
+  ["overlayColor", "底部渐变", "#101820"]
+];
+function createPosterStyleSettings({ el, entry, onChange = () => {
+} }) {
+  const panel = el("details", "uos-poster-style-settings");
+  panel.append(el("summary", "", "文字与排版（自定义）"));
+  const hint = el("p", "uos-help", "只作用于「整图卡片」。颜色取消勾选时跟随当前主题；所有设置逐开场保存，并同步作者预览与玩家端。");
+  const colorSection = el("section", "uos-poster-style-section"), colorHeading = el("strong", "uos-poster-style-heading", "颜色");
+  const colorGrid = el("div", "uos-poster-style-colors");
+  const typographySection = el("section", "uos-poster-style-section"), typeHeading = el("strong", "uos-poster-style-heading", "字体与排版");
+  const typeGrid = el("div", "uos-poster-style-grid");
+  const overlaySection = el("section", "uos-poster-style-section"), overlayHeading = el("strong", "uos-poster-style-heading", "文字衬底");
+  const overlayGrid = el("div", "uos-poster-style-grid");
+  const controls = { colors: {}, ranges: {}, selects: {} };
+  function current() {
+    return normalizePosterStyle(entry.posterStyle);
+  }
+  function write(key, value) {
+    const next = { ...current() };
+    if (value === void 0) delete next[key];
+    else next[key] = value;
+    const normalized = normalizePosterStyle(next);
+    if (Object.keys(normalized).length) entry.posterStyle = normalized;
+    else delete entry.posterStyle;
+    onChange();
+  }
+  for (const [key, label2, initial] of COLORS) {
+    const row = el("label", "uos-poster-color-field"), enabled = el("input"), name2 = el("span", "", label2), picker = el("input");
+    enabled.type = "checkbox";
+    enabled.checked = Boolean(current()[key]);
+    enabled.setAttribute("aria-label", "自定义" + label2);
+    picker.type = "color";
+    picker.value = current()[key] || initial;
+    picker.disabled = !enabled.checked;
+    enabled.onchange = () => {
+      picker.disabled = !enabled.checked;
+      write(key, enabled.checked ? picker.value : void 0);
+    };
+    picker.oninput = () => write(key, picker.value);
+    row.append(enabled, name2, picker);
+    colorGrid.append(row);
+    controls.colors[key] = { enabled, picker, initial };
+  }
+  function rangeField(key, label2, min, max, step, defaultValue, unit, destination) {
+    const row = el("label", "uos-poster-range-field"), caption = el("span", "uos-poster-range-caption", label2), input = el("input"), output = el("output");
+    input.type = "range";
+    input.min = String(min);
+    input.max = String(max);
+    input.step = String(step);
+    input.value = String(current()[key] ?? defaultValue);
+    const format = (value) => unit === "em" ? Number(value).toFixed(2) + " em" : unit === "倍" ? Number(value).toFixed(1) + " 倍" : String(value) + " " + unit;
+    output.textContent = format(input.value);
+    input.oninput = () => {
+      output.textContent = format(input.value);
+      write(key, Number(input.value));
+    };
+    row.append(caption, input, output);
+    destination.append(row);
+    controls.ranges[key] = { input, output, format, defaultValue };
+  }
+  function selectField(key, label2, options, defaultValue) {
+    const row = el("label", "uos-poster-select-field"), caption = el("span", "", label2), select = el("select");
+    for (const [value, text2] of options) {
+      const option = el("option", "", text2);
+      option.value = value;
+      select.append(option);
+    }
+    select.value = String(current()[key] ?? defaultValue);
+    select.onchange = () => write(key, key === "titleWeight" ? Number(select.value) : select.value === "theme" ? void 0 : select.value);
+    row.append(caption, select);
+    typeGrid.append(row);
+    controls.selects[key] = { select, defaultValue };
+  }
+  rangeField("titleSize", "标题字号", 16, 36, 1, POSTER_STYLE_DEFAULTS.titleSize, "px", typeGrid);
+  rangeField("bodySize", "简介字号", 11, 20, 1, POSTER_STYLE_DEFAULTS.bodySize, "px", typeGrid);
+  rangeField("metaSize", "人物／标签字号", 9, 16, 1, POSTER_STYLE_DEFAULTS.metaSize, "px", typeGrid);
+  selectField("titleWeight", "标题字重", [["400", "常规"], ["500", "中等"], ["600", "半粗"], ["700", "粗体"], ["800", "特粗"]], String(POSTER_STYLE_DEFAULTS.titleWeight));
+  selectField("fontFamily", "字体", [["theme", "跟随主题"], ["sans", "无衬线"], ["serif", "宋体／衬线"], ["mono", "等宽"]], POSTER_STYLE_DEFAULTS.fontFamily);
+  selectField("textAlign", "文字对齐", [["left", "左对齐"], ["center", "居中"], ["right", "右对齐"]], POSTER_STYLE_DEFAULTS.textAlign);
+  rangeField("lineHeight", "简介行距", 1.2, 2, 0.1, POSTER_STYLE_DEFAULTS.lineHeight, "倍", typeGrid);
+  rangeField("letterSpacing", "标题字距", -0.05, 0.15, 0.01, POSTER_STYLE_DEFAULTS.letterSpacing, "em", typeGrid);
+  rangeField("overlayOpacity", "渐变浓度", 0, 95, 1, POSTER_STYLE_DEFAULTS.overlayOpacity, "%", overlayGrid);
+  colorSection.append(colorHeading, colorGrid);
+  typographySection.append(typeHeading, typeGrid);
+  overlaySection.append(overlayHeading, overlayGrid);
+  const reset = el("button", "uos-poster-style-reset", "恢复主题默认");
+  reset.type = "button";
+  reset.onclick = () => {
+    delete entry.posterStyle;
+    refresh();
+    onChange();
+  };
+  panel.append(hint, colorSection, typographySection, overlaySection, reset);
+  controls.reset = reset;
+  function refresh() {
+    const state = current();
+    for (const [key, control] of Object.entries(controls.colors)) {
+      control.enabled.checked = Boolean(state[key]);
+      control.picker.disabled = !control.enabled.checked;
+      control.picker.value = state[key] || control.initial;
+    }
+    for (const [key, control] of Object.entries(controls.ranges)) {
+      const value = state[key] ?? control.defaultValue;
+      control.input.value = String(value);
+      control.output.textContent = control.format(value);
+    }
+    for (const [key, control] of Object.entries(controls.selects)) control.select.value = String(state[key] ?? control.defaultValue);
+  }
+  return { element: panel, refresh, controls };
 }
 
 // src/selector.js
@@ -10494,7 +10772,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       preview.append(cover, body);
       previewWrap.append(preview);
       box.append(previewWrap);
-      let coverSettings;
+      let coverSettings, posterStyleSettings;
       const updatePreview = () => {
         entryHeading.textContent = `第 ${i + 1} 条 · ${entry.title || "未命名开场"}`;
         label2.textContent = entry.label || `OPENING ${String(i + 1).padStart(2, "0")}`;
@@ -10506,6 +10784,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         categoryPreview.replaceChildren();
         for (const text2 of [metadata.group ? `分组 · ${metadata.group}` : "", ...metadata.tags].filter(Boolean)) categoryPreview.append(el("span", "", text2));
         coverSettings?.refresh();
+        posterStyleSettings?.refresh();
         orderEditor?.refresh();
         openingPicker?.refresh();
         pagePreview?.refresh();
@@ -10552,6 +10831,8 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       box.append(categories, el("p", "uos-help", "同名分组会自动合并。筛选标签最多 12 个，每个最多 30 字，例如：雨夜、重逢。"));
       coverSettings = createCoverSettings({ el, entry, onChange: updatePreview });
       box.append(coverSettings.element);
+      posterStyleSettings = createPosterStyleSettings({ el, entry, onChange: updatePreview });
+      box.append(posterStyleSettings.element);
       if (entry.nameSuggestions?.length) {
         const accept = el("button", "uos-icon", `采纳候选：${entry.nameSuggestions.join("、")}`);
         accept.type = "button";
