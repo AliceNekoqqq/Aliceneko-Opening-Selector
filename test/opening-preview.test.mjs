@@ -79,3 +79,10 @@ test('keyboard users can reach reading controls when the only opening is already
  exit.focus();tab(false);assert.equal(prevented,0);summary.focus();tab(false);assert.equal(doc.activeElement,help);assert.equal(prevented,1);
  reading.open=true;help.focus();tab(true);assert.equal(doc.activeElement,button(doc,'专注正文'));assert.equal(prevented,2);preview.dispose();
 });
+
+const previewSource=await import('node:fs').then(({readFileSync})=>readFileSync(new URL('../src/opening-preview.js',import.meta.url),'utf8'));
+test('opening preview uses Tavern message formatting for AI output and guards stale renders',()=>{
+  assert.match(previewSource,/messageFormatting\(raw,name,false,false,messageId,\{\},false\)/);
+  assert.match(previewSource,/renderToken!==bodyRenderToken/);
+  assert.match(previewSource,/body\.innerHTML=html/);
+});

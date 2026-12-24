@@ -31,7 +31,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
   const empty=element('div','empty','从「＋ 开场」或「＋ 节点」开始');
   const undo=[],redo=[];
   let editing=editable,selection=null,source=null,linking=false;
-  let x=0,y=0,scale=1,fitted=true,gesture=null,pinch=null,firstFit=true;
+  let x=0,y=0,scale=1,fitted=true,gesture=null,firstFit=true;
   const pointers=new Map();
   const title=node=>node.title.trim()||openings.get(node.key)?.title||(node.key?'开场已变更':'未命名');
   const position=(el,p)=>{el.style.left=p.x+'px';el.style.top=p.y+'px'};
@@ -265,7 +265,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     stage.style.backgroundImage=map.background?'url("'+map.background+'")':'';
     stage.style.backgroundSize=map.background?'cover':'';
     linkTool.setAttribute('aria-pressed',String(linking));
-    hint.textContent=linking?(source?'选择终点':'选择起点，再选择终点'):editing?'拖动节点排版，拖动圆点连线':'实线可预览 · 虚线仅说明';
+    hint.textContent=linking?(source?'选择终点':'选择起点，再选择终点'):editing?'拖动节点排版，拖动圆点连线 · 按钮缩放':'拖动画布浏览 · 按钮缩放 · 实线可预览 · 虚线仅说明';
     const lines=svg('svg',{'aria-hidden':'true'},world);
     const focus=source||selection;
     const related=new Set();
@@ -319,10 +319,6 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     const id=target?.closest?.('[data-node]')?.dataset.node;
     return map.nodes.find(n=>n.id===id);
   }
-  function pair(){
-    const [a,b]=[...pointers.values()];
-    return {mid:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},length:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
-  }
   stage.onpointerdown=e=>{
     if(e.button!==0)return;
     const p=local(e);
@@ -330,8 +326,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     stage.setPointerCapture(e.pointerId);
     if(pointers.size>=2){
       if(gesture?.moved&&gesture.node)changed();
-      gesture=null;
-      pinch=pair();pinch.anchor=point(pinch.mid);pinch.scale=scale;paint();return;
+      gesture=null;return;
     }
     const node=under(e.target);
     gesture={node,port:e.target.classList.contains('port'),link:e.target.closest('[data-link]')?.dataset.link,
@@ -341,10 +336,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     if(!pointers.has(e.pointerId))return;
     const p=local(e);
     pointers.set(e.pointerId,p);
-    if(pinch&&pointers.size>=2){
-      const next=pair();
-      magnify(pinch.scale/scale*next.length/pinch.length,next.mid,pinch.anchor);return;
-    }
+    if(pointers.size>=2)return;
     if(!gesture)return;
     const g=gesture,dx=p.x-g.start.x,dy=p.y-g.start.y;
     if(!g.moved&&Math.hypot(dx,dy)<5)return;
@@ -365,7 +357,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
   };
   function finish(e,cancelled=false){
     if(!pointers.delete(e.pointerId))return;
-    if(pointers.size<2)pinch=null;
+    if(pointers.size){gesture=null;return}
     const g=gesture;gesture=null;
     if(!g)return;
     if(cancelled){if(g.moved)changed();reset();return}
@@ -385,7 +377,6 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
   stage.onpointercancel=e=>finish(e,true);
   stage.addEventListener('click',e=>{if(e.detail)e.stopPropagation()},true);
   stage.ondblclick=e=>{if(editing&&!under(e.target)&&e.target===stage)addNodes([''],point(local(e)))};
-  stage.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*0.0015),local(e))};
   const back=button('↶',()=>restore(undo,redo),'','撤销');
   const forward=button('↷',()=>restore(redo,undo),'','重做');
   const linkTool=button('连线',()=>{close();linking=!linking;source=null;paint()},'outline');

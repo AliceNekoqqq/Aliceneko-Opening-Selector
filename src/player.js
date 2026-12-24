@@ -416,7 +416,7 @@ export function mountPlayerSelector(startDocument=document,helperApi,{background
     const layoutControl=el('label','uos-user-theme-control');layoutControl.append(el('span','uos-user-theme-label','版式'),layoutSelect);tools.insertBefore(layoutControl,settingsButton);
     const authorEntries=Array.isArray(authorConfig.entries)?authorConfig.entries.map((entry,i)=>isLegacyGeneratedEntry(snapshot.entries[i]?.body,entry,i)?{...entry,title:'',description:''}:entry):[];
     let previewItems=[],allDrawItems=[];
-    const openingPreview=createOpeningPreview({doc,host,getItems:()=>previewItems,getPalette:()=>panel,onChoose:item=>chooseOpening(item)});session.own(()=>openingPreview.dispose());
+    const openingPreview=createOpeningPreview({doc,host,getItems:()=>previewItems,getPalette:()=>panel,getCharacterName:()=>cardCharacter?.data?.name||cardCharacter?.name||host.SillyTavern?.getContext?.()?.name2||'',onChoose:item=>chooseOpening(item)});session.own(()=>openingPreview.dispose());
     const blindBox=createOpeningBlindBox({doc,host,getItems:()=>previewItems,getAllItems:()=>allDrawItems,avatar:snapshot.avatar,getPalette:()=>panel,
       onRangeChange:result=>{renderCards();if(!result.persisted)status.textContent='浏览器未能保存，抽卡设置暂时只在当前窗口有效。'},
       isActive:()=>{const current=state();return !session.disposed&&panelSession===session&&current?.avatar===snapshot.avatar&&current?.characterId===snapshot.characterId},

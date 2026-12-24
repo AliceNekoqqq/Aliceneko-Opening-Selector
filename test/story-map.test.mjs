@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {normalizeMap,mapOpenings} from '../src/story-map.js';
 import {arrange,bounds,routes} from '../src/map-layout.js';
 
@@ -35,4 +36,13 @@ test('all layouts and curved routes handle loops and parallel links',()=>{
     assert.ok(paths.every(path=>Number.isFinite(path.x)&&Number.isFinite(path.y)));
     assert.notEqual(paths[0].d,paths[3].d);
   }
+});
+
+const canvasSource=fs.readFileSync(new URL('../src/map-canvas.js',import.meta.url),'utf8');
+const canvasStyle=fs.readFileSync(new URL('../src/map-style.js',import.meta.url),'utf8');
+test('story-map zoom is button-driven and touch controls remain usable on phones',()=>{
+  assert.doesNotMatch(canvasSource,/stage\.onwheel|pinch/);
+  assert.match(canvasSource,/button\('−',\(\)=>magnify\(0\.82\)/);
+  assert.match(canvasSource,/button\('＋',\(\)=>magnify\(1\.22\)/);
+  assert.match(canvasStyle,/@container\(max-width:580px\)\{[\s\S]*?\.foot button\{min-width:44px;min-height:44px/);
 });

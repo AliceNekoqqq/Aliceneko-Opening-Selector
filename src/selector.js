@@ -132,7 +132,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   favoriteUI=createOpeningFavoritesUI({el,store:favoritesStore,onChange:()=>render(),
     isActive:()=>root.isConnected!==false&&character()?.avatar===previewAvatar&&context()?.characterId===previewCharacterId,
     onUnavailable:()=>status('浏览器未能保存，收藏暂时只在当前窗口有效。')});
-  openingPreview=createOpeningPreview({doc:host.document,host,getItems:()=>previewItems,getPalette:()=>root,
+  openingPreview=createOpeningPreview({doc:host.document,host,getItems:()=>previewItems,getPalette:()=>root,getCharacterName:()=>{const current=context(),card=current?.characters?.[current?.characterId],data=card?.data||card;return data?.name||card?.name||current?.name2||''},
     onChoose:async item=>{if(context()?.characterId!==previewCharacterId||character()?.avatar!==previewAvatar||root.isConnected===false){status('角色或聊天已变化，请重新打开选择器。');return}await choose(item.id)}});
   blindBox=createOpeningBlindBox({doc:host.document,host,getItems:()=>previewItems,getAllItems:()=>allDrawItems,avatar:previewAvatar,getPalette:()=>root,
     onRangeChange:result=>{render();pagePreview?.refresh();if(!result.persisted)status('浏览器未能保存，抽卡设置暂时只在当前页面有效。')},

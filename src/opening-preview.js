@@ -38,7 +38,7 @@ dialog.uos-opening-preview:is([data-theme=paper],[data-theme=school]){color-sche
 .uos-opening-preview .uos-preview-cast-label{color:var(--muted);font-size:12px}
 .uos-opening-preview .uos-preview-taxonomy{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .uos-opening-preview .uos-preview-taxonomy span{padding:3px 8px;border:1px solid var(--line);border-radius:5px;max-width:100%}
-.uos-opening-preview .uos-preview-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0 0;padding:18px 0;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:var(--uos-reading-font-size,16px);line-height:var(--uos-reading-line-height,1.7);word-break:normal}
+.uos-opening-preview .uos-preview-body{overflow-wrap:anywhere;margin:18px 0 0;padding:18px 0;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:var(--uos-reading-font-size,16px);line-height:var(--uos-reading-line-height,1.7);word-break:normal}.uos-opening-preview .uos-preview-body[data-format=plain]{white-space:pre-wrap}.uos-opening-preview .uos-preview-body p{margin:0 0 .85em}.uos-opening-preview .uos-preview-body :is(img,video){max-width:100%;height:auto}.uos-opening-preview .uos-preview-body pre{max-width:100%;overflow:auto;white-space:pre}.uos-opening-preview .uos-preview-body table{display:block;max-width:100%;overflow:auto}
 .uos-opening-preview .uos-preview-diagnostics{margin:12px 0;color:var(--muted);font-size:12px}
 .uos-opening-preview .uos-preview-diagnostics summary{cursor:pointer;color:var(--accent)}
 .uos-opening-preview .uos-preview-diagnostics p{overflow-wrap:anywhere;margin:8px 0}
@@ -46,12 +46,49 @@ dialog.uos-opening-preview:is([data-theme=paper],[data-theme=school]){color-sche
 `;
 
 // Read-only navigation. Opening selection stays with the caller's existing transaction.
-export function createOpeningPreview({doc,getItems,getPalette,onChoose,host=doc.defaultView}){
+export function createOpeningPreview({doc,getItems,getPalette,onChoose,host=doc.defaultView,getCharacterName,formatMessage}){
   const moduleHelp=createModuleHelp({doc});
   let disposed=false,active=null;
   const preferences=createReadingPreferences(host);
   const style=doc.createElement('style');style.dataset.uosPreviewStyle='';style.textContent=CSS+defaultCoverStyles('.uos-opening-preview');(doc.head||doc.documentElement).append(style);
   const el=(tag,cls='',text)=>{const node=doc.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=String(text);return node};
+  let formatterModulePromise;
+  function messageModuleUrl(){
+    const scripts=doc.querySelectorAll?.('script[src]')||[];
+    for(const script of scripts){
+      const src=script.src||script.getAttribute?.('src')||'';
+      if(/(?:^|\/)script\.js(?:[?#]|$)/i.test(src))return script.src||new URL(src,host.location.href).href;
+    }
+    try{return new URL('script.js',host.location.href).href}catch{return ''}
+  }
+  function loadTavernModule(){
+    if(!formatterModulePromise){
+      const url=messageModuleUrl();
+      formatterModulePromise=url?import(url).then(module=>typeof module?.messageFormatting==='function'?module:null).catch(()=>null):Promise.resolve(null);
+    }
+    return formatterModulePromise;
+  }
+  function renderMessageBody(raw){
+    if(typeof formatMessage==='function'){
+      const name=String(getCharacterName?.()||'');
+      return Promise.resolve(formatMessage(raw,name));
+    }
+    return loadTavernModule().then(module=>{
+      if(!module)return null;
+      const chat=module.chat,first=Array.isArray(chat)?chat[0]:null,messageId=first?0:-1;
+      let restore=()=>{};
+      if(first&&first.mes===raw){
+        const previousExtra=first.extra;
+        const extra=previousExtra&&typeof previousExtra==='object'&&!Array.isArray(previousExtra)?{...previousExtra}:{};
+        extra.display_text=raw;first.extra=extra;
+        restore=()=>{first.extra=previousExtra};
+      }
+      try{
+        const name=String(getCharacterName?.()||host.SillyTavern?.getContext?.()?.name2||'');
+        return module.messageFormatting(raw,name,false,false,messageId,{},false);
+      }finally{restore()}
+    });
+  }
   function close(){
     moduleHelp.close();
     const current=active;if(!current)return;active=null;
@@ -75,7 +112,7 @@ export function createOpeningPreview({doc,getItems,getPalette,onChoose,host=doc.
     }controls.append(focus);
     const content=el('div','uos-preview-content'),footer=el('div','uos-preview-footer'),pager=el('p','uos-preview-pager'),previous=el('button','','上一条'),next=el('button','','下一条'),choose=el('button','uos-preview-select','选择此开场');
     for(const button of [previous,next,choose])button.type='button';pager.setAttribute('role','status');footer.append(pager,previous,next,choose);window.append(header,content,footer);dialog.append(window);
-    let index=start,prefs=preferences.read(),extras=[],diagnosticsSummary=null;
+    let index=start,prefs=preferences.read(),extras=[],diagnosticsSummary=null,bodyRenderToken=0;
     function applyReading(next=prefs){
       prefs=next;font.value=prefs.fontSize;spacing.value=prefs.lineSpacing;focus.setAttribute('aria-pressed',String(prefs.focusBody));
       dialog.style.setProperty('--uos-reading-font-size',READING_FONT_SIZES.find(([id])=>id===prefs.fontSize)[2]+'px');
@@ -91,7 +128,12 @@ export function createOpeningPreview({doc,getItems,getPalette,onChoose,host=doc.
       if(item.description){const description=el('p','uos-preview-description',item.description);content.append(description);extras.push(description)}
       const metadata=openingMetadata(item);if(metadata.group||metadata.tags.length){const taxonomy=el('div','uos-preview-taxonomy');if(metadata.group)taxonomy.append(el('span','',`分组 · ${metadata.group}`));for(const tag of metadata.tags)taxonomy.append(el('span','',tag));content.append(taxonomy);extras.push(taxonomy)}
       if(item.names?.length){const cast=el('div','uos-preview-cast');cast.append(el('b','uos-preview-cast-label','全部人物'));for(const name of item.names)cast.append(el('span','',name));content.append(cast);extras.push(cast)}
-      content.append(el('pre','uos-preview-body',item.body));
+      const raw=String(item.body??''),body=el('div','uos-preview-body',raw);body.dataset.format='plain';content.append(body);
+      const renderToken=++bodyRenderToken;
+      void renderMessageBody(raw).then(html=>{
+        if(typeof html!=='string'||disposed||active?.dialog!==dialog||renderToken!==bodyRenderToken||!body.isConnected)return;
+        body.innerHTML=html;body.dataset.format='rendered';
+      }).catch(()=>{});
       if(item.titleSource||item.suggestions?.length){const info=el('details','uos-preview-diagnostics');diagnosticsSummary=el('summary','','识别信息');info.append(diagnosticsSummary);if(item.titleSource)info.append(el('p','',`标题：${item.titleSource}`));if(item.suggestions?.length)info.append(el('p','',`待确认人物：${item.suggestions.join('、')}`));content.append(info);extras.push(info)}
       applyReading();
       pager.textContent=`${index+1} / ${items.length}`;previous.disabled=index===0;next.disabled=index===items.length-1;choose.disabled=Boolean(item.isCurrent);choose.textContent=item.isCurrent?'当前开场':'选择此开场';content.scrollTop=0;

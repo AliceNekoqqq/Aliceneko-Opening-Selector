@@ -42,7 +42,7 @@ svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
 .caption{font-size:13px;font-weight:500;max-width:112px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 8px;min-height:25px;line-height:18px;border-radius:7px;background:var(--base);color:var(--paint);border:1px solid var(--rule)}
 .caption.selected{border-color:var(--paint)}
 .dim{opacity:.22}
-.foot{border-top:1px solid var(--rule);padding:6px 10px;background:var(--paper);font-size:13px}
+.foot{border-top:1px solid var(--rule);padding:6px 10px;background:var(--paper);font-size:13px}.foot button{min-width:40px;min-height:40px}
 .hint{flex:1;color:var(--muted,var(--ink));min-width:90px;overflow-wrap:anywhere}
 .zoom{font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
 .drawer{position:absolute;right:10px;top:64px;width:min(266px,calc(100% - 20px));max-height:calc(100% - 122px);overflow:auto;overscroll-behavior:contain;padding:14px;border-radius:12px;border:1px solid var(--rule);background:var(--paper);box-shadow:0 10px 30px #0004;display:grid;gap:10px;z-index:4}
@@ -66,7 +66,7 @@ input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
 @container(max-width:580px){
 .bar{gap:3px;padding:5px}.bar .tools{flex-basis:100%;gap:3px}
 button{padding:6px 8px;min-height:40px;font-size:14px}
-.foot{padding:4px}.foot button{min-width:36px}
+.foot{padding:4px}.foot button{min-width:44px;min-height:44px;padding:0 8px}.zoom{min-width:50px}
 .drawer{top:auto;bottom:6px;left:6px;right:6px;width:auto;max-height:53%;padding:10px}
 input,select{font-size:16px;min-height:42px}
 .frame{height:clamp(440px,72dvh,720px)}
