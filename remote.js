@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.0-beta.5" : "development";
+var RUNTIME_VERSION = true ? "1.1.0-beta.6" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -32,7 +32,6 @@ function themeDraw(theme) {
 // src/asset-source.js
 var THEME_ASSET_REF = "444518cc8d97befd6016e7b948066ef23fd4e560";
 var REMASTERED_BACKGROUND_ASSET_REF = "98eb4b2418e5e05a50ec3730c4cd31555cb69d6b";
-var MAP_ACCENT_ASSET_REF = "a43d40526490be702128f8f44d74aaf7c18eaff7";
 var LATE_BACKGROUND_ASSET_REF = "817b8016942a4a0ae1ac8f1f424f44fb08f6e085";
 var SCHOOL_THEME_ASSET_REF = "b11e5addc6e1e60dae710ed4d83cb4c8565b77ea";
 var BRAND_ASSET_REF = "354db09485df9c48356bc484ede26f5e07b118a4";
@@ -40,7 +39,6 @@ var DEFAULT_COVER_ASSET_REF = "9f2160b3d289e27390d73b5cea8450cf821b61d1";
 var BLIND_BOX_ASSET_REF = "f2af3337a5a02827ce1634f1551ed93b8ef8bde9";
 var BLIND_BOX_THEME_ASSET_REF = "8e9d83f98e004db4bcb524046d1760ba11b8bc4b";
 function themeAssetRef(path) {
-  if (path.startsWith("assets/map-accents/")) return MAP_ACCENT_ASSET_REF;
   const background = /^assets\/theme-background-([a-z]+)\.webp$/.exec(path);
   if (background && THEME_IDS.slice(THEME_IDS.indexOf("lasttrain")).includes(background[1])) return LATE_BACKGROUND_ASSET_REF;
   if (background && THEME_IDS.slice(0, THEME_IDS.indexOf("lasttrain")).includes(background[1])) return REMASTERED_BACKGROUND_ASSET_REF;
@@ -393,9 +391,9 @@ button.primary:enabled:hover{background:var(--tone);filter:brightness(1.12)}
 .stage{position:relative;overflow:hidden;flex:1;touch-action:none;user-select:none;cursor:grab;background-size:cover;background-position:center}
 .stage.edit{background-image:radial-gradient(circle,var(--rule) .85px,transparent 1px);background-size:20px 20px}
 .stage:active{cursor:grabbing}
-.map-accent{position:absolute;inset:0;pointer-events:none;opacity:var(--map-accent-opacity,.56)}
-.map-accent img{display:block;width:min(100%,760px);height:100%;object-fit:contain;object-position:top left}
-:host([data-theme=amber]),:host([data-theme=japan]),:host([data-theme=school]){--map-accent-opacity:.42}
+.map-backdrop{position:absolute;inset:0;pointer-events:none}
+.map-backdrop img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 36%;opacity:.77;mask-image:radial-gradient(ellipse at 48% 26%,#000 12%,#000c 56%,#0006 100%)}
+:host([data-theme=paper]) .map-backdrop img,:host([data-theme=school]) .map-backdrop img{opacity:.59}
 .world{position:absolute;transform-origin:0 0;top:0;left:0;width:0;height:0}
 svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
 .edge{fill:none;stroke-width:1.9;pointer-events:none}
@@ -442,8 +440,7 @@ input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
 .body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;max-height:35dvh;overflow:auto}
 .empty{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none;color:var(--muted)}
 @container(max-width:580px){
-.map-accent{opacity:calc(var(--map-accent-opacity,.56) * .78)}
-.map-accent img{width:85%;height:84%}
+.map-backdrop img{object-position:center 30%}
 .bar{gap:3px;padding:5px}.bar .tools{flex-basis:100%;gap:3px}
 button{padding:6px 8px;min-height:40px;font-size:14px}
 .foot{padding:4px}.foot button{min-width:44px;min-height:44px;padding:0 8px}.zoom{min-width:50px}
@@ -570,26 +567,6 @@ input,select{font-size:16px;min-height:42px}
 
 `;
 
-// src/theme-art.js
-function mapAccentCandidates(theme) {
-  if (!THEME_IDS.includes(theme)) return [];
-  return themeAssetCandidates(`assets/map-accents/${theme}.webp`);
-}
-var artUrl = (path) => themeAssetCandidates(`assets/${path}.webp`)[0];
-var THEME_ART = Object.freeze({
-  mascot: artUrl("brand/theme-mascots"),
-  themeMascots: artUrl("brand/theme-mascots"),
-  icons: artUrl("theme-icons"),
-  schoolIcon: artUrl("theme-icon-school"),
-  schoolOrnament: artUrl("theme-ornament-school"),
-  ornaments: artUrl("theme-ornaments"),
-  openings: artUrl("tab-openings"),
-  worldbooks: artUrl("tab-worldbooks"),
-  bgm: artUrl("tab-bgm"),
-  diagnostics: artUrl("tab-diagnostics"),
-  updates: artUrl("tab-updates")
-});
-
 // src/map-canvas.js
 function createCanvas({ doc, map, openings, editable = false, changed = () => {
 }, preview, compact = false, theme = "archive" }) {
@@ -597,7 +574,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   host.dataset.theme = THEME_IDS.includes(theme) ? theme : "archive";
   host.setTheme = (next) => {
     host.dataset.theme = THEME_IDS.includes(next) ? next : "archive";
-    syncAccent();
+    syncThemeBackground();
   };
   const shadow = host.attachShadow({ mode: "open" });
   const view = doc.defaultView;
@@ -624,15 +601,15 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   const frame = element("div", "frame"), bar = element("div", "bar"), tools = element("div", "tools");
   frame.classList.toggle("embedded", compact);
   const stage = element("div", "stage"), world = element("div", "world"), drawer = element("div", "drawer");
-  const accent = element("div", "map-accent");
-  accent.setAttribute("aria-hidden", "true");
-  let accentTheme;
-  function syncAccent() {
+  const backdrop = element("div", "map-backdrop");
+  backdrop.setAttribute("aria-hidden", "true");
+  let backdropTheme;
+  function syncThemeBackground() {
     const theme2 = map.background ? "" : host.dataset.theme;
-    if (theme2 === accentTheme) return;
-    accentTheme = theme2;
-    accent.replaceChildren();
-    const candidates = mapAccentCandidates(theme2);
+    if (theme2 === backdropTheme) return;
+    backdropTheme = theme2;
+    backdrop.replaceChildren();
+    const candidates = themeBackgroundCandidates(theme2);
     if (!candidates.length) return;
     const image2 = element("img");
     image2.alt = "";
@@ -640,12 +617,12 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     image2.decoding = "async";
     let source2 = 0;
     image2.onerror = () => {
-      if (image2.parentNode !== accent) return;
+      if (image2.parentNode !== backdrop) return;
       source2 += 1;
       if (source2 < candidates.length) image2.src = candidates[source2];
       else image2.remove();
     };
-    accent.append(image2);
+    backdrop.append(image2);
     image2.src = candidates[source2];
   }
   const footer = element("div", "foot"), hint = element("span", "hint"), zoom = element("span", "zoom");
@@ -978,7 +955,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     stage.classList.toggle("edit", editing);
     stage.style.backgroundImage = map.background ? 'url("' + map.background + '")' : "";
     stage.style.backgroundSize = map.background ? "cover" : "";
-    syncAccent();
+    syncThemeBackground();
     linkTool.setAttribute("aria-pressed", String(linking));
     hint.textContent = linking ? source ? "选择终点" : "选择起点，再选择终点" : editing ? "拖动节点排版，拖动圆点连线 · 按钮缩放" : "拖动画布浏览 · 按钮缩放 · 实线可预览 · 虚线仅说明";
     const lines = svg("svg", { "aria-hidden": "true" }, world);
@@ -1194,7 +1171,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   } else bar.append(element("strong", "", map.title || "故事图谱"));
   bar.append(full);
   footer.append(hint, button("−", () => magnify(0.82), "", "缩小"), zoom, button("＋", () => magnify(1.22), "", "放大"), button("全图", fit, "outline"));
-  stage.append(accent, world, empty);
+  stage.append(backdrop, world, empty);
   frame.append(bar, stage, footer, drawer);
   shadow.append(element("style", "", canvasStyle), frame);
   frame.onkeydown = (e) => {
@@ -1220,7 +1197,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
   observer.observe(stage);
   host.dispose = () => {
     observer.disconnect();
-    accent.replaceChildren();
+    backdrop.replaceChildren();
   };
   view.requestAnimationFrame(fit);
   return host;
@@ -3706,6 +3683,22 @@ function createPlayerButtonDrag(button, { positionKey = "uos_player_button_posit
     }
   };
 }
+
+// src/theme-art.js
+var artUrl = (path) => themeAssetCandidates(`assets/${path}.webp`)[0];
+var THEME_ART = Object.freeze({
+  mascot: artUrl("brand/theme-mascots"),
+  themeMascots: artUrl("brand/theme-mascots"),
+  icons: artUrl("theme-icons"),
+  schoolIcon: artUrl("theme-icon-school"),
+  schoolOrnament: artUrl("theme-ornament-school"),
+  ornaments: artUrl("theme-ornaments"),
+  openings: artUrl("tab-openings"),
+  worldbooks: artUrl("tab-worldbooks"),
+  bgm: artUrl("tab-bgm"),
+  diagnostics: artUrl("tab-diagnostics"),
+  updates: artUrl("tab-updates")
+});
 
 // src/brand-mark.js
 var MASCOT_COLUMNS = 4;
