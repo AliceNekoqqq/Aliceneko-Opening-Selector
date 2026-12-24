@@ -56,3 +56,17 @@ test('player story-map mode embeds the graph while author entry remains optional
   assert.match(canvasSource,/frame\.classList\.toggle\('embedded',compact\)/);
   assert.match(canvasStyle,/\.frame\.embedded\{height:clamp\(240px,42dvh,520px\)/);
 });
+
+const authorSelectorSource=fs.readFileSync(new URL('../src/selector.js',import.meta.url),'utf8');
+const authorCss=fs.readFileSync(new URL('../src/selector.css',import.meta.url),'utf8');
+test('author opening page has a persistent card / graph switch and embeds the story map',()=>{
+  for(const feature of ['uos_author_display_mode_','createAuthorDisplaySwitch','setAuthorDisplayMode','presentation:\'embedded\'','authorMapView.updateOpenings','grid.before(authorMapView)'])assert.ok(authorSelectorSource.includes(feature),feature);
+  assert.match(authorCss,/\.uos-display-mode:before/);
+  assert.match(authorCss,/\.uos-display-mode\[data-mode=map\]:before/);
+  assert.match(authorCss,/data-display-mode=map/);
+});
+test('embedded graph refreshes its opening bindings and refits after becoming visible',()=>{
+  assert.match(storyMapSource,/wrap\.updateOpenings=next=>board\.updateOpenings/);
+  assert.match(storyMapSource,/wrap\.refresh=\(\)=>board\.refresh/);
+  assert.match(canvasSource,/host\.refresh=\(\)=>view\.requestAnimationFrame\(fit\)/);
+});

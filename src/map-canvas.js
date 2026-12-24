@@ -419,6 +419,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     }
   };
   host.updateOpenings=next=>{openings=next;reset();view.requestAnimationFrame(fit)};
+  host.refresh=()=>view.requestAnimationFrame(fit);
   if(map.nodes.some(n=>!Number.isFinite(n.x)||!Number.isFinite(n.y)))arrange(map.nodes,map.links);
   close();historyState();paint();
   const observer=new view.ResizeObserver(()=>{if(firstFit||fitted)fit()});

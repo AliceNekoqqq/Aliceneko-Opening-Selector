@@ -36,6 +36,8 @@ export function mapEntry({el,className='',map,items,preview,presentation='toggle
   if(presentation==='embedded'){
     const board=createBoard(items());
     wrap.append(board);
+    wrap.updateOpenings=next=>board.updateOpenings?.(mapOpenings(next));
+    wrap.refresh=()=>board.refresh?.();
     wrap.dispose=()=>board.dispose?.();
     return wrap;
   }
