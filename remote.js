@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.1-beta.2" : "development";
+var RUNTIME_VERSION = true ? "1.1.1-beta.3" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -4890,7 +4890,7 @@ var OPENING_LAYOUT_CSS = `
   text-align:var(--uos-poster-text-align,left);
 }
 .uos .uos-card-shell [data-cover-style=poster] > .uos-card-body{min-height:0}
-[data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
+[data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-user-label,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
 .uos-card-preview[data-cover-style=poster] .uos-card-names{
   max-width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;
   color:var(--uos-poster-meta-color,var(--muted,var(--text)));overflow-wrap:anywhere;
@@ -6517,7 +6517,7 @@ dialog.uos-user-overlay::backdrop{background:transparent}
 .uos-user-floating-style{display:grid;grid-template-columns:minmax(86px,auto) minmax(0,1fr);align-items:center;gap:8px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.uos-user-floating-style-title{color:var(--text);font-size:13px;font-weight:600}.uos-user-floating-style select{width:100%;max-width:200px;min-height:38px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}.uos-user-floating-style small{grid-column:1/-1;color:var(--muted);font-size:11px;line-height:1.6}
 .uos-user-settings{margin:0 0 16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .uos-user-results{margin:0 0 12px;color:var(--muted);font-size:12px}
-.uos-user-panel .uos-user-description{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.7;padding-right:0}
+.uos-user-panel .uos-user-label{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5;padding-right:0;color:var(--muted);font-size:12px}.uos-user-panel .uos-user-description{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.7;padding-right:0}
 .uos-user-panel .uos-user-card h3{padding-right:0}
 .uos-user-card .uos-user-names{margin:10px 0;font-size:12px}
 
@@ -7324,11 +7324,11 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
         card.append(illustration);
         const cardBody = el("div", "uos-user-card-body");
         card.append(cardBody);
-        const labelText = el("p", "uos-user-description", typeof customLabels[entry.index] === "string" && customLabels[entry.index] ? customLabels[entry.index] : entry.label);
-        if (entry.description) labelText.append(doc.createTextNode(` · ${entry.description}`));
+        const labelText = el("p", "uos-user-label", typeof customLabels[entry.index] === "string" && customLabels[entry.index] ? customLabels[entry.index] : entry.label);
         labelTexts[entry.index] = labelText;
         cardBody.append(el("h3", "", display.title));
         if (labelText.textContent) cardBody.append(labelText);
+        if (entry.description) cardBody.append(el("p", "uos-user-description", entry.description));
         const tagChips = openingTagChips(el, entry.tags);
         if (tagChips) cardBody.append(tagChips);
         if (display.names.length) {
@@ -9117,7 +9117,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
   text-align:var(--uos-poster-text-align,left);
 }
 .uos .uos-card-shell [data-cover-style=poster] > .uos-card-body{min-height:0}
-[data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
+[data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-user-label,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
 .uos-card-preview[data-cover-style=poster] .uos-card-names{
   max-width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;
   color:var(--uos-poster-meta-color,var(--muted,var(--text)));overflow-wrap:anywhere;
