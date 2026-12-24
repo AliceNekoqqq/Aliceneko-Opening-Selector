@@ -9,8 +9,8 @@ export const canvasStyle=`
 .frame::after{content:"";position:absolute;inset:5px;z-index:2;pointer-events:none;border:1px solid color-mix(in srgb,var(--tone) 17%,transparent);border-radius:inherit}
 .bar,.stage,.foot{position:relative;z-index:1}
 .drawer{z-index:5}
-.frame.full{position:fixed;inset:0;height:100dvh;z-index:2147483646;border-radius:0;margin:0}
-.frame.embedded{height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
+.frame.embedded:not(.full){height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
+.frame.full{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;z-index:2147483646;border-radius:0;margin:0;padding:0}
 .bar,.tools,.row,.foot{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .bar{padding:8px;background:var(--paper);border-bottom:1px solid var(--rule);gap:6px}
 .bar .tools{flex:1}

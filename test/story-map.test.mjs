@@ -56,7 +56,18 @@ test('player story-map mode embeds the graph while author entry remains optional
   assert.match(storyMapSource,/wrap\.append\(board\)/);
   assert.match(storyMapSource,/wrap\.dispose=\(\)=>board\.dispose/);
   assert.match(canvasSource,/frame\.classList\.toggle\('embedded',compact\)/);
-  assert.match(canvasStyle,/\.frame\.embedded\{height:clamp\(240px,42dvh,520px\)/);
+  assert.match(canvasStyle,/\.frame\.embedded:not\(\.full\)\{height:clamp\(240px,42dvh,520px\)/);
+});
+
+test('fullscreen escapes embedded height and the author iframe, then restores both',()=>{
+  const authorSource=fs.readFileSync(new URL('../src/author.js',import.meta.url),'utf8');
+  assert.match(canvasStyle,/\.frame\.full\{[^}]*height:100dvh/);
+  assert.match(canvasSource,/owner\.dataset\.uosGraphFullscreen=''/);
+  assert.match(canvasSource,/raiseLayer\(owner\)/);
+  assert.match(canvasSource,/raiseLayer\(frame\)/);
+  assert.match(canvasSource,/owner\.style\.cssText=previousStyle/);
+  assert.match(canvasSource,/host\.dispose=\(\)=>\{\s*restoreFullscreen\?\.\(\)/);
+  assert.match(authorSource,/frame\.hasAttribute\('data-uos-graph-fullscreen'\)/);
 });
 
 const authorSelectorSource=fs.readFileSync(new URL('../src/selector.js',import.meta.url),'utf8');

@@ -428,9 +428,48 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     toggle.textContent=editing?'玩家预览':'返回编辑';
     reset();fit();
   },'outline');
+  let restoreFullscreen;
+  function raiseLayer(element){
+    if(typeof element.showPopover!=='function')return ()=>{};
+    element.setAttribute('popover','manual');
+    try{element.showPopover()}catch{
+      element.removeAttribute('popover');
+      return ()=>{};
+    }
+    return ()=>{
+      if(element.isConnected&&element.matches(':popover-open'))element.hidePopover();
+      element.removeAttribute('popover');
+    };
+  }
   function expand(){
-    frame.classList.toggle('full');
-    full.textContent=frame.classList.contains('full')?'退出':'全屏';
+    if(restoreFullscreen){
+      restoreFullscreen();
+    }else{
+      const owner=frame.ownerDocument.defaultView?.frameElement;
+      let restoreOwner;
+      if(owner?.matches('iframe[data-uos-author-frame],iframe[data-uos-frame],iframe[data-uos-workshop-frame]')){
+        const previousStyle=owner.style.cssText;
+        owner.dataset.uosGraphFullscreen='';
+        owner.style.cssText+=';position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;clip-path:none!important;z-index:2147483646!important';
+        const lowerOwner=raiseLayer(owner);
+        restoreOwner=()=>{
+          lowerOwner();
+          owner.style.cssText=previousStyle;
+          delete owner.dataset.uosGraphFullscreen;
+        };
+      }
+      frame.classList.add('full');
+      const lowerFrame=raiseLayer(frame);
+      full.textContent='退出';
+      restoreFullscreen=()=>{
+        lowerFrame();
+        frame.classList.remove('full');
+        full.textContent='全屏';
+        restoreOwner?.();
+        restoreFullscreen=null;
+      };
+    }
+    full.focus({preventScroll:true});
     view.requestAnimationFrame(fit);
   }
   const full=button('全屏',expand);
@@ -444,10 +483,11 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
   stage.append(backdrop,world,empty);frame.append(bar,stage,footer,drawer);
   shadow.append(element('style','',canvasStyle),frame);
   frame.onkeydown=e=>{
-    if(e.key==='Escape'){
+    if(e.key==='Escape'&&(!drawer.hidden||linking||restoreFullscreen)){
+      e.preventDefault();
       e.stopPropagation();
       if(!drawer.hidden||linking)reset();
-      else if(frame.classList.contains('full'))expand();
+      else expand();
     }
   };
   host.updateOpenings=next=>{openings=next;reset();view.requestAnimationFrame(fit)};
@@ -457,6 +497,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
   const observer=new view.ResizeObserver(()=>{if(firstFit||fitted)fit()});
   observer.observe(stage);
   host.dispose=()=>{
+    restoreFullscreen?.();
     observer.disconnect();
     backdrop.replaceChildren();
   };
