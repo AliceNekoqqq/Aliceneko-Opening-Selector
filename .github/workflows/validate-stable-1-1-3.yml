@@ -1,0 +1,49 @@
+name: Validate formal v1.1.3
+on:
+  push:
+    branches: ['release-validation/v1.1.3']
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: git fetch --no-tags origin b11e5addc6e1e60dae710ed4d83cb4c8565b77ea 444518cc8d97befd6016e7b948066ef23fd4e560
+      - run: git switch -C main
+      - run: npm run build:stable
+      - run: node --check remote.js && node --check bootstrap-stable.js
+      - run: UOS_TEST_CHANNEL=stable npm test
+      - name: Verify existing installations and stable entry
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          import {OPENING_SELECTOR_VERSION,mountUniversalSelector} from './remote.js';
+          assert.equal(OPENING_SELECTOR_VERSION,'1.1.3');
+          assert.equal(typeof mountUniversalSelector,'function');
+          const old=JSON.parse(execFileSync('git',['show','97691aceeab0fff0e8e7ffee719549db6a8b7dc5:dist/红豆粉开场白选择器_通用脚本_v1.1.2.json'],{encoding:'utf8'}));
+          const next=JSON.parse(fs.readFileSync('dist/红豆粉开场白选择器_通用脚本_v1.1.3.json','utf8'));
+          assert.equal(next.id,old.id);
+          assert.equal(next.content,old.content);
+          assert.equal(fs.readFileSync('scripts/bootstrap-ref.txt','utf8').trim(),'563da17cf6a9a011e26d7d687fceb845272df94a');
+          assert.equal(fs.readFileSync('scripts/runtime-ref.txt','utf8').trim(),'55fa2db56b8044915c2d36578d2b65fcbbede459');
+          JS
+          git diff --exit-code -- bootstrap-stable.js
+      - name: Commit verified release artifacts
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git rm dist/红豆粉开场白选择器_通用脚本_v1.1.2.json
+          git add remote.js dist/红豆粉开场白选择器_通用脚本_v1.1.3.json
+          git diff --cached --check
+          git commit -m 'build: verify v1.1.3 stable artifacts'
+          git push origin HEAD:refs/heads/release-validation/v1.1.3
