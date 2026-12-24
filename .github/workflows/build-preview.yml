@@ -27,7 +27,7 @@ jobs:
       - run: node --check remote.js
       - run: node --check test/opening-preview.ui.test.mjs
       - run: npm test
-      - run: node --input-type=module -e "import('./remote.js').then(m=>{if(m.OPENING_SELECTOR_VERSION!=='1.1.0-beta.5'||typeof m.mountUniversalSelector!=='function')process.exit(1)})"
+      - run: node --input-type=module -e "import('./remote.js').then(m=>{if(m.OPENING_SELECTOR_VERSION!=='1.1.0-beta.6'||typeof m.mountUniversalSelector!=='function')process.exit(1)})"
       - name: Commit test preview and advance runtime pointer
         shell: bash
         run: |
@@ -37,7 +37,7 @@ jobs:
           git ls-files -z 'dist/*beta*.json' | xargs -0 -r git rm --
           git add remote.js bootstrap-preview.js dist/ CHANGELOG.md
           git diff --cached --check
-          git commit -m "chore(preview): publish v1.1.0-beta.5"
+          git commit -m "chore(preview): publish v1.1.0-beta.6"
           candidate="$(git rev-parse HEAD)"
           printf '%s\n' "$candidate" > scripts/runtime-ref-preview.txt
           git add scripts/runtime-ref-preview.txt

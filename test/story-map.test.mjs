@@ -4,8 +4,7 @@ import fs from 'node:fs';
 import {normalizeMap,mapOpenings} from '../src/story-map.js';
 import {arrange,bounds,routes} from '../src/map-layout.js';
 import {THEME_IDS} from '../src/themes.js';
-import {MAP_ACCENT_ASSET_REF} from '../src/asset-source.js';
-import {mapAccentCandidates} from '../src/theme-art.js';
+import {themeBackgroundCandidates} from '../src/theme-backgrounds.js';
 
 test('an opening binding follows its original body after manual reordering',()=>{
   const first={id:1,body:'第一条正文'},second={id:2,body:'第二条正文'};
@@ -88,17 +87,13 @@ test('all current themes have a dedicated graph skin and live theme propagation'
   assert.match(playerMapSource,/mapView\?\.setTheme\?\.\(select\.value\)/);
 });
 
-test('story-map accents have an immutable URL and fallbacks for every theme',()=>{
-  assert.match(MAP_ACCENT_ASSET_REF,/^[0-9a-f]{40}$/);
+test('story-map backdrops reuse the full theme backgrounds and respect custom images',()=>{
   for(const theme of THEME_IDS){
-    const urls=mapAccentCandidates(theme).map(url=>new URL(url));
-    assert.deepEqual(urls.map(url=>url.hostname),[
-      'cdn.jsdelivr.net','testingcf.jsdelivr.net','raw.githubusercontent.com',
-    ]);
-    for(const url of urls){
-      assert.ok(url.pathname.includes(MAP_ACCENT_ASSET_REF));
-      assert.ok(url.pathname.endsWith('/assets/map-accents/'+theme+'.webp'));
-    }
+    assert.equal(themeBackgroundCandidates(theme).length,3);
+    assert.ok(themeBackgroundCandidates(theme).every(url=>url.endsWith('/assets/theme-background-'+theme+'.webp')));
   }
-  assert.deepEqual(mapAccentCandidates('unknown'),[]);
+  assert.match(canvasSource,/const theme=map\.background\?'':host\.dataset\.theme/);
+  assert.match(canvasSource,/stage\.append\(backdrop,world,empty\)/);
+  assert.match(canvasStyle,/\.map-backdrop\{[^}]*pointer-events:none/);
+  assert.match(canvasStyle,/\.map-backdrop img\{[^}]*object-fit:cover/);
 });
