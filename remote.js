@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.0-beta.10" : "development";
+var RUNTIME_VERSION = true ? "1.1.1-beta.1" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -1434,6 +1434,11 @@ async function optimizeCoverData(source, file, doc = document) {
 // src/card-design.js
 var fonts = { system: "system-ui,sans-serif", song: '"Songti SC",SimSun,serif', kai: "KaiTi,STKaiti,serif", mono: "monospace" };
 var shapes = { square: "2px", round: "16px", glass: "14px" };
+var cardWidths = {
+  narrow: "repeat(auto-fill,minmax(min(100%,170px),1fr))",
+  wide: "repeat(auto-fill,minmax(min(100%,310px),1fr))",
+  single: "minmax(0,1fr)"
+};
 var colors = { accent: "强调色", text: "文字", surface: "卡片底色" };
 var validImage = (value) => typeof value === "string" && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 var bounded = (n, min, max, fallback) => Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
@@ -1446,6 +1451,7 @@ function normalizeDesign(raw = {}) {
     opacity: bounded(raw.opacity, 0, 100, 100),
     font: known(fonts, raw.font) ? raw.font : "",
     shape: known(shapes, raw.shape) ? raw.shape : "",
+    ...known(cardWidths, raw.cardWidth) ? { cardWidth: raw.cardWidth } : {},
     amount: bounded(raw.amount, 0.3, 2, 1),
     speed: bounded(raw.speed, 0.3, 2, 1),
     effects: [...new Set(Array.isArray(raw.effects) ? raw.effects : [])].filter((k) => known(effects, k)).slice(0, 2)
@@ -1498,6 +1504,7 @@ function applyDesign(root, raw, animate = true) {
   if (design.text) set("", "--muted", design.text);
   if (design.font) set(" :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)", "font-family", fonts[design.font]);
   const cards = " :is(.uos-card,.uos-user-card)";
+  if (design.cardWidth) set(":not([data-layout=catalog]) :is(.uos-grid,.uos-user-list)", "grid-template-columns", cardWidths[design.cardWidth]);
   if (design.shape) set(cards, "border-radius", shapes[design.shape]);
   if (design.shape === "glass") set(cards, "backdrop-filter", "blur(10px)");
   if (design.surface || design.opacity !== 100 || design.shape === "glass") {
@@ -1613,6 +1620,8 @@ function createDesignEditor({ el, design, fileField, refresh }) {
   }
   choose(look, "字体", { "": "随主题", system: "系统字体", song: "宋体", kai: "楷体", mono: "等宽" }, design.font, (k) => design.font = k);
   choose(look, "卡片样式", { "": "随主题", square: "直角", round: "圆角", glass: "毛玻璃" }, design.shape, (k) => design.shape = k);
+  choose(look, "列表卡片宽度", { "": "跟随版式", narrow: "紧凑卡片", wide: "宽卡片", single: "单列通栏" }, design.cardWidth || "", (k) => design.cardWidth = k);
+  look.append(el("p", "uos-help", "故事目录版式始终为单列。每张封面的尺寸可在对应开场中设置。"));
   slider(look, "卡片不透明度 %", "opacity", 0, 100, 1);
   return area;
 }
@@ -2516,25 +2525,55 @@ function defaultCoverStyles(selector) {
 
 // src/opening-presentation.js
 var OPENING_LAYOUTS = [["classic", "原有卡片"], ["gallery", "画廊"], ["catalog", "故事目录"], ["dossier", "档案"]];
+var COVER_SIZES = [["", "跟随版式"], ["wide", "横幅 · 16:9"], ["landscape", "横图 · 4:3"], ["square", "方图 · 1:1"], ["portrait", "竖图 · 3:4"], ["custom", "自定义高度"]];
+var COVER_HEIGHT = Object.freeze({ min: 80, max: 540, default: 240 });
+var coverRatios = { wide: "16 / 9", landscape: "4 / 3", square: "1 / 1", portrait: "3 / 4" };
 function openingLayout(value) {
   return OPENING_LAYOUTS.some(([id]) => id === value) ? value : "classic";
 }
 function coverPresentation(entry = {}) {
   entry = entry && typeof entry === "object" ? entry : {};
   const point = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
+  const coverSize = COVER_SIZES.some(([id]) => id === entry.coverSize) ? entry.coverSize : "";
   return {
     coverSlot: Number.isInteger(entry.coverSlot) && entry.coverSlot >= 1 && entry.coverSlot <= 5 ? entry.coverSlot : 0,
     ...Number.isInteger(entry.coverSeedIndex) && entry.coverSeedIndex >= 0 ? { coverSeedIndex: entry.coverSeedIndex } : {},
-    coverFocus: { x: point(entry.coverFocus?.x), y: point(entry.coverFocus?.y) }
+    coverFocus: { x: point(entry.coverFocus?.x), y: point(entry.coverFocus?.y) },
+    ...entry.coverFit === "contain" ? { coverFit: "contain" } : {},
+    ...entry.coverStyle === "poster" ? { coverStyle: "poster" } : {},
+    ...coverSize ? { coverSize } : {},
+    ...coverSize === "custom" ? { coverHeight: Number.isFinite(entry.coverHeight) ? Math.max(COVER_HEIGHT.min, Math.min(COVER_HEIGHT.max, Math.round(entry.coverHeight))) : COVER_HEIGHT.default } : {}
   };
 }
 function applyOpeningCover(cover, entry, identity, index, host, { shade = false } = {}) {
-  const { coverSlot, coverFocus, coverSeedIndex } = coverPresentation(entry);
+  const { coverSlot, coverFocus, coverSeedIndex, coverFit } = coverPresentation(entry);
   const custom = /^(data:image\/(?:png|jpeg|webp|gif);base64,|https?:\/\/)/i.test(entry?.image || "");
   const image2 = custom ? `url("${entry.image.replace(/["\\\r\n]/g, "")}")` : `var(--uos-default-cover-${coverSlot || defaultCoverSlot(identity, coverSeedIndex ?? index, host)})`;
   cover.classList.add("has-image");
   cover.style.backgroundImage = (shade ? "linear-gradient(0deg,#0005,transparent)," : "") + image2;
   cover.style.backgroundPosition = `${coverFocus.x}% ${coverFocus.y}%`;
+  const fullImage = coverFit === "contain";
+  cover.style.backgroundSize = fullImage ? shade ? "100% 100%, contain" : "contain" : "";
+  cover.style.backgroundRepeat = fullImage ? "no-repeat" : "";
+  cover.style.backgroundColor = fullImage ? "var(--surface,var(--panel,var(--bg)))" : "";
+}
+function applyCoverGeometry(cover, size, height) {
+  cover.style.height = size === "custom" ? `${height}px` : size ? "auto" : "";
+  cover.style.aspectRatio = coverRatios[size] || "";
+  cover.style.minHeight = size ? "0" : "";
+  cover.style.alignSelf = size ? "start" : "";
+}
+function applyOpeningCardCover(card, cover, entry, identity, index, host, { shade = false } = {}) {
+  const { coverStyle, coverSize, coverHeight } = coverPresentation(entry);
+  const poster = coverStyle === "poster";
+  if (poster) card.dataset.coverStyle = "poster";
+  else delete card.dataset.coverStyle;
+  applyOpeningCover(cover, entry, identity, index, host, { shade: shade && !poster });
+  applyCoverGeometry(cover, poster ? "" : coverSize, coverHeight);
+  if (poster) cover.style.backgroundColor = "transparent";
+  card.style.aspectRatio = poster && coverSize !== "custom" ? coverRatios[coverSize] || "3 / 4" : "";
+  card.style.minHeight = poster && coverSize === "custom" ? `${coverHeight}px` : "";
+  return poster;
 }
 
 // src/blind-box-art.js
@@ -4719,6 +4758,9 @@ var OPENING_LAYOUT_CSS = `
 .uos-cover-focus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:14px 0}
 .uos-cover-focus label{display:grid;gap:8px;color:var(--muted);font-size:12px}
 .uos-cover-focus input{width:100%;min-width:0;min-height:30px;accent-color:var(--accent)}
+.uos-cover-geometry{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin-top:14px}
+.uos-cover-geometry input{width:100%;min-height:42px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
+.uos-cover-geometry [hidden]{display:none}
 .uos-layout-preview .uos-card-preview{max-width:none}
 .uos-layout-preview[data-layout=gallery] .uos-cover{height:auto;aspect-ratio:16/9}
 .uos-layout-preview[data-layout=catalog] .uos-card-preview{display:grid;grid-template-columns:30% minmax(0,1fr)}
@@ -4735,6 +4777,32 @@ var OPENING_LAYOUT_CSS = `
  .uos-user-panel[data-layout=catalog] .uos-user-default-cover{min-height:120px}
  .uos-cover-focus{grid-template-columns:minmax(0,1fr)}
 }
+:is(.uos[data-layout] .uos-card-shell,.uos-layout-preview,.uos-user-panel[data-layout]) [data-cover-style=poster]{
+  display:flex;flex-direction:column;align-items:stretch;gap:8px;position:relative;isolation:isolate;
+  overflow:hidden;padding:46px 0 0;background:transparent!important;
+}
+.uos .uos-card-shell.uos-poster-shell{background:transparent;box-shadow:none}
+.uos-user-panel[data-layout] .uos-user-card[data-cover-style=poster]{padding:54px 14px 14px}
+[data-cover-style=poster] > :is(.uos-cover,.uos-user-default-cover){
+  position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;border:0;
+  align-items:flex-start;border-radius:inherit;z-index:-1;
+}
+.uos-layout-preview [data-cover-style=poster] > .uos-cover,
+.uos[data-layout] .uos-card-shell [data-cover-style=poster] > .uos-cover,
+.uos-user-panel[data-layout] [data-cover-style=poster] > .uos-user-default-cover{height:100%;min-height:0;aspect-ratio:auto}
+[data-cover-style=poster] > :is(.uos-card-body,.uos-user-card-body){
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+  min-width:0;min-height:0;margin-top:auto;border:0;background:transparent;
+}
+.uos .uos-card-shell [data-cover-style=poster] > .uos-card-body{min-height:0}
+[data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
+.uos-card-preview[data-cover-style=poster] .uos-card-names{
+  max-width:100%;width:fit-content;min-height:0;margin:0;padding:4px 7px;
+  border:0;border-radius:5px;background:#15202af2;color:#fff;overflow-wrap:anywhere;text-shadow:none;
+}
+[data-cover-style=poster] :is(.uos-card-names,.uos-user-names){margin:0;padding:0;border:0;gap:5px}
+[data-cover-style=poster] .uos-card-body>strong,.uos-user-panel[data-layout] [data-cover-style=poster] .uos-user-card-body>h3{margin:0;padding:4px 7px;color:#fff}
+.uos-user-panel[data-layout=catalog] [data-cover-style=poster]>.uos-user-select{grid-column:auto}
 `;
 
 // src/opening-categories.js
@@ -7134,7 +7202,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
         card.dataset.number = String(entry.index + 1).padStart(2, "0");
         const illustration = el("div", "uos-user-default-cover");
         illustration.setAttribute("aria-hidden", "true");
-        applyOpeningCover(illustration, authorEntries[entry.index], entry.body, entry.index, host);
+        applyOpeningCardCover(card, illustration, authorEntries[entry.index], entry.body, entry.index, host);
         card.append(illustration);
         const cardBody = el("div", "uos-user-card-body");
         card.append(cardBody);
@@ -8364,7 +8432,7 @@ function createAuthorOpeningCard({ el, entry, index, body, host, onChoose, onPre
   const cover = el("div", "uos-cover"), art = el("span", "uos-theme-art");
   art.setAttribute("aria-hidden", "true");
   cover.append(art);
-  applyOpeningCover(cover, entry, body || entry.title, index, host, { shade: true });
+  if (applyOpeningCardCover(card, cover, entry, body || entry.title, index, host, { shade: true })) shell.classList.add("uos-poster-shell");
   cover.append(el("span", "uos-number", String(index + 1).padStart(2, "0")));
   const content = el("div", "uos-card-body");
   if (entry.label) content.append(el("span", "uos-label", entry.label));
@@ -8742,7 +8810,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 
 .uos-card-shell .uos-number{flex:none;white-space:nowrap;max-width:100%}
 @media(max-width:600px){.uos[data-theme] .uos-card-shell .uos-number{font-size:28px;letter-spacing:-.04em}}
-.uos[data-theme] .uos-card-shell .uos-cover.has-image .uos-number{opacity:1;color:#fff;background:#111a20b3;border-radius:6px;padding:5px 9px;font-size:clamp(24px,4vw,32px);line-height:1}
+:is(.uos[data-theme] .uos-card-shell,.uos-card-preview) .uos-cover.has-image .uos-number{opacity:1;color:#fff;background:#15202a;border-radius:6px;padding:5px 9px;font-size:clamp(18px,3vw,26px);line-height:1;text-shadow:none}
 
 /* Clear hierarchy with full information available in the preview. */
 .uos-results{margin:0 0 14px;color:var(--muted);font-size:12px}
@@ -8874,6 +8942,9 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-cover-focus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:14px 0}
 .uos-cover-focus label{display:grid;gap:8px;color:var(--muted);font-size:12px}
 .uos-cover-focus input{width:100%;min-width:0;min-height:30px;accent-color:var(--accent)}
+.uos-cover-geometry{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin-top:14px}
+.uos-cover-geometry input{width:100%;min-height:42px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
+.uos-cover-geometry [hidden]{display:none}
 .uos-layout-preview .uos-card-preview{max-width:none}
 .uos-layout-preview[data-layout=gallery] .uos-cover{height:auto;aspect-ratio:16/9}
 .uos-layout-preview[data-layout=catalog] .uos-card-preview{display:grid;grid-template-columns:30% minmax(0,1fr)}
@@ -8890,6 +8961,32 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
  .uos-user-panel[data-layout=catalog] .uos-user-default-cover{min-height:120px}
  .uos-cover-focus{grid-template-columns:minmax(0,1fr)}
 }
+:is(.uos[data-layout] .uos-card-shell,.uos-layout-preview,.uos-user-panel[data-layout]) [data-cover-style=poster]{
+  display:flex;flex-direction:column;align-items:stretch;gap:8px;position:relative;isolation:isolate;
+  overflow:hidden;padding:46px 0 0;background:transparent!important;
+}
+.uos .uos-card-shell.uos-poster-shell{background:transparent;box-shadow:none}
+.uos-user-panel[data-layout] .uos-user-card[data-cover-style=poster]{padding:54px 14px 14px}
+[data-cover-style=poster] > :is(.uos-cover,.uos-user-default-cover){
+  position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;border:0;
+  align-items:flex-start;border-radius:inherit;z-index:-1;
+}
+.uos-layout-preview [data-cover-style=poster] > .uos-cover,
+.uos[data-layout] .uos-card-shell [data-cover-style=poster] > .uos-cover,
+.uos-user-panel[data-layout] [data-cover-style=poster] > .uos-user-default-cover{height:100%;min-height:0;aspect-ratio:auto}
+[data-cover-style=poster] > :is(.uos-card-body,.uos-user-card-body){
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+  min-width:0;min-height:0;margin-top:auto;border:0;background:transparent;
+}
+.uos .uos-card-shell [data-cover-style=poster] > .uos-card-body{min-height:0}
+[data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
+.uos-card-preview[data-cover-style=poster] .uos-card-names{
+  max-width:100%;width:fit-content;min-height:0;margin:0;padding:4px 7px;
+  border:0;border-radius:5px;background:#15202af2;color:#fff;overflow-wrap:anywhere;text-shadow:none;
+}
+[data-cover-style=poster] :is(.uos-card-names,.uos-user-names){margin:0;padding:0;border:0;gap:5px}
+[data-cover-style=poster] .uos-card-body>strong,.uos-user-panel[data-layout] [data-cover-style=poster] .uos-user-card-body>h3{margin:0;padding:4px 7px;color:#fff}
+.uos-user-panel[data-layout=catalog] [data-cover-style=poster]>.uos-user-select{grid-column:auto}
 
 
 .uos-user-panel .uos-user-search,.uos .uos-search{flex-wrap:wrap}
@@ -9237,12 +9334,12 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
 // src/cover-settings.js
 function createCoverSettings({ el, entry, onChange }) {
   const panel = el("details", "uos-cover-settings");
-  panel.append(el("summary", "", "封面选择与显示位置"));
+  panel.append(el("summary", "", "封面尺寸、图片与取景"));
   const choices = el("div", "uos-cover-choices"), note = el("p", "uos-help"), buttons = [];
   function refresh() {
-    const state = coverPresentation(entry);
-    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(!entry.image && state.coverSlot === i)));
-    note.textContent = entry.image ? "正在使用自定义封面；选择默认图会替换它。" : state.coverSlot ? `已固定默认封面 ${state.coverSlot}；切换主题使用对应编号。` : "默认封面自动分配，同一开场在本机保持稳定。";
+    const state2 = coverPresentation(entry);
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(!entry.image && state2.coverSlot === i)));
+    note.textContent = entry.image ? "正在使用自定义封面；选择默认图会替换它。" : state2.coverSlot ? `已固定默认封面 ${state2.coverSlot}；切换主题使用对应编号。` : "默认封面自动分配，同一开场在本机保持稳定。";
   }
   for (let slot = 0; slot <= 5; slot++) {
     const button = el("button", "uos-cover-choice");
@@ -9304,7 +9401,56 @@ function createCoverSettings({ el, entry, onChange }) {
     }
     onChange();
   };
-  panel.append(choices, note, random, el("p", "uos-help", "调整取景位置，卡片预览同步显示。"), controls, reset);
+  const geometry = el("div", "uos-cover-geometry");
+  function select(label2, options, value) {
+    const field = el("label", "uos-layout-field", label2), input = el("select");
+    for (const [id, text2] of options) {
+      const option = el("option", "", text2);
+      option.value = id;
+      input.append(option);
+    }
+    input.value = value;
+    field.append(input);
+    geometry.append(field);
+    return input;
+  }
+  const state = coverPresentation(entry);
+  const size = select("封面尺寸", COVER_SIZES, state.coverSize || "");
+  const fit = select("图片显示方式", [["", "铺满裁切"], ["contain", "完整显示 · 不裁切"]], state.coverFit || "");
+  const mode = select("卡片外观", [["", "封面与正文分开"], ["poster", "整图卡片 · 文字叠在图上"]], state.coverStyle || "");
+  const heightField = el("label", "uos-layout-field", "自定义高度（像素）"), height = el("input");
+  height.type = "number";
+  height.min = String(COVER_HEIGHT.min);
+  height.max = String(COVER_HEIGHT.max);
+  height.step = "1";
+  height.value = String(state.coverHeight ?? COVER_HEIGHT.default);
+  heightField.append(height);
+  geometry.append(heightField);
+  heightField.hidden = size.value !== "custom";
+  size.onchange = () => {
+    entry.coverSize = size.value;
+    heightField.hidden = size.value !== "custom";
+    if (!heightField.hidden) {
+      height.onchange();
+      return;
+    }
+    onChange();
+  };
+  fit.onchange = () => {
+    entry.coverFit = fit.value;
+    onChange();
+  };
+  mode.onchange = () => {
+    entry.coverStyle = mode.value;
+    onChange();
+  };
+  height.onchange = () => {
+    entry.coverHeight = height.value === "" ? COVER_HEIGHT.default : Number(height.value);
+    entry.coverHeight = coverPresentation(entry).coverHeight;
+    height.value = String(entry.coverHeight);
+    onChange();
+  };
+  panel.append(choices, note, random, el("p", "uos-help", "调整取景位置，卡片预览同步显示。"), controls, reset, geometry);
   refresh();
   return { element: panel, refresh };
 }
@@ -10355,7 +10501,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         title.textContent = entry.title;
         description.textContent = entry.description;
         namesPreview.textContent = `登场人物 · ${typeof entry.names === "string" ? entry.names || "未识别" : "保存后重新自动识别"}`;
-        applyOpeningCover(cover, entry, greetings[i] || entry.title, i, host, { shade: true });
+        applyOpeningCardCover(preview, cover, entry, greetings[i] || entry.title, i, host, { shade: true });
         const metadata = openingMetadata(entry);
         categoryPreview.replaceChildren();
         for (const text2 of [metadata.group ? `分组 · ${metadata.group}` : "", ...metadata.tags].filter(Boolean)) categoryPreview.append(el("span", "", text2));
