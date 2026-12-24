@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {normalizePosterStyle,coverPresentation,applyOpeningCardCover} from '../src/opening-presentation.js';
 import {createPosterStyleSettings} from '../src/opening-typography-settings.js';
+import {OPENING_LAYOUT_CSS} from '../src/opening-layout-styles.js';
 
 function el(tag,className='',textContent='') {
   return {tag,className,textContent,children:[],attrs:{},dataset:{},style:{},classList:{add(){}},disabled:false,
@@ -57,4 +58,9 @@ test('poster style editor writes draft values live and restores theme defaults',
   editor.controls.reset.onclick();
   assert.equal(entry.posterStyle,undefined);
   assert.ok(changes>=5);
+});
+
+test('player poster labels and descriptions have separate theme-aware typography hooks',()=>{
+  assert.match(OPENING_LAYOUT_CSS,/\.uos-user-label/);
+  assert.match(OPENING_LAYOUT_CSS,/\.uos-user-description/);
 });

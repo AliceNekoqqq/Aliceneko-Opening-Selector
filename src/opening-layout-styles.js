@@ -90,7 +90,7 @@ export const OPENING_LAYOUT_CSS = `
   text-align:var(--uos-poster-text-align,left);
 }
 .uos .uos-card-shell [data-cover-style=poster] > .uos-card-body{min-height:0}
-[data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
+[data-cover-style=poster] :is(.uos-label,.uos-card-body>strong,.uos-description,.uos-user-card-body>h3,.uos-user-description,.uos-user-label,.uos-name-chip,.uos-cast-label,.uos-opening-tags>span),
 .uos-card-preview[data-cover-style=poster] .uos-card-names{
   max-width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;
   color:var(--uos-poster-meta-color,var(--muted,var(--text)));overflow-wrap:anywhere;
