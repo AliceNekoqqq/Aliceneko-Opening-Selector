@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {normalizeMap,mapOpenings} from '../src/story-map.js';
 import {arrange,bounds,routes} from '../src/map-layout.js';
+import {THEME_IDS} from '../src/themes.js';
 
 test('an opening binding follows its original body after manual reordering',()=>{
   const first={id:1,body:'第一条正文'},second={id:2,body:'第二条正文'};
@@ -69,4 +70,18 @@ test('embedded graph refreshes its opening bindings and refits after becoming vi
   assert.match(storyMapSource,/wrap\.updateOpenings=next=>board\.updateOpenings/);
   assert.match(storyMapSource,/wrap\.refresh=\(\)=>board\.refresh/);
   assert.match(canvasSource,/host\.refresh=\(\)=>view\.requestAnimationFrame\(fit\)/);
+});
+
+const mapEditorSource=fs.readFileSync(new URL('../src/map-editor.js',import.meta.url),'utf8');
+const authorMapSource=fs.readFileSync(new URL('../src/selector.js',import.meta.url),'utf8');
+const playerMapSource=fs.readFileSync(new URL('../src/player.js',import.meta.url),'utf8');
+test('all current themes have a dedicated graph skin and live theme propagation',()=>{
+  assert.equal(THEME_IDS.length,17);
+  for(const theme of THEME_IDS)assert.ok(canvasStyle.includes(':host([data-theme='+theme+'])'),'missing graph skin: '+theme);
+  assert.match(canvasSource,/host\.dataset\.theme=THEME_IDS\.includes\(theme\)/);
+  assert.match(canvasSource,/host\.setTheme=next=>/);
+  assert.match(storyMapSource,/wrap\.setTheme=next=>/);
+  assert.match(mapEditorSource,/getTheme=\(\)=> 'archive'/);
+  assert.match(authorMapSource,/authorMapView\?\.setTheme\?\.\(value\)/);
+  assert.match(playerMapSource,/mapView\?\.setTheme\?\.\(select\.value\)/);
 });

@@ -29,13 +29,15 @@ export function mapOpenings(items) {
   return new Map(items.flatMap((item,i) => keys[i] ? [[keys[i],item]] : []));
 }
 
-export function mapEntry({el,className='',map,items,preview,presentation='toggle',compact=false}) {
+export function mapEntry({el,className='',map,items,preview,presentation='toggle',compact=false,theme='archive'}) {
   const wrap=el('div','uos-map-entry');
+  let currentTheme=theme;
   const createBoard=pool=>createCanvas({doc:wrap.ownerDocument,map,openings:mapOpenings(pool),
-    preview:(item,trigger)=>preview(item.id,trigger,pool),compact});
+    preview:(item,trigger)=>preview(item.id,trigger,pool),compact,theme:currentTheme});
   if(presentation==='embedded'){
     const board=createBoard(items());
     wrap.append(board);
+    wrap.setTheme=next=>{currentTheme=next;board.setTheme?.(next)};
     wrap.updateOpenings=next=>board.updateOpenings?.(mapOpenings(next));
     wrap.refresh=()=>board.refresh?.();
     wrap.dispose=()=>board.dispose?.();
@@ -57,6 +59,7 @@ export function mapEntry({el,className='',map,items,preview,presentation='toggle
     button.textContent=caption+(board?'　收起':'　查看');
   };
   wrap.append(button);
+  wrap.setTheme=next=>{currentTheme=next;board?.setTheme?.(next)};
   wrap.dispose=()=>{if(board){board.dispose?.();board.remove();board=null}};
   return wrap;
 }

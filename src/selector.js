@@ -220,7 +220,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   }
   function localTheme(){try{return host.localStorage.getItem('uos_theme_'+(character()?.avatar||character()?.name||'current'))}catch{return null}}
   const defaultCoverStyle=doc.createElement('style');defaultCoverStyle.textContent=defaultCoverStyles('.uos');root.append(defaultCoverStyle);
-  function setTheme(value,remember=true){displayTheme=value;root.dataset.theme=value;setBlindBoxTheme(blindTrigger,value);void backgroundControl?.setTheme(value);syncDialogTheme();pagePreview?.refresh();if(remember)try{host.localStorage.setItem('uos_theme_'+(character()?.avatar||character()?.name||'current'),value)}catch{}}
+  function setTheme(value,remember=true){displayTheme=value;root.dataset.theme=value;authorMapView?.setTheme?.(value);setBlindBoxTheme(blindTrigger,value);void backgroundControl?.setTheme(value);syncDialogTheme();pagePreview?.refresh();if(remember)try{host.localStorage.setItem('uos_theme_'+(character()?.avatar||character()?.name||'current'),value)}catch{}}
   function syncDialogTheme(){const style=doc.defaultView.getComputedStyle(root);for(const dlg of portaled){dlg.style.setProperty('color-scheme',style.colorScheme);for(const key of ['--bg','--panel','--text','--muted','--accent','--line','--art',...Array.from({length:5},(_,i)=>`--uos-default-cover-${i+1}`)])dlg.style.setProperty(key,style.getPropertyValue(key));}}
   function hasUnsavedSettings(){
     if(!draft)return false;
@@ -369,7 +369,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     if(config.storyMap.nodes.length){
       if(!authorMapView){
         authorMapView=mapEntry({el,className:'uos-icon',map:config.storyMap,items:()=>allDrawItems,
-          preview:(id,button,pool)=>{if(!activePopup)openingPreview.open(id,button,pool)},presentation:'embedded',compact:true});
+          preview:(id,button,pool)=>{if(!activePopup)openingPreview.open(id,button,pool)},presentation:'embedded',compact:true,theme:displayTheme});
         authorMapView.setAttribute('role','region');authorMapView.setAttribute('aria-label','故事图谱');
       }
       authorMapView.updateOpenings?.(allDrawItems);grid.before(authorMapView);
@@ -505,7 +505,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     orderEditor=createOpeningOrderEditor({el,doc:activePopup.frame.contentDocument,getOrder:()=>draftOpeningOrder||[],getItems:()=>draft?.entries||[],isDisabled:()=>settingsSaving||disposed,onChange:order=>{draftOpeningOrder=order;pagePreview?.refresh()}});
     list.before(orderEditor.element);moduleHelp.attach(orderEditor.heading,'order');
     openingPicker=createOpeningPicker({el,container:list,rows:editorRows,getEntries:()=>draft?.entries||[]});list.after(recognition);
-    const graph=createMapEditor({el,map:draft.storyMap,changed:()=>pagePreview.refresh(),
+    const graph=createMapEditor({el,map:draft.storyMap,changed:()=>pagePreview.refresh(),getTheme:()=>displayTheme,
       getItems:()=>greetings.map((body,i)=>({body,names:previewDraft.entries[i]?.names,image:previewDraft.entries[i]?.image,title:previewDraft.entries[i]?.title||'开场 '+(i+1)}))});
     const design=createDesignEditor({el,design:draft.design,fileField,refresh:()=>pagePreview.refresh()});
     pageFields.append(design);

@@ -1,8 +1,11 @@
 import {arrange,bounds,routes} from './map-layout.js';
 import {canvasStyle} from './map-style.js';
+import {THEME_IDS} from './themes.js';
 
-export function createCanvas({doc,map,openings,editable=false,changed=()=>{},preview,compact=false}) {
+export function createCanvas({doc,map,openings,editable=false,changed=()=>{},preview,compact=false,theme='archive'}) {
   const host=doc.createElement('div');
+  host.dataset.theme=THEME_IDS.includes(theme)?theme:'archive';
+  host.setTheme=next=>{host.dataset.theme=THEME_IDS.includes(next)?next:'archive'};
   const shadow=host.attachShadow({mode:'open'});
   const view=doc.defaultView;
   function element(tag,cls='',text='') {
