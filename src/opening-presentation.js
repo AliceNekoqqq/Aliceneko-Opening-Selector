@@ -115,7 +115,8 @@ export function applyOpeningCardCover(card,cover,entry,identity,index,host,{shad
   applyOpeningCover(cover,entry,identity,index,host,{shade:shade&&!poster});
   applyCoverGeometry(cover,poster?'':coverSize,coverHeight);
   if(poster)cover.style.backgroundColor='transparent';
-  card.style.aspectRatio=poster&&coverSize!=='custom'?(coverRatios[coverSize]||'3 / 4'):'';
-  card.style.minHeight=poster&&coverSize==='custom'?coverHeight+'px':'';
+  // A poster with no explicit size follows a compact landscape card instead of silently becoming a tall 3:4 portrait.
+  card.style.aspectRatio=poster&&coverSize&&coverSize!=='custom'?(coverRatios[coverSize]||''):'';
+  card.style.minHeight=poster?(coverSize==='custom'?coverHeight+'px':coverSize?'':'clamp(220px,55vw,280px)'):'';
   return poster;
 }

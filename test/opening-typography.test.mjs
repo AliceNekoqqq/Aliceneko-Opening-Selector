@@ -65,3 +65,21 @@ test('player poster labels and descriptions have separate theme-aware typography
   assert.match(OPENING_LAYOUT_CSS,/:is\(\.uos-label,\.uos-user-label\)/);
   assert.match(OPENING_LAYOUT_CSS,/\.uos-user-description/);
 });
+
+test('poster defaults to a compact card and only uses a portrait ratio when explicitly selected',()=>{
+  const card=el('article'),cover=el('div');
+  applyOpeningCardCover(card,cover,{coverStyle:'poster'},'body',0,{});
+  assert.equal(card.style.aspectRatio,'');
+  assert.equal(card.style.minHeight,'clamp(220px,55vw,280px)');
+  applyOpeningCardCover(card,cover,{coverStyle:'poster',coverSize:'portrait'},'body',0,{});
+  assert.equal(card.style.aspectRatio,'3 / 4');
+  assert.equal(card.style.minHeight,'');
+  applyOpeningCardCover(card,cover,{coverStyle:'poster',coverSize:'custom',coverHeight:300},'body',0,{});
+  assert.equal(card.style.aspectRatio,'');
+  assert.equal(card.style.minHeight,'300px');
+});
+
+test('poster metadata color selector is valid and not accidentally nested',()=>{
+  assert.match(OPENING_LAYOUT_CSS,/\[data-cover-style=poster\] :is\(\.uos-label,\.uos-user-label\)\{/);
+  assert.doesNotMatch(OPENING_LAYOUT_CSS,/\:is\(\:is\(/);
+});
