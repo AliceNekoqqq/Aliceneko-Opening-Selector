@@ -3,6 +3,11 @@ import {optimizeCoverData} from './media-files.js';
 
 const fonts = {system:'system-ui,sans-serif',song:'"Songti SC",SimSun,serif',kai:'KaiTi,STKaiti,serif',mono:'monospace'};
 const shapes = {square:'2px',round:'16px',glass:'14px'};
+const cardWidths = {
+  narrow:'repeat(auto-fill,minmax(min(100%,170px),1fr))',
+  wide:'repeat(auto-fill,minmax(min(100%,310px),1fr))',
+  single:'minmax(0,1fr)',
+};
 const colors = {accent:'强调色',text:'文字',surface:'卡片底色'};
 const validImage = value => typeof value==='string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 const bounded = (n,min,max,fallback) => Number.isFinite(n) ? Math.max(min,Math.min(max,n)) : fallback;
@@ -16,6 +21,7 @@ export function normalizeDesign(raw={}) {
     opacity:bounded(raw.opacity,0,100,100),
     font:known(fonts,raw.font)?raw.font:'',
     shape:known(shapes,raw.shape)?raw.shape:'',
+    ...(known(cardWidths,raw.cardWidth)?{cardWidth:raw.cardWidth}:{}),
     amount:bounded(raw.amount,0.3,2,1),
     speed:bounded(raw.speed,0.3,2,1),
     effects:[...new Set(Array.isArray(raw.effects)?raw.effects:[])].filter(k=>known(effects,k)).slice(0,2)
@@ -61,6 +67,7 @@ export function applyDesign(root, raw, animate=true) {
   if (design.text) set('', '--muted',design.text);
   if (design.font) set(' :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)','font-family',fonts[design.font]);
   const cards = ' :is(.uos-card,.uos-user-card)';
+  if (design.cardWidth) set(':not([data-layout=catalog]) :is(.uos-grid,.uos-user-list)','grid-template-columns',cardWidths[design.cardWidth]);
   if (design.shape) set(cards,'border-radius',shapes[design.shape]);
   if (design.shape==='glass') set(cards,'backdrop-filter','blur(10px)');
   if (design.surface || design.opacity!==100 || design.shape==='glass') {
@@ -149,6 +156,8 @@ export function createDesignEditor({el,design,fileField,refresh}) {
   }
   choose(look,'字体',{'':'随主题',system:'系统字体',song:'宋体',kai:'楷体',mono:'等宽'},design.font,k=>design.font=k);
   choose(look,'卡片样式',{'':'随主题',square:'直角',round:'圆角',glass:'毛玻璃'},design.shape,k=>design.shape=k);
+  choose(look,'列表卡片宽度',{'':'跟随版式',narrow:'紧凑卡片',wide:'宽卡片',single:'单列通栏'},design.cardWidth||'',k=>design.cardWidth=k);
+  look.append(el('p','uos-help','故事目录版式始终为单列。每张封面的尺寸可在对应开场中设置。'));
   slider(look,'卡片不透明度 %','opacity',0,100,1);
   return area;
 }

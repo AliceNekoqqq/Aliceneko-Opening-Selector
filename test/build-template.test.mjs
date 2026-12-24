@@ -10,6 +10,7 @@ assert.match(html,/已读取 2 条正式开场/);
 assert.match(html,/:root\{color-scheme:only light;background:transparent;/,'transparent author document uses a neutral canvas');
 assert.match(html,/\.uos\{color-scheme:dark;/,'dark color scheme is scoped to content');
 assert.match(html,/\.uos\[data-theme=paper\]\{[^}]*color-scheme:light/,'light content theme stays light');
+assert.match(html,/\.uos-card-preview\) \.uos-cover\.has-image \.uos-number\{[^}]*background:#15202a/,'settings previews use the cover number backing');
 const seed=html.match(/<script type="application\/json" id="uos-seed">([\s\S]*?)<\/script>/)[1];
 assert.deepEqual(JSON.parse(seed),config,'seed preserves author media and escapes HTML injection');
 for(const id of THEME_IDS)assert.ok(html.includes(`theme-background-${id}.webp`),id);

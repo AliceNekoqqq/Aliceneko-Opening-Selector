@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {openingLayout,coverPresentation,applyOpeningCover} from '../src/opening-presentation.js';
+import {openingLayout,coverPresentation,applyOpeningCover,applyOpeningCardCover} from '../src/opening-presentation.js';
 import {createCoverSettings} from '../src/cover-settings.js';
+import {applyDesign,normalizeDesign} from '../src/card-design.js';
 
 function el(tag,className='',textContent=''){
-  return {tag,className,textContent,children:[],attrs:{},style:{},classList:{add(){}},
+  return {tag,className,textContent,children:[],attrs:{},dataset:{},style:{},classList:{add(){}},
     setAttribute(key,value){this.attrs[key]=value},append(...children){this.children.push(...children)}};
 }
 test('old and malformed settings retain classic layout and stable automatic covers',()=>{
@@ -32,4 +33,65 @@ test('cover edits change only the supplied draft and refresh pressed states / fo
   assert.equal(saved.image,'https://example.com/a.webp');random.onclick();assert.notEqual(entry.coverSlot,3);assert.ok(entry.coverSlot>=1&&entry.coverSlot<=5);
   const x=controls.children[0].children[1];x.value='15';x.oninput();assert.equal(entry.coverFocus.x,15);
   reset.onclick();assert.deepEqual(entry.coverFocus,{x:50,y:50});assert.equal(x.value,'50');assert.equal(changes,4);
+});
+
+test('cover dimensions survive normalization and full-image fit remains separate from crop and layout',()=>{
+  assert.deepEqual(coverPresentation({coverSize:'custom',coverHeight:800,coverFit:'contain'}),{
+    coverSlot:0,coverFocus:{x:50,y:50},coverSize:'custom',coverHeight:540,coverFit:'contain',
+  });
+  assert.equal(coverPresentation({coverSize:'custom',coverHeight:'240'}).coverHeight,240);
+  assert.equal(coverPresentation({coverSize:'unknown',coverFit:'stretch'}).coverSize,undefined);
+  const cover=el('div');
+  const card=el('article');
+  applyOpeningCardCover(card,cover,{coverSize:'portrait',coverFit:'contain'},'body',0,{},{shade:true});
+  assert.equal(cover.style.aspectRatio,'3 / 4');
+  assert.equal(cover.style.backgroundSize,'100% 100%, contain');
+  assert.equal(cover.style.backgroundRepeat,'no-repeat');
+  applyOpeningCardCover(card,cover,{coverSize:'custom',coverHeight:320},'body',0,{});
+  assert.equal(cover.style.height,'320px');assert.equal(cover.style.backgroundSize,'');
+  applyOpeningCardCover(card,cover,{},'body',0,{});
+  assert.equal(cover.style.height,'');assert.equal(cover.style.aspectRatio,'');
+  const detail=el('div');
+  applyOpeningCover(detail,{coverSize:'custom',coverHeight:320,coverFit:'contain'},'body',0,{});
+  assert.equal(detail.style.height,undefined);assert.equal(detail.style.backgroundSize,'contain');
+});
+
+test('cover editor stores display mode and custom height only in the draft',()=>{
+  const saved={coverSize:'square'},entry=structuredClone(saved);let changes=0;
+  const settings=createCoverSettings({el,entry,onChange:()=>changes++});
+  const [sizeField,fitField,modeField,heightField]=settings.element.children.at(-1).children;
+  const [size,fit,height]=[sizeField,fitField,heightField].map(field=>field.children[0]);
+  assert.equal(heightField.hidden,true);
+  size.value='custom';size.onchange();assert.equal(heightField.hidden,false);
+  height.value='20';height.onchange();assert.equal(height.value,'80');
+  fit.value='contain';fit.onchange();
+  const mode=modeField.children[0];mode.value='poster';mode.onchange();
+  assert.deepEqual(entry,{coverSize:'custom',coverHeight:80,coverFit:'contain',coverStyle:'poster'});
+  assert.deepEqual(saved,{coverSize:'square'});assert.equal(changes,4);
+});
+
+test('poster mode applies geometry to the whole card and switching back restores the default',()=>{
+  const cover=el('div'),card=el('article');
+  const entry={coverStyle:'poster',coverFit:'contain',coverSize:'custom',coverHeight:380,image:'https://example.com/portrait.webp'};
+  assert.equal(coverPresentation(entry).coverStyle,'poster');
+  assert.equal(applyOpeningCardCover(card,cover,entry,'body',0,{},{shade:true}),true);
+  assert.equal(card.dataset.coverStyle,'poster');
+  assert.equal(card.style.minHeight,'380px');assert.equal(cover.style.height,'');
+  assert.equal(cover.style.backgroundImage,'url("https://example.com/portrait.webp")');
+  assert.equal(cover.style.backgroundColor,'transparent');
+  applyOpeningCardCover(card,cover,{coverStyle:'poster'},'body',0,{});
+  assert.equal(card.style.aspectRatio,'');assert.equal(card.style.minHeight,'clamp(220px,55vw,280px)');
+  applyOpeningCardCover(card,cover,{coverStyle:'poster',coverSize:'portrait'},'body',0,{});
+  assert.equal(card.style.aspectRatio,'3 / 4');assert.equal(card.style.minHeight,'');
+  assert.equal(applyOpeningCardCover(card,cover,{},'body',0,{}),false);
+  assert.equal(card.style.aspectRatio,'');assert.equal(card.style.minHeight,'');assert.equal(cover.style.backgroundColor,'');
+  assert.equal(card.dataset.coverStyle,undefined);
+});
+
+test('card width uses scoped grids and leaves the catalog in one column',()=>{
+  const root=el('main');root.ownerDocument={createElement:el};
+  root.dataset={};root.removeAttribute=()=>{};
+  applyDesign(root,{cardWidth:'wide'});
+  assert.match(root.children.at(-1).textContent,/:not\(\[data-layout=catalog\]\) :is\(\.uos-grid,\.uos-user-list\).*310px/);
+  assert.equal(normalizeDesign({cardWidth:'unknown'}).cardWidth,undefined);
 });

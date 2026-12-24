@@ -28,7 +28,7 @@ import {THEMES,THEME_CAPTIONS} from './themes.js';
 import {clean,excludedTags,narrativeStart,greetingTitle,personAliases,detectGreetingPeople,greetingNames,detectGreetingCollection,isLegacyGeneratedEntry} from './greeting-analysis.js';
 export {clean,excludedTags,narrativeStart,greetingTitle,personAliases,detectGreetingPeople,greetingNames,detectGreetingCollection,isLegacyGeneratedEntry} from './greeting-analysis.js';
 import {defaultCoverStyles} from './default-covers.js';
-import {OPENING_LAYOUTS,openingLayout,applyOpeningCover} from './opening-presentation.js';
+import {OPENING_LAYOUTS,openingLayout,applyOpeningCardCover} from './opening-presentation.js';
 import {OPENING_LAYOUT_CSS} from './opening-layout-styles.js';
 import {createOpeningPreview} from './opening-preview.js';
 import {openingMetadata,matchesOpening} from './opening-categories.js';
@@ -256,7 +256,7 @@ dialog.uos-user-overlay::backdrop{background:transparent}
 .uos-user-floating-style{display:grid;grid-template-columns:minmax(86px,auto) minmax(0,1fr);align-items:center;gap:8px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.uos-user-floating-style-title{color:var(--text);font-size:13px;font-weight:600}.uos-user-floating-style select{width:100%;max-width:200px;min-height:38px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}.uos-user-floating-style small{grid-column:1/-1;color:var(--muted);font-size:11px;line-height:1.6}
 .uos-user-settings{margin:0 0 16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .uos-user-results{margin:0 0 12px;color:var(--muted);font-size:12px}
-.uos-user-panel .uos-user-description{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.7;padding-right:0}
+.uos-user-panel .uos-user-label{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5;padding-right:0;color:var(--muted);font-size:12px}.uos-user-panel .uos-user-description{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.7;padding-right:0}
 .uos-user-panel .uos-user-card h3{padding-right:0}
 .uos-user-card .uos-user-names{margin:10px 0;font-size:12px}
 
@@ -620,11 +620,11 @@ export function mountPlayerSelector(startDocument=document,helperApi,{background
       const categoryValues=categories.values(),filtered=rows.filter(row=>(!favoriteUI.onlyFavorites()||row.favorite)&&matchesOpening(row,{query:query.value,person:person.value,...categoryValues})),visible=filtered.length;
       openingGroups.render(filtered,list,(entry,target)=>{const display=entry;
       const card=el('article','uos-user-card');card.dataset.current=String(entry.index===snapshot.swipeId);card.dataset.number=String(entry.index+1).padStart(2,'0');
-      const illustration=el('div','uos-user-default-cover');illustration.setAttribute('aria-hidden','true');applyOpeningCover(illustration,authorEntries[entry.index],entry.body,entry.index,host);card.append(illustration);
+      const illustration=el('div','uos-user-default-cover');illustration.setAttribute('aria-hidden','true');applyOpeningCardCover(card,illustration,authorEntries[entry.index],entry.body,entry.index,host);card.append(illustration);
       const cardBody=el('div','uos-user-card-body');card.append(cardBody);
-      const labelText=el('p','uos-user-description',typeof customLabels[entry.index]==='string'&&customLabels[entry.index]?customLabels[entry.index]:entry.label);
-      if(entry.description)labelText.append(doc.createTextNode(` · ${entry.description}`));
+      const labelText=el('p','uos-user-label',typeof customLabels[entry.index]==='string'&&customLabels[entry.index]?customLabels[entry.index]:entry.label);
       labelTexts[entry.index]=labelText;cardBody.append(el('h3','',display.title));if(labelText.textContent)cardBody.append(labelText);
+      if(entry.description)cardBody.append(el('p','uos-user-description',entry.description));
       const tagChips=openingTagChips(el,entry.tags);if(tagChips)cardBody.append(tagChips);
       if(display.names.length){const cast=el('p','uos-user-names');cast.append(el('span','uos-cast-label','人物'));for(const name of display.names.slice(0,3))cast.append(el('span','uos-name-chip',name));if(display.names.length>3)cast.append(el('span','uos-name-chip',`+${display.names.length-3}`));cardBody.append(cast)}
       previewItems.push({...authorEntries[entry.index],...openingMetadata(entry),id:entry.index,number:entry.index+1,coverIndex:entry.index,title:display.title,description:entry.description,label:entry.label,names:display.names,body:entry.body,titleSource:display.titleSource,suggestions:entry.nameSuggestions,isCurrent:entry.index===snapshot.swipeId});
