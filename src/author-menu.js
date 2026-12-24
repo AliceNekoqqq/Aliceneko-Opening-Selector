@@ -15,7 +15,7 @@ export function createAuthorMenu({doc,host,helper,getContext,authorHtml,mount,ba
     const overlay=el('section');overlay.dataset.uosWorkshop='';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','开场白选择器入口');
     overlay.style.cssText='position:fixed;inset:12px;z-index:99980;display:flex;flex-direction:column;background:var(--SmartThemeBlurTintColor,#17252d);border:1px solid #8992a5!important;border-radius:14px;overflow:hidden;box-shadow:0 16px 70px #0008';
     const head=el('div'),title=el('strong','开场白选择器入口'),close=el('button','关闭');close.type='button';head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;color:var(--SmartThemeBodyColor,#eee)';close.className='menu_button';close.onclick=()=>{void closeWorkshop()};head.append(title,close);
-    const frame=el('iframe');frame.title='开场白选择器作者界面';frame.style.cssText='flex:1;min-height:0;width:100%;border:0;background:transparent;pointer-events:auto!important';overlay.append(head,frame);doc.body.append(overlay);
+    const frame=el('iframe');frame.title='开场白选择器作者界面';frame.style.cssText='flex:1;min-height:0;width:100%;border:0;background:transparent!important;color-scheme:only light!important;pointer-events:auto!important';overlay.append(head,frame);doc.body.append(overlay);
     const frameDoc=frame.contentDocument;workshop={overlay,frame,root:null,identity};
     try{
       frameDoc.open();frameDoc.write(authorHtml(authorSetupPlan(selected()).alternates.length));frameDoc.close();
