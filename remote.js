@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.0.23-beta.1" : "development";
+var RUNTIME_VERSION = true ? "1.0.23-beta.2" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -418,7 +418,14 @@ svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
 input,select{width:100%;font-size:14px;border-radius:7px;border:1px solid var(--rule);background:var(--base);padding:6px 8px;min-height:36px}
 input[type=color]{padding:3px;width:56px}
 input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
-.drawer .pick{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer;overflow-wrap:anywhere}
+.drawer .pick{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;min-height:60px;padding:9px 10px;border:1px solid var(--rule);border-radius:9px;background:color-mix(in srgb,var(--paper) 86%,var(--base));cursor:pointer;overflow-wrap:anywhere}
+.drawer .pick:has(input:checked){border-color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,var(--paper))}
+.drawer .pick input[type=checkbox]{display:block;flex:none;align-self:start;width:18px;height:18px;min-width:18px;min-height:18px;margin:2px 0 0;padding:0;accent-color:var(--tone)}
+.pick-copy{display:grid;gap:4px;min-width:0}
+.pick-heading{display:flex;align-items:baseline;gap:8px;min-width:0}
+.pick-heading strong{font-size:14px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.pick-number{flex:none;color:var(--tone);font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.04em}
+.pick-description,.pick-people{font-size:12px;line-height:1.5;color:var(--muted,var(--ink));white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .danger{color:var(--ink);border-color:#ce706b}
 .body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;max-height:35dvh;overflow:auto}
 .empty{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none;color:var(--muted)}
@@ -743,16 +750,22 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
       list2.replaceChildren();
       for (const [key, item] of openings) {
         if (![item.title, item.names, item.body].join(" ").toLowerCase().includes(search.value.trim().toLowerCase())) continue;
-        const line = element("label", "pick"), check = element("input");
+        const line = element("label", "pick"), check = element("input"), copy = element("span", "pick-copy");
         check.type = "checkbox";
         check.checked = selected.has(key);
+        check.setAttribute("aria-label", `选择开场 ${item.title}`);
         check.onchange = () => {
           if (check.checked) selected.add(key);
           else selected.delete(key);
           submit.disabled = !selected.size;
           submit.textContent = "添加所选 · " + selected.size;
         };
-        line.append(check, doc.createTextNode(item.title));
+        const heading = element("span", "pick-heading");
+        heading.append(element("span", "pick-number", String(item.id ?? item.index + 1).padStart(2, "0")), element("strong", "", item.title || "未命名开场"));
+        copy.append(heading);
+        if (item.description) copy.append(element("span", "pick-description", item.description));
+        if (item.names) copy.append(element("span", "pick-people", "人物 · " + item.names));
+        line.append(check, copy);
         list2.append(line);
       }
       if (!list2.children.length) list2.textContent = "没有匹配的开场";
@@ -1076,8 +1089,8 @@ function mapOpenings(items) {
 }
 function mapEntry({ el, className, map, items, preview }) {
   const wrap = el("div", "uos-map-entry");
-  const caption = map.title.trim() || "关系图";
-  const button = el("button", className, caption + " ▾");
+  const caption = "故事图谱";
+  const button = el("button", className + " uos-story-map-trigger", caption + "　查看");
   button.type = "button";
   button.setAttribute("aria-expanded", "false");
   let board;
@@ -1096,7 +1109,7 @@ function mapEntry({ el, className, map, items, preview }) {
       wrap.append(board);
     }
     button.setAttribute("aria-expanded", String(!!board));
-    button.textContent = caption + (board ? " ▴" : " ▾");
+    button.textContent = caption + (board ? "　收起" : "　查看");
   };
   wrap.append(button);
   return wrap;
@@ -8510,6 +8523,9 @@ var AUTHOR_CSS = `:root{color-scheme:dark;font-family:system-ui,"Noto Sans SC",s
 @media(max-width:540px){.uos-map-editor :is(input,select){font-size:16px}.uos-map-editor :is(input,select,button){min-height:44px}}
 
 .uos-graph-settings{min-width:0;grid-column:1/-1}
+.uos-story-map-trigger{min-height:42px!important;padding:9px 15px!important;border:1px solid var(--accent)!important;border-radius:11px!important;background:color-mix(in srgb,var(--accent) 15%,var(--panel))!important;color:var(--text)!important;font-size:13px!important;font-weight:650!important;letter-spacing:.02em;box-shadow:0 3px 13px color-mix(in srgb,var(--accent) 15%,transparent)}
+.uos-story-map-trigger:hover,.uos-story-map-trigger[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 24%,var(--panel))!important;border-color:var(--accent)!important;color:var(--text)!important}
+@media(max-width:600px){.uos-map-entry{width:100%}.uos-story-map-trigger{width:100%;justify-content:center}}
 @media(max-width:520px){.uos-settings-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.uos-settings-views button{font-size:14px;padding:6px}}
 
 
@@ -8854,8 +8870,9 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     root.querySelector(".uos-map-entry")?.remove();
     if (model.storyMap?.nodes.length) {
       const link = frame.contentDocument.createElement("button");
-      link.className = "uos-map-entry uos-icon";
-      link.textContent = model.storyMap.title.trim() || "关系图";
+      link.className = "uos-map-entry uos-icon uos-story-map-trigger";
+      link.type = "button";
+      link.textContent = "故事图谱　查看";
       root.querySelector(".uos-masthead").after(link);
     }
     clearDesign = applyDesign(root, model.design);
@@ -10057,7 +10074,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     const design = createDesignEditor({ el, design: draft.design, fileField, refresh: () => pagePreview.refresh() });
     pageFields.append(design);
     fields.append(graph);
-    createSettingsViews({ el, fields, views: [{ id: "page", label: "页面与外观", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2, recognition] }, { id: "map", label: "关系图", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
+    createSettingsViews({ el, fields, views: [{ id: "page", label: "页面与外观", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2, recognition] }, { id: "map", label: "故事图谱", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
     renderMusicSettings({
       root: dlg,
       settings: draft,
