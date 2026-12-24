@@ -106,7 +106,12 @@ export const OPENING_LAYOUT_CSS = `
   font-size:var(--uos-poster-body-size,13px);line-height:var(--uos-poster-line-height,1.65);
   text-align:var(--uos-poster-text-align,left);
 }
-[data-cover-style=poster] :is(.uos-label,.uos-opening-tags>span,.uos-name-chip){
+[data-cover-style=poster] :is(:is(.uos-label,.uos-user-label){
+  width:auto;padding:3px 9px;border:1px solid color-mix(in srgb,var(--uos-poster-meta-color,var(--muted)) 45%,transparent);
+  border-radius:999px;background:color-mix(in srgb,var(--uos-poster-meta-color,var(--muted)) 10%,transparent);
+  color:var(--uos-poster-meta-color,var(--muted));font-size:var(--uos-poster-meta-size,11px);line-height:1.45;
+}
+[data-cover-style=poster] :is(.uos-opening-tags>span,.uos-name-chip){
   width:auto;padding:3px 9px;border:1px solid color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 55%,transparent);
   border-radius:999px;background:color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 12%,transparent);
   color:var(--uos-poster-accent-color,var(--accent));font-size:var(--uos-poster-meta-size,11px);line-height:1.45;

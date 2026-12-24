@@ -62,5 +62,6 @@ test('poster style editor writes draft values live and restores theme defaults',
 
 test('player poster labels and descriptions have separate theme-aware typography hooks',()=>{
   assert.match(OPENING_LAYOUT_CSS,/\.uos-user-label/);
+  assert.match(OPENING_LAYOUT_CSS,/:is\(\.uos-label,\.uos-user-label\)/);
   assert.match(OPENING_LAYOUT_CSS,/\.uos-user-description/);
 });
