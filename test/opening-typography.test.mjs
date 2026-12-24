@@ -4,7 +4,7 @@ import {normalizePosterStyle,coverPresentation,applyOpeningCardCover} from '../s
 import {createPosterStyleSettings} from '../src/opening-typography-settings.js';
 
 function el(tag,className='',textContent='') {
-  return {tag,className,textContent,children:[],attrs:{},dataset:{},style:{},disabled:false,
+  return {tag,className,textContent,children:[],attrs:{},dataset:{},style:{},classList:{add(){}},disabled:false,
     setAttribute(key,value){this.attrs[key]=value},
     append(...children){this.children.push(...children)}};
 }

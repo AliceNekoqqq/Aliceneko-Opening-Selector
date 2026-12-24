@@ -69,6 +69,7 @@ export function createPosterStyleSettings({el,entry,onChange=()=>{}}) {
   const reset=el('button','uos-poster-style-reset','恢复主题默认');reset.type='button';
   reset.onclick=()=>{delete entry.posterStyle;refresh();onChange()};
   panel.append(hint,colorSection,typographySection,overlaySection,reset);
+  controls.reset=reset;
 
   function refresh() {
     const state=current();
