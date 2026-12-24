@@ -56,18 +56,13 @@ test('player story-map mode embeds the graph while author entry remains optional
   assert.match(storyMapSource,/wrap\.append\(board\)/);
   assert.match(storyMapSource,/wrap\.dispose=\(\)=>board\.dispose/);
   assert.match(canvasSource,/frame\.classList\.toggle\('embedded',compact\)/);
-  assert.match(canvasStyle,/\.frame\.embedded:not\(\.full\)\{height:clamp\(240px,42dvh,520px\)/);
+  assert.match(canvasStyle,/\.frame\.embedded\{height:clamp\(240px,42dvh,520px\)/);
 });
 
-test('fullscreen escapes embedded height and the author iframe, then restores both',()=>{
-  const authorSource=fs.readFileSync(new URL('../src/author.js',import.meta.url),'utf8');
-  assert.match(canvasStyle,/\.frame\.full\{[^}]*height:100dvh/);
-  assert.match(canvasSource,/owner\.dataset\.uosGraphFullscreen=''/);
-  assert.match(canvasSource,/raiseLayer\(owner\)/);
-  assert.match(canvasSource,/raiseLayer\(frame\)/);
-  assert.match(canvasSource,/owner\.style\.cssText=previousStyle/);
-  assert.match(canvasSource,/host\.dispose=\(\)=>\{\s*restoreFullscreen\?\.\(\)/);
-  assert.match(authorSource,/frame\.hasAttribute\('data-uos-graph-fullscreen'\)/);
+test('the embedded graph groups zoom controls and keeps the full-graph fit action',()=>{
+  assert.doesNotMatch(canvasSource,/button\('全屏'/);
+  assert.match(canvasSource,/zoomTools\.append\([^\n]*button\('全图',fit/);
+  assert.match(canvasStyle,/\.zoom-tools\{display:flex/);
 });
 
 const authorSelectorSource=fs.readFileSync(new URL('../src/selector.js',import.meta.url),'utf8');
@@ -99,7 +94,7 @@ test('all current themes have a dedicated graph skin and live theme propagation'
 });
 
 test('desktop graph mode uses a taller canvas and a wider player panel',()=>{
-  assert.match(canvasStyle,/@container\(min-width:581px\)\{\s*\.frame\.embedded:not\(\.full\)\{height:clamp\(420px,50cqw,570px\)/);
+  assert.match(canvasStyle,/@container\(min-width:581px\)\{\s*\.frame\.embedded\{height:clamp\(420px,50cqw,570px\)/);
   assert.match(playerMapSource,/@media\(min-width:800px\)\{dialog\.uos-user-overlay:has\(\.uos-user-panel\[data-display-mode=map\]\)\{width:min\(940px,/);
 });
 

@@ -9,10 +9,10 @@ export const canvasStyle=`
 .frame::after{content:"";position:absolute;inset:5px;z-index:2;pointer-events:none;border:1px solid color-mix(in srgb,var(--tone) 17%,transparent);border-radius:inherit}
 .bar,.stage,.foot{position:relative;z-index:1}
 .drawer{z-index:5}
-.frame.embedded:not(.full){height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
-.frame.full{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;z-index:2147483646;border-radius:0;margin:0;padding:0}
+.frame.embedded{height:clamp(240px,42dvh,520px);margin:0;border-radius:12px}
 .bar,.tools,.row,.foot{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .bar{padding:8px;background:var(--paper);border-bottom:1px solid var(--rule);gap:6px}
+.bar>strong{padding-inline:4px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 .bar .tools{flex:1}
 button,input,select{font:inherit;color:inherit;min-width:0}
 button{background:transparent;border:1px solid transparent;border-radius:8px;min-height:34px;padding:5px 9px;cursor:pointer;white-space:nowrap}
@@ -54,6 +54,7 @@ svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
 .dim{opacity:.22}
 .foot{border-top:1px solid var(--rule);padding:6px 10px;background:var(--paper);font-size:13px}.foot button{min-width:40px;min-height:40px}
 .hint{flex:1;color:var(--muted,var(--ink));min-width:90px;overflow-wrap:anywhere}
+.zoom-tools{display:flex;align-items:center;gap:3px;margin-inline-start:auto}
 .zoom{font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
 .drawer{position:absolute;right:10px;top:64px;width:min(266px,calc(100% - 20px));max-height:calc(100% - 122px);overflow:auto;overscroll-behavior:contain;padding:14px;border-radius:12px;border:1px solid var(--rule);background:var(--paper);box-shadow:0 10px 30px #0004;display:grid;gap:10px;z-index:4}
 .drawer .row{justify-content:space-between}
@@ -74,7 +75,7 @@ input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
 .body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;max-height:35dvh;overflow:auto}
 .empty{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none;color:var(--muted)}
 @container(min-width:581px){
-.frame.embedded:not(.full){height:clamp(420px,50cqw,570px)}
+.frame.embedded{height:clamp(420px,50cqw,570px)}
 }
 @container(max-width:580px){
 .map-backdrop img{object-position:center 30%}

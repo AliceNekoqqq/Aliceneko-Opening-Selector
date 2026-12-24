@@ -298,7 +298,7 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     stage.style.backgroundSize=map.background?'cover':'';
     syncThemeBackground();
     linkTool.setAttribute('aria-pressed',String(linking));
-    hint.textContent=linking?(source?'选择终点':'选择起点，再选择终点'):editing?'拖动节点排版，拖动圆点连线 · 按钮缩放':'拖动画布浏览 · 按钮缩放 · 实线可预览 · 虚线仅说明';
+    hint.textContent=linking?(source?'选择终点':'选择起点，再选择终点'):editing?'拖动节点排版，拖动圆点连线':'拖动画布 · 点击实线节点预览';
     const lines=svg('svg',{'aria-hidden':'true'},world);
     const focus=source||selection;
     const related=new Set();
@@ -428,66 +428,23 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     toggle.textContent=editing?'玩家预览':'返回编辑';
     reset();fit();
   },'outline');
-  let restoreFullscreen;
-  function raiseLayer(element){
-    if(typeof element.showPopover!=='function')return ()=>{};
-    element.setAttribute('popover','manual');
-    try{element.showPopover()}catch{
-      element.removeAttribute('popover');
-      return ()=>{};
-    }
-    return ()=>{
-      if(element.isConnected&&element.matches(':popover-open'))element.hidePopover();
-      element.removeAttribute('popover');
-    };
-  }
-  function expand(){
-    if(restoreFullscreen){
-      restoreFullscreen();
-    }else{
-      const owner=frame.ownerDocument.defaultView?.frameElement;
-      let restoreOwner;
-      if(owner?.matches('iframe[data-uos-author-frame],iframe[data-uos-frame],iframe[data-uos-workshop-frame]')){
-        const previousStyle=owner.style.cssText;
-        owner.dataset.uosGraphFullscreen='';
-        owner.style.cssText+=';position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;clip-path:none!important;z-index:2147483646!important';
-        const lowerOwner=raiseLayer(owner);
-        restoreOwner=()=>{
-          lowerOwner();
-          owner.style.cssText=previousStyle;
-          delete owner.dataset.uosGraphFullscreen;
-        };
-      }
-      frame.classList.add('full');
-      const lowerFrame=raiseLayer(frame);
-      full.textContent='退出';
-      restoreFullscreen=()=>{
-        lowerFrame();
-        frame.classList.remove('full');
-        full.textContent='全屏';
-        restoreOwner?.();
-        restoreFullscreen=null;
-      };
-    }
-    full.focus({preventScroll:true});
-    view.requestAnimationFrame(fit);
-  }
-  const full=button('全屏',expand);
   if(editable){
     tools.append(button('＋ 开场',picker,'primary'),button('＋ 节点',()=>addNodes(['']),'outline'),
       linkTool,button('整理',organize),back,forward,button('设置',options));
     bar.append(tools,toggle);
   }else bar.append(element('strong','',map.title||'故事图谱'));
-  bar.append(full);
-  footer.append(hint,button('−',()=>magnify(0.82),'','缩小'),zoom,button('＋',()=>magnify(1.22),'','放大'),button('全图',fit,'outline'));
+  const zoomTools=element('div','zoom-tools');
+  zoomTools.setAttribute('role','group');
+  zoomTools.setAttribute('aria-label','图谱缩放');
+  zoomTools.append(button('−',()=>magnify(0.82),'','缩小'),zoom,button('＋',()=>magnify(1.22),'','放大'),button('全图',fit,'outline'));
+  footer.append(hint,zoomTools);
   stage.append(backdrop,world,empty);frame.append(bar,stage,footer,drawer);
   shadow.append(element('style','',canvasStyle),frame);
   frame.onkeydown=e=>{
-    if(e.key==='Escape'&&(!drawer.hidden||linking||restoreFullscreen)){
+    if(e.key==='Escape'&&(!drawer.hidden||linking)){
       e.preventDefault();
       e.stopPropagation();
-      if(!drawer.hidden||linking)reset();
-      else expand();
+      reset();
     }
   };
   host.updateOpenings=next=>{openings=next;reset();view.requestAnimationFrame(fit)};
@@ -497,7 +454,6 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
   const observer=new view.ResizeObserver(()=>{if(firstFit||fitted)fit()});
   observer.observe(stage);
   host.dispose=()=>{
-    restoreFullscreen?.();
     observer.disconnect();
     backdrop.replaceChildren();
   };

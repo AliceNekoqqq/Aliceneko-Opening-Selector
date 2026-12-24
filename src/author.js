@@ -99,7 +99,7 @@ export function mountAuthorSelector(startDocument=document,helperApi,{showSetupH
       // Measure content, not document.scrollHeight: the latter is at least the
       // current iframe viewport and cannot shrink after filtering/collapsing.
       const fitFrame=()=>{
-        if(!frame.isConnected||frame.hasAttribute('data-uos-graph-fullscreen'))return;
+        if(!frame.isConnected)return;
         const height=Math.ceil(root.getBoundingClientRect().height+4);
         frame.style.height=`${Math.max(420,height)}px`;
       };
