@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: develop
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -21,6 +22,7 @@ jobs:
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags origin b11e5addc6e1e60dae710ed4d83cb4c8565b77ea 444518cc8d97befd6016e7b948066ef23fd4e560
           npm ci --no-audit --no-fund
           npm run build:preview
           node --check remote.js
