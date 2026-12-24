@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.1-beta.3" : "development";
+var RUNTIME_VERSION = true ? "1.1.1-beta.4" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -4906,7 +4906,12 @@ var OPENING_LAYOUT_CSS = `
   font-size:var(--uos-poster-body-size,13px);line-height:var(--uos-poster-line-height,1.65);
   text-align:var(--uos-poster-text-align,left);
 }
-[data-cover-style=poster] :is(.uos-label,.uos-opening-tags>span,.uos-name-chip){
+[data-cover-style=poster] :is(:is(.uos-label,.uos-user-label){
+  width:auto;padding:3px 9px;border:1px solid color-mix(in srgb,var(--uos-poster-meta-color,var(--muted)) 45%,transparent);
+  border-radius:999px;background:color-mix(in srgb,var(--uos-poster-meta-color,var(--muted)) 10%,transparent);
+  color:var(--uos-poster-meta-color,var(--muted));font-size:var(--uos-poster-meta-size,11px);line-height:1.45;
+}
+[data-cover-style=poster] :is(.uos-opening-tags>span,.uos-name-chip){
   width:auto;padding:3px 9px;border:1px solid color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 55%,transparent);
   border-radius:999px;background:color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 12%,transparent);
   color:var(--uos-poster-accent-color,var(--accent));font-size:var(--uos-poster-meta-size,11px);line-height:1.45;
@@ -9133,7 +9138,12 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
   font-size:var(--uos-poster-body-size,13px);line-height:var(--uos-poster-line-height,1.65);
   text-align:var(--uos-poster-text-align,left);
 }
-[data-cover-style=poster] :is(.uos-label,.uos-opening-tags>span,.uos-name-chip){
+[data-cover-style=poster] :is(:is(.uos-label,.uos-user-label){
+  width:auto;padding:3px 9px;border:1px solid color-mix(in srgb,var(--uos-poster-meta-color,var(--muted)) 45%,transparent);
+  border-radius:999px;background:color-mix(in srgb,var(--uos-poster-meta-color,var(--muted)) 10%,transparent);
+  color:var(--uos-poster-meta-color,var(--muted));font-size:var(--uos-poster-meta-size,11px);line-height:1.45;
+}
+[data-cover-style=poster] :is(.uos-opening-tags>span,.uos-name-chip){
   width:auto;padding:3px 9px;border:1px solid color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 55%,transparent);
   border-radius:999px;background:color-mix(in srgb,var(--uos-poster-accent-color,var(--accent)) 12%,transparent);
   color:var(--uos-poster-accent-color,var(--accent));font-size:var(--uos-poster-meta-size,11px);line-height:1.45;
