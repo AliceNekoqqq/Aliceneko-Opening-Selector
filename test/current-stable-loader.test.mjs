@@ -4,14 +4,14 @@ import {payload,stable,runtimeVersion,bootstrapFile,bootstrapScript} from './rel
 if(stable){
  assert.equal(payload.enabled,true);assert.equal(payload.export_with.data,true);
  assert.equal(payload.id,'b499bdc3-d6c2-46cc-a56a-80eef52df75c');
- assert.match(payload.content,/"channel":"stable"/);assert.match(bootstrapScript,/main\/scripts\/runtime-ref.txt/);assert.doesNotMatch(payload.content,/develop\/scripts/);
+ assert.match(payload.content,/"channel":"stable"/);assert.match(bootstrapScript,/main\/scripts\/runtime-ref.txt/);assert.match(bootstrapScript,/api\.github\.com[^\n]+runtime-ref\.txt\?ref=main/);assert.doesNotMatch(payload.content,/develop\/scripts/);
  const old=bootstrapScript.match(/"fallbackRef":"([a-f0-9]{40})"/)[1],next='abcdefabcdefabcdefabcdefabcdefabcdefabcd';
  const parts=runtimeVersion.split('.').map(Number);
  const targetVersion=[parts[0],parts[1],parts[2]+1].join('.');
  const source=fs.readFileSync(bootstrapFile,'utf8');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const execute=new AsyncFunction('globalThis','document','fetch','loadModule','return '+payload.content.replace('await import(url)','await loadModule(url)'));
- async function run({accept=false,candidateVersion=targetVersion,autoCheck=false,stored=null,dismissed=null,notes=true,pointer=next,bootstrapFailures=0,guard=null,lateGuard=null}={}){
+ async function run({accept=false,candidateVersion=targetVersion,autoCheck=false,stored=null,dismissed=null,notes=true,pointer=next,apiPointer=pointer,bootstrapFailures=0,guard=null,lateGuard=null}={}){
   const storage=new Map([['uos-auto-check-stable',String(autoCheck)],['uos-auto-check-preview','true']]),imports=[],entryImports=[],mounts=[],prompts=[],messages=[];
   if(stored)storage.set('uos-approved-runtime-stable',JSON.stringify(stored));
   if(dismissed)storage.set('uos-dismissed-update-stable',dismissed);
@@ -21,7 +21,7 @@ if(stable){
   doc.head=el('head');doc.body=el('body');doc.createElement=el;
   if(guard)doc.__uosPlayer={prepareForUpdate:guard};
   const globals={$:()=>[{ownerDocument:doc}],toastr:{info:x=>messages.push(x),error:x=>messages.push(x)},addEventListener(){},removeEventListener(){}};
-  const fetchMock=async url=>{if(pointer===null)throw Error('pointer offline');if(url.endsWith('/CHANGELOG.md')){if(!notes)throw Error('release notes offline');return {ok:true,text:async()=>`## v${targetVersion}\n- 正式更新。\n## v1.0.15-beta.1\n- 不得展示此测试版。`}}return {ok:true,text:async()=>pointer}};
+  const fetchMock=async url=>{if(pointer===null)throw Error('pointer offline');if(url.endsWith('/CHANGELOG.md')){if(!notes)throw Error('release notes offline');return {ok:true,text:async()=>`## v${targetVersion}\n- 正式更新。\n## v1.0.15-beta.1\n- 不得展示此测试版。`}}if(url.startsWith('https://api.github.com/'))return {ok:true,text:async()=>JSON.stringify({type:'file',encoding:'base64',content:Buffer.from(apiPointer+'\n').toString('base64')})};return {ok:true,text:async()=>pointer}};
   const loadModule=async url=>{
    if(url.endsWith('/'+bootstrapFile)){
     entryImports.push(url);if(entryImports.length<=bootstrapFailures)throw Error('bootstrap unavailable');
@@ -45,6 +45,7 @@ if(stable){
  const autoAccept=await run({accept:true,autoCheck:true});verifyPrompt(autoAccept);assert.equal(autoAccept.mounts.length,2);
  const cancel=await run();assert.equal(cancel.prompts.length,0,'disabled startup check stays silent');await cancel.doc.__uosUpdater.check(true);verifyPrompt(cancel);assert.equal(cancel.imports.length,1);
  const approved=await run({accept:true});await approved.doc.__uosUpdater.check(true);verifyPrompt(approved);assert.equal(approved.mounts.length,2);assert.equal(JSON.parse(approved.storage.get('uos-approved-runtime-stable')).ref,next);assert.equal(approved.doc.__uosUpdater.currentVersion,targetVersion);
+ const staleRaw=await run({accept:true,autoCheck:true,pointer:old,apiPointer:next});verifyPrompt(staleRaw);assert.ok(staleRaw.mounts[1].includes(next));
  const restart=await run({stored:{bootstrap:old,ref:next},autoCheck:true});assert.ok(restart.imports[0].includes(next));assert.equal(restart.prompts.length,0,'approved runtime persists across restart');assert.equal(restart.mounts.length,1);
  const dismissed=await run({autoCheck:true,dismissed:next});assert.equal(dismissed.prompts.length,0);assert.equal(dismissed.doc.__uosUpdater.hasUpdate,true);
  const beta=await run({accept:true,candidateVersion:'1.0.14-beta.1'});await beta.doc.__uosUpdater.check(true);assert.equal(beta.mounts.length,1);assert.equal(beta.imports.length,4);assert.equal(beta.storage.has('uos-approved-runtime-stable'),false);

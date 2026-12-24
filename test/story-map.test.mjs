@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {normalizeMap,mapOpenings} from '../src/story-map.js';
 import {arrange,bounds,routes} from '../src/map-layout.js';
 import {THEME_IDS} from '../src/themes.js';
+import {themeBackgroundCandidates} from '../src/theme-backgrounds.js';
 
 test('an opening binding follows its original body after manual reordering',()=>{
   const first={id:1,body:'第一条正文'},second={id:2,body:'第二条正文'};
@@ -58,6 +59,12 @@ test('player story-map mode embeds the graph while author entry remains optional
   assert.match(canvasStyle,/\.frame\.embedded\{height:clamp\(240px,42dvh,520px\)/);
 });
 
+test('the embedded graph groups zoom controls and keeps the full-graph fit action',()=>{
+  assert.doesNotMatch(canvasSource,/button\('全屏'/);
+  assert.match(canvasSource,/zoomTools\.append\([^\n]*button\('全图',fit/);
+  assert.match(canvasStyle,/\.zoom-tools\{display:flex/);
+});
+
 const authorSelectorSource=fs.readFileSync(new URL('../src/selector.js',import.meta.url),'utf8');
 const authorCss=fs.readFileSync(new URL('../src/selector.css',import.meta.url),'utf8');
 test('author opening page has a persistent card / graph switch and embeds the story map',()=>{
@@ -84,4 +91,20 @@ test('all current themes have a dedicated graph skin and live theme propagation'
   assert.match(mapEditorSource,/getTheme=\(\)=> 'archive'/);
   assert.match(authorMapSource,/authorMapView\?\.setTheme\?\.\(value\)/);
   assert.match(playerMapSource,/mapView\?\.setTheme\?\.\(select\.value\)/);
+});
+
+test('desktop graph mode uses a taller canvas and a wider player panel',()=>{
+  assert.match(canvasStyle,/@container\(min-width:581px\)\{\s*\.frame\.embedded\{height:clamp\(420px,50cqw,570px\)/);
+  assert.match(playerMapSource,/@media\(min-width:800px\)\{dialog\.uos-user-overlay:has\(\.uos-user-panel\[data-display-mode=map\]\)\{width:min\(940px,/);
+});
+
+test('story-map backdrops reuse the full theme backgrounds and respect custom images',()=>{
+  for(const theme of THEME_IDS){
+    assert.equal(themeBackgroundCandidates(theme).length,3);
+    assert.ok(themeBackgroundCandidates(theme).every(url=>url.endsWith('/assets/theme-background-'+theme+'.webp')));
+  }
+  assert.match(canvasSource,/const theme=map\.background\?'':host\.dataset\.theme/);
+  assert.match(canvasSource,/stage\.append\(backdrop,world,empty\)/);
+  assert.match(canvasStyle,/\.map-backdrop\{[^}]*pointer-events:none/);
+  assert.match(canvasStyle,/\.map-backdrop img\{[^}]*object-fit:cover/);
 });

@@ -1,11 +1,15 @@
 import {arrange,bounds,routes} from './map-layout.js';
 import {canvasStyle} from './map-style.js';
 import {THEME_IDS} from './themes.js';
+import {themeBackgroundCandidates} from './theme-backgrounds.js';
 
 export function createCanvas({doc,map,openings,editable=false,changed=()=>{},preview,compact=false,theme='archive'}) {
   const host=doc.createElement('div');
   host.dataset.theme=THEME_IDS.includes(theme)?theme:'archive';
-  host.setTheme=next=>{host.dataset.theme=THEME_IDS.includes(next)?next:'archive'};
+  host.setTheme=next=>{
+    host.dataset.theme=THEME_IDS.includes(next)?next:'archive';
+    syncThemeBackground();
+  };
   const shadow=host.attachShadow({mode:'open'});
   const view=doc.defaultView;
   function element(tag,cls='',text='') {
@@ -31,6 +35,30 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
   const frame=element('div','frame'),bar=element('div','bar'),tools=element('div','tools');
   frame.classList.toggle('embedded',compact);
   const stage=element('div','stage'),world=element('div','world'),drawer=element('div','drawer');
+  const backdrop=element('div','map-backdrop');
+  backdrop.setAttribute('aria-hidden','true');
+  let backdropTheme;
+  function syncThemeBackground(){
+    const theme=map.background?'':host.dataset.theme;
+    if(theme===backdropTheme)return;
+    backdropTheme=theme;
+    backdrop.replaceChildren();
+    const candidates=themeBackgroundCandidates(theme);
+    if(!candidates.length)return;
+    const image=element('img');
+    image.alt='';
+    image.loading='lazy';
+    image.decoding='async';
+    let source=0;
+    image.onerror=()=>{
+      if(image.parentNode!==backdrop)return;
+      source+=1;
+      if(source<candidates.length)image.src=candidates[source];
+      else image.remove();
+    };
+    backdrop.append(image);
+    image.src=candidates[source];
+  }
   const footer=element('div','foot'),hint=element('span','hint'),zoom=element('span','zoom');
   const empty=element('div','empty','从「＋ 开场」或「＋ 节点」开始');
   const undo=[],redo=[];
@@ -268,8 +296,9 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     stage.classList.toggle('edit',editing);
     stage.style.backgroundImage=map.background?'url("'+map.background+'")':'';
     stage.style.backgroundSize=map.background?'cover':'';
+    syncThemeBackground();
     linkTool.setAttribute('aria-pressed',String(linking));
-    hint.textContent=linking?(source?'选择终点':'选择起点，再选择终点'):editing?'拖动节点排版，拖动圆点连线 · 按钮缩放':'拖动画布浏览 · 按钮缩放 · 实线可预览 · 虚线仅说明';
+    hint.textContent=linking?(source?'选择终点':'选择起点，再选择终点'):editing?'拖动节点排版，拖动圆点连线':'拖动画布 · 点击实线节点预览';
     const lines=svg('svg',{'aria-hidden':'true'},world);
     const focus=source||selection;
     const related=new Set();
@@ -399,26 +428,23 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
     toggle.textContent=editing?'玩家预览':'返回编辑';
     reset();fit();
   },'outline');
-  function expand(){
-    frame.classList.toggle('full');
-    full.textContent=frame.classList.contains('full')?'退出':'全屏';
-    view.requestAnimationFrame(fit);
-  }
-  const full=button('全屏',expand);
   if(editable){
     tools.append(button('＋ 开场',picker,'primary'),button('＋ 节点',()=>addNodes(['']),'outline'),
       linkTool,button('整理',organize),back,forward,button('设置',options));
     bar.append(tools,toggle);
   }else bar.append(element('strong','',map.title||'故事图谱'));
-  bar.append(full);
-  footer.append(hint,button('−',()=>magnify(0.82),'','缩小'),zoom,button('＋',()=>magnify(1.22),'','放大'),button('全图',fit,'outline'));
-  stage.append(world,empty);frame.append(bar,stage,footer,drawer);
+  const zoomTools=element('div','zoom-tools');
+  zoomTools.setAttribute('role','group');
+  zoomTools.setAttribute('aria-label','图谱缩放');
+  zoomTools.append(button('−',()=>magnify(0.82),'','缩小'),zoom,button('＋',()=>magnify(1.22),'','放大'),button('全图',fit,'outline'));
+  footer.append(hint,zoomTools);
+  stage.append(backdrop,world,empty);frame.append(bar,stage,footer,drawer);
   shadow.append(element('style','',canvasStyle),frame);
   frame.onkeydown=e=>{
-    if(e.key==='Escape'){
+    if(e.key==='Escape'&&(!drawer.hidden||linking)){
+      e.preventDefault();
       e.stopPropagation();
-      if(!drawer.hidden||linking)reset();
-      else if(frame.classList.contains('full'))expand();
+      reset();
     }
   };
   host.updateOpenings=next=>{openings=next;reset();view.requestAnimationFrame(fit)};
@@ -427,7 +453,10 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
   close();historyState();paint();
   const observer=new view.ResizeObserver(()=>{if(firstFit||fitted)fit()});
   observer.observe(stage);
-  host.dispose=()=>observer.disconnect();
+  host.dispose=()=>{
+    observer.disconnect();
+    backdrop.replaceChildren();
+  };
   view.requestAnimationFrame(fit);
   return host;
 }

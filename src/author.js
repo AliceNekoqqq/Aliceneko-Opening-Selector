@@ -89,7 +89,7 @@ export function mountAuthorSelector(startDocument=document,helperApi,{showSetupH
       const frame=doc.createElement('iframe');frame.title='红豆粉开场白选择器';frame.dataset.uosAuthorFrame='';
       // Some chat themes disable pointer events on message iframes. Without
       // an explicit override the UI remains visible, but every button is inert.
-      frame.style.cssText='display:block!important;position:relative!important;z-index:10!important;pointer-events:auto!important;width:100%;height:460px;border:0;background:transparent;overflow:hidden';
+      frame.style.cssText='display:block!important;position:relative!important;z-index:10!important;pointer-events:auto!important;width:100%;height:460px;border:0;background:transparent!important;color-scheme:only light!important;overflow:hidden';
       container.append(frame);active={frame,container,contents,key};
       const frameDoc=frame.contentDocument;
       if(!frameDoc)throw Error('选择页 iframe 无法访问');
@@ -100,7 +100,7 @@ export function mountAuthorSelector(startDocument=document,helperApi,{showSetupH
       // current iframe viewport and cannot shrink after filtering/collapsing.
       const fitFrame=()=>{
         if(!frame.isConnected)return;
-        const height=Math.ceil(root.getBoundingClientRect().height+4);
+        const height=Math.ceil(root.getBoundingClientRect().height);
         frame.style.height=`${Math.max(420,height)}px`;
       };
       fitFrame();
