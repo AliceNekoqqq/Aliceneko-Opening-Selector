@@ -1,4 +1,4 @@
-name: Diagnose preview download sources
+name: Verify formal v1.1.1 distribution
 on:
   push:
     branches: [develop]
@@ -12,37 +12,47 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Compare public server responses
+      - name: Refresh exact startup URLs and verify formal distribution
         shell: bash
         run: |
           node --input-type=module <<'JS'
           const repo='AliceNekoqqq/Aliceneko-Opening-Selector';
-          const ref='4905e65f26f2228527afadd60338300136753475';
-          const stamp=Date.now();
-          const urls={
-            raw:'https://raw.githubusercontent.com/'+repo+'/develop/scripts/runtime-ref-preview.txt?uos_check='+stamp,
-            rawAlias:'https://raw.githubusercontent.com/'+repo+'/refs/heads/develop/scripts/runtime-ref-preview.txt?uos_check='+stamp,
-            githubApi:'https://api.github.com/repos/'+repo+'/contents/scripts/runtime-ref-preview.txt?ref=develop&uos_check='+stamp,
-            jsDelivrBootstrap:'https://cdn.jsdelivr.net/gh/'+repo+'@develop/bootstrap-preview.js',
-            jsDelivrBootstrapFresh:'https://cdn.jsdelivr.net/gh/'+repo+'@develop/bootstrap-preview.js?uos_check='+stamp,
-            testingcfBootstrap:'https://testingcf.jsdelivr.net/gh/'+repo+'@develop/bootstrap-preview.js',
-            rawBootstrap:'https://raw.githubusercontent.com/'+repo+'/develop/bootstrap-preview.js',
-            jsDelivrRuntime:'https://cdn.jsdelivr.net/gh/'+repo+'@'+ref+'/remote.js',
-            testingcfRuntime:'https://testingcf.jsdelivr.net/gh/'+repo+'@'+ref+'/remote.js',
-            rawRuntime:'https://raw.githubusercontent.com/'+repo+'/'+ref+'/remote.js',
-          };
-          await Promise.all(Object.entries(urls).map(async ([name,url])=>{
+          const ref='e531b97dcf8680f55f1df6fd3a0fcfb946609921';
+          const branchBootstraps=['develop/bootstrap-preview.js','main/bootstrap-stable.js'];
+          const request=(url)=>fetch(url,{signal:AbortSignal.timeout(8000),headers:{Origin:'http://127.0.0.1:8000'}});
+          for(const alias of branchBootstraps){
+            const [branch,...parts]=alias.split('/');
+            const endpoint='https://purge.jsdelivr.net/gh/'+repo+'@'+branch+'/'+parts.join('/');
             try{
-              const r=await fetch(url,{signal:AbortSignal.timeout(8000),headers:{Origin:'http://127.0.0.1:8000'}});
-              const s=await r.text();
-              let value=null;
+              const r=await request(endpoint);let flag;
+              try{flag=JSON.parse(await r.text()).status}catch{}
+              console.log('PURGE '+JSON.stringify({branch,status:r.status,result:flag}));
+            }catch(error){console.log('PURGE '+JSON.stringify({branch,error:String(error)}))}
+          }
+          const urls={
+            rawPointer:'https://raw.githubusercontent.com/'+repo+'/main/scripts/runtime-ref.txt?uos_check='+Date.now(),
+            githubPointer:'https://api.github.com/repos/'+repo+'/contents/scripts/runtime-ref.txt?ref=main&uos_check='+Date.now(),
+            primaryBootstrap:'https://cdn.jsdelivr.net/gh/'+repo+'@main/bootstrap-stable.js',
+            fallbackBootstrap:'https://testingcf.jsdelivr.net/gh/'+repo+'@main/bootstrap-stable.js',
+            primaryRuntime:'https://cdn.jsdelivr.net/gh/'+repo+'@'+ref+'/remote.js',
+            fallbackRuntime:'https://testingcf.jsdelivr.net/gh/'+repo+'@'+ref+'/remote.js',
+            primaryNotes:'https://cdn.jsdelivr.net/gh/'+repo+'@'+ref+'/CHANGELOG.md',
+          };
+          const result=await Promise.all(Object.entries(urls).map(async ([name,url])=>{
+            try{
+              const r=await request(url);const s=await r.text();let value;
               if(r.ok){
-                if(name==='githubApi')value=Buffer.from(JSON.parse(s).content,'base64').toString().trim();
-                else if(name.includes('Bootstrap'))value={multiSource:s.includes('api.github.com/'),anchor:s.match(/"fallbackRef":"([a-f0-9]{40})"/)?.[1]};
-                else if(name.includes('Runtime'))value=s.match(/RUNTIME_VERSION\s*=\s*true\s*\?\s*"([^"]+)"/)?.[1];
-                else value=s.trim();
+                if(name==='githubPointer')value=Buffer.from(JSON.parse(s).content,'base64').toString().trim();
+                else if(name==='rawPointer')value=s.trim();
+                else if(name.endsWith('Runtime'))value=s.match(/RUNTIME_VERSION\s*=\s*true\s*\?\s*"([^"]+)"/)?.[1];
+                else if(name.endsWith('Notes'))value=s.split('\n')[0];
+                else value={multiSource:s.includes('api.github.com/'),stable:s.includes('runtime-ref.txt')&&s.includes('BOOTSTRAP_CHANNEL="stable"')};
               }
-              console.log('ENDPOINT '+JSON.stringify({name,status:r.status,age:r.headers.get('age'),cache:r.headers.get('x-cache'),cors:r.headers.get('access-control-allow-origin'),mime:r.headers.get('content-type'),value}));
-            }catch(error){console.log('ENDPOINT '+JSON.stringify({name,error:String(error),cause:String(error.cause??'')}))}
+              const item={name,status:r.status,cors:r.headers.get('access-control-allow-origin'),mime:r.headers.get('content-type'),value};
+              console.log('VERIFY '+JSON.stringify(item));return item;
+            }catch(error){console.log('VERIFY '+JSON.stringify({name,error:String(error)}));return {name,error:String(error)}}
           }));
+          const get=name=>result.find(item=>item.name===name);
+          if(!['githubPointer','rawPointer'].some(name=>get(name)?.value===ref))throw Error('No pointer source returned the published SHA');
+          if(!['primaryRuntime','fallbackRuntime'].some(name=>get(name)?.value==='1.1.1'&&get(name)?.mime?.includes('javascript')))throw Error('No CDN delivers the stable runtime');
           JS
