@@ -73,8 +73,8 @@ export function createAuthorPagePreview({doc,readModel,host,backgroundService,wa
     root.querySelector('.uos-map-entry')?.remove();
     if(model.storyMap?.nodes.length){
       const link=frame.contentDocument.createElement('button');
-      link.className='uos-map-entry uos-icon';
-      link.textContent=model.storyMap.title.trim()||'关系图';
+      link.className='uos-map-entry uos-icon uos-story-map-trigger';
+      link.type='button';link.textContent='故事图谱　查看';
       root.querySelector('.uos-masthead').after(link);
     }
     clearDesign=applyDesign(root,model.design);

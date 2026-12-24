@@ -472,7 +472,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     const design=createDesignEditor({el,design:draft.design,fileField,refresh:()=>pagePreview.refresh()});
     pageFields.append(design);
     fields.append(graph);
-    createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]},{id:'map',label:'关系图',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});
+    createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]},{id:'map',label:'故事图谱',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});
     renderMusicSettings({root:dlg,settings:draft,isCurrent:settingsFields.isCurrent,
       fields:settingsFields,renderMusic});
     const diag=$('[data-diagnostics]');diag.replaceChildren();for(const [key,value] of diagnostics()){const row=el('div','uos-diagnostic-row');row.append(el('span','',key),el('strong','',value));diag.append(row)}

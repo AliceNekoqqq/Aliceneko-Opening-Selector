@@ -52,7 +52,14 @@ svg{position:absolute;inset:0;width:1px;height:1px;overflow:visible}
 input,select{width:100%;font-size:14px;border-radius:7px;border:1px solid var(--rule);background:var(--base);padding:6px 8px;min-height:36px}
 input[type=color]{padding:3px;width:56px}
 input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--tone)}
-.drawer .pick{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer;overflow-wrap:anywhere}
+.drawer .pick{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;min-height:60px;padding:9px 10px;border:1px solid var(--rule);border-radius:9px;background:color-mix(in srgb,var(--paper) 86%,var(--base));cursor:pointer;overflow-wrap:anywhere}
+.drawer .pick:has(input:checked){border-color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,var(--paper))}
+.drawer .pick input[type=checkbox]{display:block;flex:none;align-self:start;width:18px;height:18px;min-width:18px;min-height:18px;margin:2px 0 0;padding:0;accent-color:var(--tone)}
+.pick-copy{display:grid;gap:4px;min-width:0}
+.pick-heading{display:flex;align-items:baseline;gap:8px;min-width:0}
+.pick-heading strong{font-size:14px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.pick-number{flex:none;color:var(--tone);font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.04em}
+.pick-description,.pick-people{font-size:12px;line-height:1.5;color:var(--muted,var(--ink));white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .danger{color:var(--ink);border-color:#ce706b}
 .body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;max-height:35dvh;overflow:auto}
 .empty{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none;color:var(--muted)}

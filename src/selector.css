@@ -424,4 +424,7 @@
 @media(max-width:540px){.uos-map-editor :is(input,select){font-size:16px}.uos-map-editor :is(input,select,button){min-height:44px}}
 
 .uos-graph-settings{min-width:0;grid-column:1/-1}
+.uos-story-map-trigger{min-height:42px!important;padding:9px 15px!important;border:1px solid var(--accent)!important;border-radius:11px!important;background:color-mix(in srgb,var(--accent) 15%,var(--panel))!important;color:var(--text)!important;font-size:13px!important;font-weight:650!important;letter-spacing:.02em;box-shadow:0 3px 13px color-mix(in srgb,var(--accent) 15%,transparent)}
+.uos-story-map-trigger:hover,.uos-story-map-trigger[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 24%,var(--panel))!important;border-color:var(--accent)!important;color:var(--text)!important}
+@media(max-width:600px){.uos-map-entry{width:100%}.uos-story-map-trigger{width:100%;justify-content:center}}
 @media(max-width:520px){.uos-settings-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.uos-settings-views button{font-size:14px;padding:6px}}

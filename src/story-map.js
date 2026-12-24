@@ -31,8 +31,8 @@ export function mapOpenings(items) {
 
 export function mapEntry({el,className,map,items,preview}) {
   const wrap=el('div','uos-map-entry');
-  const caption=map.title.trim() || '关系图';
-  const button=el('button',className,caption+' ▾');
+  const caption='故事图谱';
+  const button=el('button',className+' uos-story-map-trigger',caption+'　查看');
   button.type='button';
   button.setAttribute('aria-expanded','false');
   let board;
@@ -47,7 +47,7 @@ export function mapEntry({el,className,map,items,preview}) {
       wrap.append(board);
     }
     button.setAttribute('aria-expanded',String(!!board));
-    button.textContent=caption+(board?' ▴':' ▾');
+    button.textContent=caption+(board?'　收起':'　查看');
   };
   wrap.append(button);
   return wrap;

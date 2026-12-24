@@ -228,13 +228,18 @@ export function createCanvas({doc,map,openings,editable=false,changed=()=>{},pre
       list.replaceChildren();
       for(const [key,item] of openings){
         if(![item.title,item.names,item.body].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()))continue;
-        const line=element('label','pick'),check=element('input');
-        check.type='checkbox';check.checked=selected.has(key);
+        const line=element('label','pick'),check=element('input'),copy=element('span','pick-copy');
+        check.type='checkbox';check.checked=selected.has(key);check.setAttribute('aria-label',`选择开场 ${item.title}`);
         check.onchange=()=>{
           if(check.checked)selected.add(key);else selected.delete(key);
           submit.disabled=!selected.size;submit.textContent='添加所选 · '+selected.size;
         };
-        line.append(check,doc.createTextNode(item.title));list.append(line);
+        const heading=element('span','pick-heading');
+        heading.append(element('span','pick-number',String(item.id??item.index+1).padStart(2,'0')),element('strong','',item.title||'未命名开场'));
+        copy.append(heading);
+        if(item.description)copy.append(element('span','pick-description',item.description));
+        if(item.names)copy.append(element('span','pick-people','人物 · '+item.names));
+        line.append(check,copy);list.append(line);
       }
       if(!list.children.length)list.textContent='没有匹配的开场';
     }
