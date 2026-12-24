@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.2" : "development";
+var RUNTIME_VERSION = true ? "1.1.3" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -8984,11 +8984,28 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 @media(max-width:600px){[data-settings-dialog] .uos-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.uos-settings-group,.uos-settings-entry{padding:12px}.uos-settings-entry .uos-fields{grid-template-columns:1fr}}
 
 /* Author story entrance: title first, one compact tool row. */
-.uos-masthead{position:relative;padding:6px 0 22px;margin-bottom:22px;border-bottom:1px solid var(--line)}
-.uos .uos-masthead .uos-kicker{display:block;font-size:10px;letter-spacing:.18em;line-height:1.5;padding-right:64px;opacity:.85}
+.uos-masthead{
+  --uos-masthead-surface:color-mix(in srgb,var(--panel) 94%,transparent);
+  --uos-masthead-edge:color-mix(in srgb,var(--line) 72%,var(--accent));
+  position:relative;padding:6px 0 22px;margin-bottom:22px;border-bottom:1px solid var(--line);
+}
+.uos-masthead-copy{
+  width:fit-content;max-width:100%;margin-bottom:12px;padding:clamp(10px,2vw,16px) clamp(12px,2vw,19px);
+  border:1px solid var(--uos-masthead-edge);border-radius:13px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 92%,var(--accent)),var(--uos-masthead-surface));
+  box-shadow:0 4px 16px #0002;
+}
+.uos .uos-masthead-copy .uos-brand{margin-bottom:10px}
+.uos .uos-masthead-copy .uos-brand-copy small{overflow-wrap:anywhere}
+.uos-masthead :is(.uos-opening-count,.uos-version-badge,.uos-top-status:not(:empty)){
+  width:fit-content;max-width:100%;padding:4px 9px;border:1px solid var(--uos-masthead-edge);
+  border-radius:7px;background:var(--uos-masthead-surface);color:var(--text);
+}
+.uos-masthead .uos-top-status:not(:empty){padding:6px 10px;overflow-wrap:anywhere}
+.uos .uos-masthead .uos-kicker{display:block;font-size:10px;letter-spacing:.18em;line-height:1.5;padding-right:64px;opacity:1}
 .uos .uos-masthead .uos-kicker:before{display:none}
-.uos .uos-masthead h1{font-size:clamp(25px,4.5vw,40px);line-height:1.35;margin:12px 0 10px;padding-right:64px;overflow-wrap:anywhere}
-.uos .uos-masthead .uos-intro{font-size:14px;line-height:1.75;margin:0 0 18px;max-width:680px;overflow-wrap:anywhere}
+.uos .uos-masthead h1{font-size:clamp(25px,4.5vw,40px);line-height:1.35;margin:6px 0 0;padding-right:64px;overflow-wrap:anywhere}
+.uos .uos-masthead .uos-intro{font-size:14px;line-height:1.75;margin:6px 0 0;max-width:680px;overflow-wrap:anywhere}
 .uos .uos-masthead .uos-intro:empty{display:none}
 .uos-masthead .uos-header-ornament{position:absolute;right:0;top:0;width:54px;height:54px;pointer-events:none}
 .uos-masthead>.uos-home-help{position:absolute!important;top:0!important;right:0!important}
@@ -8998,8 +9015,8 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-opening-count{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
 .uos .uos-masthead .uos-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto;max-width:100%}
 .uos-masthead .uos-icon{padding:8px 12px;font-size:12px;min-height:36px}
-.uos-masthead .uos-version-badge{font:10px/1.4 system-ui,sans-serif;letter-spacing:0;margin:0;white-space:nowrap;opacity:.75}
-@media(max-width:600px){.uos-masthead{padding-top:0;margin-bottom:16px;padding-bottom:16px}.uos .uos-masthead h1{font-size:26px;margin-top:9px}.uos .uos-masthead .uos-intro{font-size:13px;margin-bottom:14px}.uos .uos-masthead .uos-actions{margin-left:0;width:100%}.uos-masthead .uos-version-badge{margin-left:auto}.uos-masthead .uos-header-ornament{width:48px;height:48px}}
+.uos-masthead .uos-version-badge{font:10px/1.4 system-ui,sans-serif;letter-spacing:0;margin:0;white-space:nowrap;opacity:1}
+@media(max-width:600px){.uos-masthead{padding-top:0;margin-bottom:16px;padding-bottom:16px} .uos .uos-masthead h1{font-size:26px}.uos .uos-masthead .uos-intro{font-size:13px}.uos .uos-masthead .uos-actions{margin-left:0;width:100%}.uos-masthead .uos-version-badge{margin-left:auto}.uos-masthead .uos-header-ornament{width:48px;height:48px}}
 .uos-map-editor{display:grid;gap:10px;padding:4px 0 14px;min-width:0;font:14px/1.5 system-ui;color:var(--text)}
 .uos-map-editor[hidden]{display:none}
 .uos-map-editor .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
@@ -9287,7 +9304,7 @@ img[data-uos-mascot-loader]{display:none!important}
 function buildAuthorHtml(config, greetingCount) {
   const css = AUTHOR_CSS;
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style id="uos-css">${css}</style></head><body>
-<main class="uos" data-uos data-background-mode="remote" data-theme="archive"><div class="uos-background-art" aria-hidden="true"></div><header class="uos-masthead">${brandMarkMarkup()}<span class="uos-header-ornament" aria-hidden="true"></span><span class="uos-kicker">STORY INDEX</span><h1 data-title></h1><p class="uos-intro" data-subtitle></p><div class="uos-top"><p class="uos-opening-count" data-opening-count></p><div class="uos-actions"><button type="button" class="uos-icon" data-theme-button aria-label="切换主题">◈ 主题</button><button type="button" class="uos-icon" data-settings-button aria-label="作者设置">⚙ 设置</button></div></div><p class="uos-status uos-top-status" data-top-status role="status"></p></header><section class="uos-player" data-player hidden aria-label="开场音乐播放器"><div class="uos-player-head"><span class="uos-player-record" aria-hidden="true"></span><div class="uos-player-meta"><span class="uos-player-kicker">SOUNDTRACK · 开场音乐</span><strong data-music-title></strong></div><div class="uos-player-controls"><button type="button" data-skip="-10" aria-label="快退10秒">↶</button><button type="button" data-play aria-label="播放">▶</button><button type="button" data-skip="10" aria-label="快进10秒">↷</button></div></div><div class="uos-player-track"><input type="range" data-seek min="0" max="1000" value="0" aria-label="音乐播放进度"><span data-clock>0:00 / 0:00</span></div><div class="uos-lyrics" data-lyrics>♫</div><audio preload="metadata"></audio></section><div class="uos-grid" data-grid></div>
+<main class="uos" data-uos data-background-mode="remote" data-theme="archive"><div class="uos-background-art" aria-hidden="true"></div><header class="uos-masthead"><span class="uos-header-ornament" aria-hidden="true"></span><div class="uos-masthead-copy">${brandMarkMarkup()}<span class="uos-kicker">STORY INDEX</span><h1 data-title></h1><p class="uos-intro" data-subtitle></p></div><div class="uos-top"><p class="uos-opening-count" data-opening-count></p><div class="uos-actions"><button type="button" class="uos-icon" data-theme-button aria-label="切换主题">◈ 主题</button><button type="button" class="uos-icon" data-settings-button aria-label="作者设置">⚙ 设置</button></div></div><p class="uos-status uos-top-status" data-top-status role="status"></p></header><section class="uos-player" data-player hidden aria-label="开场音乐播放器"><div class="uos-player-head"><span class="uos-player-record" aria-hidden="true"></span><div class="uos-player-meta"><span class="uos-player-kicker">SOUNDTRACK · 开场音乐</span><strong data-music-title></strong></div><div class="uos-player-controls"><button type="button" data-skip="-10" aria-label="快退10秒">↶</button><button type="button" data-play aria-label="播放">▶</button><button type="button" data-skip="10" aria-label="快进10秒">↷</button></div></div><div class="uos-player-track"><input type="range" data-seek min="0" max="1000" value="0" aria-label="音乐播放进度"><span data-clock>0:00 / 0:00</span></div><div class="uos-lyrics" data-lyrics>♫</div><audio preload="metadata"></audio></section><div class="uos-grid" data-grid></div>
 <p class="uos-footer">选择后进入对应的正式开场。也可使用酒馆首条消息的翻页箭头。当前聊天开始后不能重新选择。</p><div class="uos-status" data-status role="status"></div>
 <div class="uos-dialog" data-theme-dialog hidden><div class="uos-sheet"><div class="uos-sheet-head"><h2>切换主题</h2><button type="button" class="uos-icon" data-close="[data-theme-dialog]">关闭</button></div><div class="uos-theme-grid" data-theme-grid></div></div></div>
 <div class="uos-dialog" data-settings-dialog hidden><div class="uos-sheet"><div class="uos-sheet-head"><h2>作者设置</h2><button type="button" class="uos-icon" data-close="[data-settings-dialog]">关闭</button></div>${mascotNoteMarkup("welcome", "从下面选择一项设置，修改完成后保存到角色卡。")}<nav class="uos-tabs" aria-label="设置分类"><button type="button" data-tab="openings" aria-selected="true"><span class="uos-tab-art" data-tab-art="openings" aria-hidden="true"></span>开场白</button><button type="button" data-tab="worldbooks" aria-selected="false"><span class="uos-tab-art" data-tab-art="worldbooks" aria-hidden="true"></span>世界书</button><button type="button" data-tab="bgm" aria-selected="false"><span class="uos-tab-art" data-tab-art="bgm" aria-hidden="true"></span>BGM</button><button type="button" data-tab="diagnostics" aria-selected="false"><span class="uos-tab-art" data-tab-art="diagnostics" aria-hidden="true"></span>制卡检查</button></nav><section data-tab-panel="openings"><p class="uos-help">已读取 ${greetingCount} 条正式开场。修改后点击下方保存，并从酒馆导出更新的角色卡。</p><div data-settings-fields></div></section><section data-tab-panel="worldbooks" hidden><p class="uos-help">为每个开场预设角色世界书的条目开关。预设保存在角色卡配置中；未配置的开场不会改动世界书。</p><div data-worldbook-presets></div></section><section data-tab-panel="bgm" hidden><p class="uos-help">上传音乐和 LRC/TXT 歌词。文件会在选择页预览，保存后随角色卡导出。</p><div data-bgm-fields></div><div class="uos-empty-music" data-bgm-empty aria-hidden="true" hidden></div><p class="uos-help">音频内嵌会增加角色卡体积。请确认分享权利；可在 https://www.gequhai.com/ 查找曲目。</p></section><section data-tab-panel="diagnostics" hidden><p class="uos-help">根据当前酒馆中的角色数据检查。修改设置后请先保存，再从酒馆导出角色卡；玩家仍需安装并启用酒馆助手。</p><div data-diagnostics></div></section><div class="uos-settings-savebar"><button type="button" class="uos-save" data-save>保存到角色卡</button><p class="uos-help" data-save-state role="status"></p></div></div></div>
