@@ -80,7 +80,9 @@ test('poster mode applies geometry to the whole card and switching back restores
   assert.equal(cover.style.backgroundImage,'url("https://example.com/portrait.webp")');
   assert.equal(cover.style.backgroundColor,'transparent');
   applyOpeningCardCover(card,cover,{coverStyle:'poster'},'body',0,{});
-  assert.equal(card.style.aspectRatio,'3 / 4');
+  assert.equal(card.style.aspectRatio,'');assert.equal(card.style.minHeight,'clamp(220px,55vw,280px)');
+  applyOpeningCardCover(card,cover,{coverStyle:'poster',coverSize:'portrait'},'body',0,{});
+  assert.equal(card.style.aspectRatio,'3 / 4');assert.equal(card.style.minHeight,'');
   assert.equal(applyOpeningCardCover(card,cover,{},'body',0,{}),false);
   assert.equal(card.style.aspectRatio,'');assert.equal(card.style.minHeight,'');assert.equal(cover.style.backgroundColor,'');
   assert.equal(card.dataset.coverStyle,undefined);
