@@ -38,6 +38,12 @@ const versionPattern=channel==='preview'?String.raw`\d+\.\d+\.\d+-beta\.\d+`:Str
   const pointerUrls=[
     `https://raw.githubusercontent.com/AliceNekoqqq/Aliceneko-Opening-Selector/${pointerBranch}/${pointerFile}`,
   ];
+  if(channel==='preview'){
+    pointerUrls.push(
+      `https://raw.githubusercontent.com/AliceNekoqqq/Aliceneko-Opening-Selector/refs/heads/${pointerBranch}/${pointerFile}`,
+      `https://api.github.com/repos/AliceNekoqqq/Aliceneko-Opening-Selector/contents/${pointerFile}?ref=${pointerBranch}`,
+    );
+  }
   // Keep the remote bootstrap's first known-good runtime fixed across releases.
   // Only runtime-ref advances; this preserves confirmed versions and update prompts.
   const anchorFile=channel==='preview'?'scripts/bootstrap-ref-preview.txt':'scripts/bootstrap-ref.txt';

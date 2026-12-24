@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {confirmedLoader} from '../scripts/confirmed-loader.mjs';
 const payload=JSON.parse(fs.readFileSync('test/fixtures/红豆粉开场白选择器_测试版脚本_v1.0.10-beta.11.json'));
 assert.match(payload.name,/确认更新/);
 assert.equal(payload.enabled,false);assert.equal(payload.export_with.data,false);
@@ -7,7 +8,7 @@ const old=payload.content.match(/"fallbackRef":"([a-f0-9]{40})"/)[1];
 const next='abcdefabcdefabcdefabcdefabcdefabcdefabcd';
 const nextReleaseNotes='# 更新日志\n\n## v1.0.10-beta.10\n- 更新入口移入设置。\n- 更新前显示逐版本说明。\n\n## v1.0.10-beta.6\n- 玩家切换开场前先处理未保存改动。\n';
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
-async function run({accept=false,stored=null,pointer=next,fail=false,storageFails=false,notes=nextReleaseNotes,moduleVersion='1.0.10-beta.10',currentVersion='1.0.10-beta.6',autoCheck=null,dismissed=null,holdPrompt=false,modalFails=false,timeout=false,guard=null,lateGuard=null}={}){
+async function run({accept=false,stored=null,pointer=next,fail=false,storageFails=false,notes=nextReleaseNotes,moduleVersion='1.0.10-beta.10',currentVersion='1.0.10-beta.6',autoCheck=null,dismissed=null,holdPrompt=false,modalFails=false,timeout=false,guard=null,lateGuard=null,pointerUrls=null,releaseTarget=next}={}){
  const imports=[],mounts=[],prompts=[],messages=[],requests=[],storage=new Map(stored?[["uos-approved-runtime-preview",JSON.stringify(stored)]]:[]);
  if(autoCheck!==null)storage.set('uos-auto-check-preview',String(autoCheck));
  if(dismissed!==null)storage.set('uos-dismissed-update-preview',dismissed);
@@ -22,13 +23,14 @@ async function run({accept=false,stored=null,pointer=next,fail=false,storageFail
  const globals={$:()=>[{ownerDocument:runnerDoc}],toastr:{info:text=>messages.push(text),error:text=>messages.push(text)},addEventListener(){},removeEventListener(){}};
  if(guard)doc.__uosPlayer={prepareForUpdate:guard};
  let pointerChecks=0,notesChecks=0;
- const script=payload.content.replace('await import(url)','await loadModule(url)');
+ const content=pointerUrls?`(${confirmedLoader.toString()})(${JSON.stringify({fallbackRef:old,pointerUrls,versionPattern:String.raw`\d+\.\d+\.\d+-beta\.\d+`,channel:'preview'})})`:payload.content;
+ const script=content.replace('await import(url)','await loadModule(url)');
  await new AsyncFunction('globalThis','document','fetch','loadModule',`return ${script}`)(globals,doc,async(url)=>{
    requests.push(url);
    if(timeout)return new Promise(()=>{});
-   if(url.endsWith('/CHANGELOG.md')){notesChecks++;if(notes===null)throw Error('offline');return {ok:true,text:async()=>notes}}
-   pointerChecks++;if(pointer===null)throw Error('offline');return {ok:true,text:async()=>pointer};
- },async url=>{imports.push(url);if(url.includes(next)&&lateGuard)doc.__uosAuthor={prepareForUpdate:lateGuard};if(fail&&url.includes(next))throw Error('offline module');return {OPENING_SELECTOR_VERSION:url.includes(next)?moduleVersion:currentVersion,mountUniversalSelector:()=>mounts.push(url)}});
+   if(url.endsWith('/CHANGELOG.md')){notesChecks++;if(notes===null)throw Error('offline');return {ok:true,text:async()=>typeof notes==='function'?notes(url):notes}}
+   pointerChecks++;if(pointer===null)throw Error('offline');return {ok:true,text:async()=>typeof pointer==='function'?pointer(url):pointer};
+ },async url=>{imports.push(url);if(url.includes(releaseTarget)&&lateGuard)doc.__uosAuthor={prepareForUpdate:lateGuard};if(fail&&url.includes(releaseTarget))throw Error('offline module');return {OPENING_SELECTOR_VERSION:url.includes(releaseTarget)?moduleVersion:currentVersion,mountUniversalSelector:()=>mounts.push(url)}});
  return {doc,imports,mounts,prompts,messages,storage,requests,get activeDialog(){return activeDialog},get pointerChecks(){return pointerChecks},get notesChecks(){return notesChecks}};
 }
 const cancelled=await run();assert.equal(cancelled.prompts.length,1);assert.equal(cancelled.imports.length,1,'cancel never imports the new runtime');assert.equal(cancelled.doc.__uosUpdater.hasUpdate,true);assert.match(cancelled.prompts[0],/【v1\.0\.10-beta\.10】/);assert.doesNotMatch(cancelled.prompts[0],/【v1\.0\.10-beta\.6】/,'already-installed version notes are omitted');assert.ok(cancelled.storage.get('uos-dismissed-update-preview'),'cancel stores the dismissed candidate');
@@ -73,3 +75,16 @@ console.log('Confirmed update: channel preference, release notes, per-version pr
 const blockedDraft=await run({accept:true,guard:async()=>false});assert.equal(blockedDraft.imports.length,1);assert.equal(blockedDraft.mounts.length,1);assert.match(blockedDraft.doc.__uosUpdater.statusMessage,/未保存/);
 const changedDuringDownload=await run({accept:true,lateGuard:async()=>false});assert.equal(changedDuringDownload.imports.length,2);assert.equal(changedDuringDownload.mounts.length,1);assert.equal(changedDuringDownload.storage.has("uos-approved-runtime-preview"),false);
 const savedDraft=await run({accept:true,guard:async()=>true});assert.equal(savedDraft.mounts.length,2);
+
+const pointerSources=['https://raw.githubusercontent.com/example/repo/develop/pointer.txt','https://api.github.com/repos/example/repo/contents/pointer.txt?ref=develop'];
+const splitPointers=url=>url.startsWith('https://api.github.com/')
+  ?JSON.stringify({type:'file',encoding:'base64',content:Buffer.from(newTarget+'\n').toString('base64')})
+  :next;
+const splitNotes=url=>url.includes(newTarget)?laterNotes:nextReleaseNotes;
+const currentSource=await run({accept:true,pointerUrls:pointerSources,pointer:splitPointers,notes:splitNotes,moduleVersion:'1.0.10-beta.11',releaseTarget:newTarget});
+assert.match(currentSource.prompts[0],/→ v1\.0\.10-beta\.11/,'select latest verified release across conflicting sources');
+assert.ok(currentSource.mounts[1].includes(newTarget));assert.equal(currentSource.imports.length,2,'do not import lower versions during checks');
+const currentRef=await run({stored:{bootstrap:old,ref:newTarget},pointerUrls:pointerSources,pointer:splitPointers,notes:splitNotes,moduleVersion:'1.0.10-beta.11',releaseTarget:newTarget});
+await currentRef.doc.__uosUpdater.check(true);
+assert.equal(currentRef.prompts.length,0,'stale alternate pointers never trigger a downgrade');
+assert.match(currentRef.messages.at(-1),/当前已是最新版本/);
