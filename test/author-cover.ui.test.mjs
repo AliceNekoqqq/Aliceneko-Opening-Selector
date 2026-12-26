@@ -73,9 +73,15 @@ function exercise(buildAuthorHtml,mountInDocument){
     doc.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
     check(!find('.uos-more').open,'Escape');
     // Exercise the real detached settings sheet, not just the title renderer.
-    const oldHeight=rect('h1').top;
+    const oldHeight=rect('h1').top,artBox=rect('.uos-masthead .uos-background-art'),introTop=rect('[data-subtitle]').top;
     root.style.setProperty('--uos-cover-reveal','40','important');
-    check(rect('h1').top<oldHeight-50,'reveal moves title '+w);
+    check(Math.abs(rect('h1').top-oldHeight+48)<1,'reveal moves title '+w);
+    for(const value of [0,100]){
+      root.style.setProperty('--uos-cover-reveal',String(value),'important');
+      const box=rect('.uos-masthead .uos-background-art'),delta=(value-70)*1.6;
+      check(Math.abs(box.height-artBox.height)<1&&box.width===artBox.width&&box.top===artBox.top,'fixed artwork '+w);
+      check(Math.abs(rect('h1').top-oldHeight-delta)<1&&Math.abs(rect('[data-subtitle]').top-introTop-delta)<1,'copy offset '+w);
+    }
     root.style.removeProperty('--uos-cover-reveal');
     find('[data-settings-button]').click();
     const sheet=document.querySelector('iframe[data-uos-frame]');
@@ -97,8 +103,8 @@ function exercise(buildAuthorHtml,mountInDocument){
     check(preview.querySelector('[data-fx~="arc"]').textContent.length===4,'keep untouched tail '+w);
     check(inside('.uos-studio-letters').scrollWidth<=inside('.uos-studio-letters').clientWidth+1,'letters fit '+w);
     const artHeight=()=>inside('.uos-studio-art').offsetHeight;
-    command('紧凑');const compact=artHeight();command('大图');
-    check(inside('input').value==='100'&&artHeight()>compact+50,'preview height '+w);
+    command('靠上');const compact=artHeight(),start=preview.getBoundingClientRect().top;command('靠下');
+    check(inside('input').value==='100'&&artHeight()===compact&&preview.getBoundingClientRect().top>start+100,'preview position '+w);
     command('恢复默认');
     check(inside('input').value==='70'&&!preview.querySelector('.uos-title-ink'),'restore default '+w);
     check(find('[data-title]').textContent===model.title,'draft isolation '+w);

@@ -65,7 +65,7 @@ test('studio edits disjoint positions, toggles combinations, clears just the sel
   action('清除所选特效');assert.deepEqual(draft.design.titleEffects[1],[]);
   assert.deepEqual(draft.design.titleEffects[9],['tint','arc','spark']);
   editor.setTitle('春'+draft.title);assert.deepEqual(draft.design.titleEffects[10],['tint','arc','spark']);
-  action('大图');assert.equal(draft.design.coverReveal,100);
+  action('靠下');assert.equal(draft.design.coverReveal,100);
   action('恢复默认');assert.equal(draft.design.coverReveal,70);
   assert.equal(draft.design.titleEffects,undefined);
   assert.equal(titleRows(draft.title,draft.design.titleEffects).filter(i=>i.length).length,4);

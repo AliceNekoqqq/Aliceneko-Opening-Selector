@@ -1,7 +1,7 @@
 import {DEFAULT_REVEAL,designFont,normalizeDesign} from './card-design.js';
 import {TITLE_EFFECTS,titleLetters,titleRows,paintTitle,rebaseTitleEffects} from './title-effects.js';
 
-const presets=[['紧凑',10],['标准',40],['舒展',70],['大图',100]];
+const presets=[['靠上',10],['标准',40],['偏下',70],['靠下',100]];
 export function createCoverStudio({el,draft,root,theme,refresh}){
   const design=draft.design;
   const element=el('details','uos-studio'),summary=el('summary','','封面与标题');
@@ -19,7 +19,7 @@ export function createCoverStudio({el,draft,root,theme,refresh}){
   art.append(el('span','uos-studio-live','●  实时预览'),copy);
   const value=el('output'),slider=el('input','uos-studio-range');
   slider.type='range';slider.min='0';slider.max='100';slider.step='1';
-  slider.setAttribute('aria-label','封面露出');
+  slider.setAttribute('aria-label','文字位置');
   slider.oninput=()=>setReveal(Number(slider.value));
   const sizes=el('div','uos-studio-four'),counter=el('span','uos-studio-count');
   counter.setAttribute('aria-live','polite');
@@ -49,7 +49,7 @@ export function createCoverStudio({el,draft,root,theme,refresh}){
     drawLetters();update();refresh();
   },'uos-studio-link uos-studio-reset');
   const hint=el('p','uos-studio-hint','可选不相邻的字，点亮多个特效。换一组字可单独搭配。');
-  element.append(summary,reset,art,head('封面露出',value),slider,sizes,
+  element.append(summary,reset,art,head('文字位置',value),slider,sizes,el('p','uos-studio-hint','向右拖动，标题和导语一起下移，图片取景保持不变。'),
     head('选择文字',counter),chars,shortcuts,head('叠加特效',clear),tiles,hint);
   element.open=true;
 
