@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.2" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.3" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -8989,22 +8989,21 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 @media(max-width:600px){[data-settings-dialog] .uos-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.uos-settings-group,.uos-settings-entry{padding:12px}.uos-settings-entry .uos-fields{grid-template-columns:1fr}}
 
 /* Author story entrance: title first, one compact tool row. */
-.uos-masthead{
+.uos-masthead{position:relative;padding:6px 0 22px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.uos{
   --uos-masthead-alpha:var(--uos-masthead-opacity,48%);
-  --uos-masthead-surface:color-mix(in srgb,var(--panel) max(64%,var(--uos-masthead-alpha)),transparent);
+  --uos-masthead-surface:color-mix(in srgb,var(--panel) var(--uos-masthead-alpha),transparent);
   --uos-masthead-ink:#fff5fa;
   --uos-masthead-text:color-mix(in srgb,var(--text) 52%,var(--uos-masthead-ink));
   --uos-masthead-title:color-mix(in srgb,var(--text) 72%,var(--uos-masthead-ink));
-  --uos-masthead-edge:color-mix(in srgb,var(--line) 72%,var(--accent));
-  position:relative;padding:6px 0 22px;margin-bottom:22px;border-bottom:1px solid var(--line);
 }
-.uos:is([data-theme=paper],[data-theme=school]) .uos-masthead{--uos-masthead-ink:#241724}
+.uos:is([data-theme=paper],[data-theme=school]){--uos-masthead-ink:#241724}
 .uos-masthead-copy{
   position:relative;isolation:isolate;width:fit-content;max-width:100%;margin-bottom:12px;padding:8px 12px 10px;
 }
 .uos-masthead-copy::before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:12px;
-  background:color-mix(in srgb,var(--panel) var(--uos-masthead-alpha),transparent);
+  background:var(--uos-masthead-surface);
   backdrop-filter:blur(4px);
   mask-image:linear-gradient(to right,#000 0 55%,#000b 78%,transparent);
 }
@@ -9015,12 +9014,16 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos .uos-masthead-copy .uos-brand-copy small{overflow-wrap:anywhere}
 .uos[data-theme] .uos-masthead .uos-masthead-copy :is(.uos-brand-copy,.uos-brand-copy small,.uos-kicker,.uos-intro){color:var(--uos-masthead-text)}
 .uos .uos-masthead .uos-masthead-copy h1{color:var(--uos-masthead-title)}
-.uos-masthead :is(.uos-opening-count,.uos-version-badge,.uos-top-status:not(:empty)){
-  width:fit-content;max-width:100%;padding:4px 9px;border:1px solid var(--uos-masthead-edge);
-  border-radius:7px;background:var(--uos-masthead-surface);color:var(--uos-masthead-text);
-  backdrop-filter:blur(7px);
+.uos :is(.uos-masthead .uos-opening-count,.uos-masthead .uos-version-badge,.uos-masthead .uos-top-status:not(:empty),.uos-results:not(:empty)){
+  position:relative;isolation:isolate;width:fit-content;max-width:100%;padding:4px 12px;
+  color:var(--uos-masthead-text);text-shadow:0 1px 2px var(--panel),0 0 6px var(--panel);
 }
-.uos-masthead .uos-top-status:not(:empty){padding:6px 10px;overflow-wrap:anywhere}
+.uos :is(.uos-masthead .uos-opening-count,.uos-masthead .uos-version-badge,.uos-masthead .uos-top-status:not(:empty),.uos-results:not(:empty))::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:7px;
+  background:var(--uos-masthead-surface);backdrop-filter:blur(4px);
+  mask-image:linear-gradient(to right,transparent,#000 8px,#000 calc(100% - 8px),transparent);
+}
+.uos .uos-masthead .uos-top-status:not(:empty){padding:6px 12px;overflow-wrap:anywhere}
 .uos .uos-masthead .uos-kicker{display:block;font-size:10px;letter-spacing:.18em;line-height:1.5;padding-right:64px;opacity:1}
 .uos .uos-masthead .uos-kicker:before{display:none}
 .uos .uos-masthead h1{font-size:clamp(25px,4.5vw,40px);line-height:1.35;margin:6px 0 0;padding-right:64px;overflow-wrap:anywhere}
