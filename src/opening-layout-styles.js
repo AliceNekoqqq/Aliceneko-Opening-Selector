@@ -85,8 +85,7 @@ export const OPENING_LAYOUT_CSS = `
   display:flex;flex-direction:column;align-items:var(--uos-poster-align-items,flex-start);gap:8px;
   width:100%;box-sizing:border-box;min-width:0;min-height:0;margin-top:auto;border:0;
   padding:36px 16px 18px;
-  background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--uos-poster-overlay-color,var(--bg,#101820)) 22%,transparent) 18%,color-mix(in srgb,var(--uos-poster-overlay-color,var(--bg,#101820)) var(--uos-poster-overlay-opacity,78%),transparent) 100%);
-  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+
   text-align:var(--uos-poster-text-align,left);
 }
 .uos .uos-card-shell [data-cover-style=poster] > .uos-card-body{min-height:0}
@@ -126,4 +125,69 @@ export const OPENING_LAYOUT_CSS = `
 [data-cover-style=poster] .uos-user-names{font-size:var(--uos-poster-meta-size,11px)}
 .uos-user-panel[data-layout=catalog] [data-cover-style=poster]>.uos-user-select{grid-column:auto}
 
+/* Keep the picture out of the reading area. Poster-specific author colors
+   still win over these defaults. */
+:is(.uos[data-layout] .uos-card-shell,.uos-layout-preview,.uos-user-panel[data-layout]) [data-cover-style=poster] > :is(.uos-card-body,.uos-user-card-body){
+  border:0;box-shadow:none;padding:32px 16px 16px;
+  background:linear-gradient(transparent,color-mix(in srgb,var(--uos-poster-overlay-color,#221c2c) var(--uos-poster-overlay-opacity,90%),transparent) 28px,var(--uos-poster-overlay-color,#221c2c));
+}
+:is(.uos[data-layout],.uos-layout-preview,.uos-user-panel[data-layout]) [data-cover-style=poster] :is(.uos-card-body strong,.uos-user-card-body h3){
+  color:var(--uos-poster-title-color,#fff9f7);text-shadow:none;margin:0;min-height:0;
+}
+:is(.uos[data-layout],.uos-layout-preview,.uos-user-panel[data-layout]) [data-cover-style=poster] :is(.uos-description,.uos-user-description){
+  color:var(--uos-poster-body-color,#dfd8e6);text-shadow:none;min-height:0;margin:0;
+}
+:is(.uos[data-layout],.uos-layout-preview,.uos-user-panel[data-layout]) [data-cover-style=poster] :is(.uos-label,.uos-user-label,.uos-card-names,.uos-user-names,.uos-cast-label){
+  color:var(--uos-poster-meta-color,#ddd2e2);text-shadow:none;margin:0;
+}
+:is(.uos[data-layout],.uos-layout-preview,.uos-user-panel[data-layout]) [data-cover-style=poster] :is(.uos-opening-tags>span,.uos-name-chip){
+  color:var(--uos-poster-accent-color,#ffc5d3);background:#ffffff12;border-color:#ffffff12;text-shadow:none;padding:2px 8px;
+}
+@media(max-width:600px){
+ .uos[data-layout] .uos-grid{grid-template-columns:minmax(0,1fr)!important;gap:12px}
+ .uos[data-layout] .uos-card-shell{
+   --portrait:min(38%,168px);position:relative;display:flex;flex-direction:column;
+   border-radius:15px;box-shadow:none;min-width:0;overflow:hidden;
+ }
+ .uos[data-layout] .uos-card-shell.uos-poster-shell{background:#221c2c;border-color:#221c2c}
+ /* The shell owns the portrait so it extends down alongside the action row.
+    Both controls stay in flow and can grow with large system fonts. */
+ .uos[data-layout] .uos-card-shell .uos-card{
+   position:static;isolation:auto;transform:none;overflow:visible;display:flex;flex-direction:column;
+   flex:1 0 auto;gap:0;width:100%;height:auto;min-height:112px!important;aspect-ratio:auto!important;
+   padding:0 0 0 var(--portrait);box-shadow:none;border-radius:0;backdrop-filter:none!important;
+ }
+ .uos[data-layout] .uos-card-shell .uos-card>.uos-cover{
+   position:absolute;inset:0 auto 0 0;z-index:0;width:var(--portrait);height:100%!important;
+   min-height:0;aspect-ratio:auto!important;padding:8px;align-items:flex-start;border:0;border-radius:0;
+ }
+ .uos[data-layout] .uos-card-shell .uos-card .uos-number{
+   font:600 12px/1.3 system-ui;padding:4px 7px;color:white;background:#211c2bea;border-radius:6px;opacity:1;
+ }
+ .uos[data-layout] .uos-card-shell .uos-card>.uos-card-body{
+   width:100%;display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;margin:0;
+   padding:14px 12px 10px;border:0;box-shadow:none;
+ }
+ .uos[data-layout] .uos-card-shell .uos-card[data-cover-style=poster]>.uos-card-body{
+   background:var(--uos-poster-overlay-color,#221c2c);flex:1;
+ }
+ .uos[data-layout] .uos-card-shell .uos-card .uos-card-body>strong{
+   font-size:var(--uos-poster-title-size,17px);font-weight:var(--uos-poster-title-weight,700);line-height:1.35;margin:0;
+ }
+ .uos[data-layout] .uos-card-shell .uos-card .uos-description{
+   font-size:var(--uos-poster-body-size,13px);line-height:var(--uos-poster-line-height,1.5);min-height:0;margin:0;
+ }
+ .uos[data-layout] .uos-card-shell .uos-card :is(.uos-card-names,.uos-opening-tags){
+   margin:2px 0 0;padding:0;border:0;gap:4px;max-width:100%;overflow-wrap:anywhere;
+ }
+ .uos[data-layout] .uos-card-shell .uos-cast-label{display:none}
+ .uos[data-layout] .uos-card-shell .uos-name-chip{max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:var(--uos-poster-meta-size,12px)}
+ .uos[data-layout] .uos-card-shell .uos-card-actions{margin:0 0 0 var(--portrait);padding:0 10px 9px;gap:6px}
+ .uos[data-layout] .uos-card-shell .uos-card-actions .uos-card-preview-button{padding:5px 2px!important;justify-content:center;text-align:center;font-size:12px!important}
+ .uos[data-layout] .uos-card-shell .uos-card-actions :is(.uos-reading-icon,.uos-reading-arrow){display:none}
+ .uos[data-layout] .uos-poster-shell .uos-card-actions :is(.uos-card-preview-button,.uos-opening-favorite){
+   background:#352c40!important;color:#ffd4dc!important;border:1px solid #ffffff0c!important;border-radius:10px!important;
+ }
+ .uos[data-layout] .uos-poster-shell .uos-card-actions .uos-opening-favorite[aria-pressed=true]{background:#58334a!important;color:#ffc5d3!important}
+}
 `;

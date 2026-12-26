@@ -19,7 +19,7 @@ function exercise(buildAuthorHtml,mountInDocument){
     const doc=frame.contentDocument;
     const model={
       title:'选择你的职高起点',subtitle:'选择一个开场，故事将从那里继续。',theme:'school',
-      design:{effects:['petal']},storyMap:{nodes:[{id:'a',title:'主线'}]}
+      entries:[{title:'大姨-方晶颜开场',description:'喜欢喝酒的酒鬼大姨',names:'方晶颜',coverStyle:'poster',coverSize:'portrait'}],design:{effects:['petal']},storyMap:{nodes:[{id:'a',title:'主线'}]}
     };
     doc.open();doc.write(buildAuthorHtml(model,8));doc.close();
     const card={avatar:'demo.png',data:{name:'示例角色',first_mes:'<UniversalOpeningSelector/>',
@@ -58,6 +58,14 @@ function exercise(buildAuthorHtml,mountInDocument){
     check(root.dataset.displayMode==='map'&&find('.uos-search').hidden,'map mode');
     find('button[data-mode=cards]').click();
     check(!find('.uos-search').hidden,'cards mode');
+    const poster='.uos-poster-shell ',body=poster+'.uos-card-body';
+    check(style(body).backdropFilter==='none'&&style(body+' strong').color==='rgb(255, 249, 247)','poster contrast '+w);
+    if(w<=600){
+      const image=rect(poster+'.uos-cover'),copy=rect(body),preview=rect(poster+'.uos-card-preview-button'),star=rect(poster+'.uos-opening-favorite');
+      check(image.right<=copy.left+1&&image.bottom>=preview.bottom-1,'portrait column '+w);
+      check(preview.height>=44&&star.height>=44&&preview.right<=star.left,'actions '+w);
+      check(rect('.uos-poster-shell').height<235&&rect('.uos-poster-shell').right<=w,'compact card '+w);
+    }else check(style(body).backgroundImage.includes('linear-gradient'),'desktop shade '+w);
     const toggle=find('.uos-motion-toggle'),previous=toggle.title;
     toggle.click();check(previous!==toggle.title,'motion toggle');
     find('.uos-more summary').click();
