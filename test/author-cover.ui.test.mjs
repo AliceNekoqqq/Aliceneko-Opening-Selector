@@ -37,7 +37,24 @@ function exercise(buildAuthorHtml,mountInDocument){
     check(rect('.uos-opening-count').right<=rect('.uos-display-mode').left||
       rect('.uos-opening-count').bottom<=rect('.uos-display-mode').top,'mode overlap '+w);
     check(rect('button[data-mode=cards]').height>=44,'mode touch target '+w);
+    const style=(s,pseudo)=>doc.defaultView.getComputedStyle(find(s),pseudo);
+    const fade=()=>parseFloat(style('.uos-masthead','::after').height);
+    const search=rect('.uos-search>input'),person=rect('.uos-search>select'),favorites=rect('.uos-favorites-filter');
+    check(Math.abs(search.top-rect('.uos-masthead').bottom)<1,'no seam before search '+w);
+    check(style('.uos-masthead','::after').backgroundImage.includes('linear-gradient')&&
+      fade()>favorites.bottom-search.top,'cover fade reaches filters '+w);
+    check(person.right<=favorites.left&&Math.abs(person.top-favorites.top)<1,'filter row '+w);
+    check(w<=600?search.bottom<=person.top:search.right<=person.left,'responsive search '+w);
+    check([search,person,favorites].every(box=>box.height>=44&&box.left>=0&&box.right<=header.clientWidth+1),'filter bounds '+w);
+    check(find('.uos-search').scrollWidth<=find('.uos-search').clientWidth+1,'filter overflow '+w);
+    find('.uos-blind-trigger').hidden=true;find('.uos-blind-range-trigger').hidden=true;
+    check(fade()<=rect('.uos-results').top-search.top+1,'no fade over results '+w);
+    find('.uos-blind-trigger').hidden=false;find('.uos-blind-range-trigger').hidden=false;
+    find('[data-player]').hidden=false;
+    check(fade()===108,'music transition '+w);
+    find('[data-player]').hidden=true;
     find('button[data-mode=map]').click();
+    check(fade()===108,'map transition '+w);
     check(root.dataset.displayMode==='map'&&find('.uos-search').hidden,'map mode');
     find('button[data-mode=cards]').click();
     check(!find('.uos-search').hidden,'cards mode');
