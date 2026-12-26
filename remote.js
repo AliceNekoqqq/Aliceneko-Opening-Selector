@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.6" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.7" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -11491,18 +11491,18 @@ function inspectAuthorState(context, helper) {
   const greetings = data.alternate_greetings ?? card.alternate_greetings;
   if (!first.trimStart().startsWith(AUTHOR_MARKER)) return { state: null, reason: "已加载作者脚本。请把主开场第一行改为 <UniversalOpeningSelector/>，把原主开场移到备用开场第一条，保存角色卡后新建聊天。" };
   if (greetings != null && !Array.isArray(greetings)) return { state: null, reason: "角色卡备用开场格式异常，请检查角色卡。" };
-  if (typeof helper?.getChatMessages !== "function") return { state: null, reason: "已识别角色卡设置，但酒馆助手消息接口尚未就绪。请检查酒馆助手是否启用。" };
+  if (typeof helper?.getChatMessages !== "function") return { state: null, pending: true, reason: "已识别角色卡设置，但酒馆助手消息接口尚未就绪。请检查酒馆助手是否启用。" };
   let message, last;
   try {
     message = helper.getChatMessages(0, { include_swipes: true })?.[0];
     last = helper.getLastMessageId?.();
   } catch {
-    return { state: null, reason: "读取首条消息失败。请保存角色卡并新建聊天。" };
+    return { state: null, pending: true, reason: "读取首条消息失败。请保存角色卡并新建聊天。" };
   }
   if (Number(last ?? 0) > 0 || Number(message?.swipe_id ?? 0) !== 0) return { state: null, reason: null };
   const entryMessage = Array.isArray(message?.swipes) && message.swipes.length ? message.swipes[0] : message?.message;
   if (message?.role !== "assistant" || !String(entryMessage || "").trimStart().startsWith(AUTHOR_MARKER))
-    return { state: null, reason: "角色卡标记已准备好，但当前首条消息不是选择页。请保存角色卡并新建聊天。" };
+    return { state: null, pending: !message || message.role === "assistant" && !String(entryMessage ?? "").trim(), reason: "角色卡标记已准备好，但当前首条消息不是选择页。请保存角色卡并新建聊天。" };
   return { state: { characterId: context.characterId, avatar: card.avatar, entries: greetings || [] }, reason: null };
 }
 function authorHtml(count) {
@@ -11522,14 +11522,22 @@ function mountAuthorSelector(startDocument = document, helperApi, { showSetupHin
   doc.__uosAuthor?.close?.();
   for (const stale of doc.querySelectorAll("iframe[data-uos-author-frame]")) {
     const container = stale.parentElement, contents = stale.previousElementSibling;
-    if (container && contents?.matches("div[hidden]")) {
+    if (container && contents?.matches("div[hidden][data-uos-original]")) {
       while (contents.firstChild) container.insertBefore(contents.firstChild, contents);
       contents.remove();
     }
     stale.remove();
   }
   const host = doc.defaultView || globalThis, helper = helperApi || host.TavernHelper || host;
-  let active = null, notice = null, updating = false;
+  const style = doc.createElement("style");
+  style.textContent = "#chat .mes iframe[data-uos-author-frame] + :is(.mes_text,.mes_text_container){display:none!important}";
+  doc.head.append(style);
+  let active = null, notice = null, updating = false, closed = false;
+  function healthy(container) {
+    if (!active || !container || !container.isConnected) return false;
+    const { frame, root } = active;
+    return frame.isConnected && frame.nextElementSibling === container && root?.isConnected && frame.contentDocument === root.ownerDocument && root.dataset.uosMounted === "1" && !!root.querySelector(".uos-masthead") && !!root.querySelector("[data-grid]");
+  }
   function hasAuthorMarker() {
     try {
       const context = host.SillyTavern?.getContext?.();
@@ -11561,25 +11569,34 @@ function mountAuthorSelector(startDocument = document, helperApi, { showSetupHin
     container.prepend(notice);
   }
   function closeFrame() {
-    active?.frame.contentDocument?.querySelector("[data-uos]")?.__uosDispose?.();
     if (!active) return;
-    const { frame, container, contents, resize } = active;
+    const { frame, root, resize } = active;
     active = null;
     resize?.disconnect();
-    frame.remove();
-    if (container.isConnected) {
-      while (contents.firstChild) container.insertBefore(contents.firstChild, contents);
-      contents.remove();
+    try {
+      root?.__uosDispose?.();
+    } catch (error) {
+      console.warn("[Aliceneko Opening Selector] 清理旧选择页失败", error);
     }
+    frame.remove();
   }
   function scan() {
-    if (updating) return;
+    if (closed || updating) return;
     updating = true;
     try {
       menu.scan();
-      const { state, reason } = inspectAuthorState(host.SillyTavern?.getContext?.(), helper);
+      const context = host.SillyTavern?.getContext?.();
+      const { state, reason, pending } = inspectAuthorState(context, helper);
       const first = doc.querySelector('#chat .mes[mesid="0"],#chat .mes[data-mesid="0"]');
-      const container = first?.querySelector(".mes_text,.mes_text_container") || first;
+      const container = first?.querySelector(".mes_text") || first?.querySelector(".mes_text_container");
+      for (const copy of first?.querySelectorAll("iframe[data-uos-author-frame]") || []) {
+        if (copy !== active?.frame) copy.remove();
+      }
+      const sameChat = active && active.chatId === context?.chatId && active.characterId === context?.characterId && active.avatar === context?.characters?.[context.characterId]?.avatar;
+      if (pending && sameChat && healthy(container) && !(context.chat?.length > 1)) {
+        active.pendingSince ?? (active.pendingSince = Date.now());
+        if (Date.now() - active.pendingSince < 2600) return;
+      }
       if (!state || !container) {
         closeFrame();
         if (showSetupHints && reason && container && hasAuthorMarker()) showNotice(container, reason);
@@ -11587,26 +11604,24 @@ function mountAuthorSelector(startDocument = document, helperApi, { showSetupHin
         return;
       }
       closeNotice();
-      const key = `${state.avatar}\0${state.entries.length}\0${api.version}`;
-      if (active?.container === container && active.key === key && active.frame.isConnected) return;
+      if (sameChat && active.count === state.entries.length && healthy(container)) {
+        active.pendingSince = null;
+        return;
+      }
       closeFrame();
-      const contents = doc.createElement("div");
-      contents.hidden = true;
-      contents.dataset.uosOriginal = "";
-      while (container.firstChild) contents.append(container.firstChild);
-      container.append(contents);
       const frame = doc.createElement("iframe");
       frame.title = "红豆粉开场白选择器";
       frame.dataset.uosAuthorFrame = "";
       frame.style.cssText = "display:block!important;position:relative!important;z-index:10!important;pointer-events:auto!important;width:100%;height:460px;border:0;background:transparent!important;color-scheme:only light!important;overflow:hidden";
-      container.append(frame);
-      active = { frame, container, contents, key };
+      container.before(frame);
+      active = { frame, avatar: state.avatar, characterId: state.characterId, chatId: context.chatId, count: state.entries.length };
       const frameDoc = frame.contentDocument;
       if (!frameDoc) throw Error("选择页 iframe 无法访问");
       frameDoc.open();
       frameDoc.write(authorHtml(state.entries.length));
       frameDoc.close();
       const root = frameDoc.querySelector("[data-uos]");
+      active.root = root;
       root.__uosHostDocument = doc;
       if (!mountInDocument(frameDoc, helper, { backgroundService })) throw Error("选择页未挂载");
       const fitFrame = () => {
@@ -11636,7 +11651,10 @@ function mountAuthorSelector(startDocument = document, helperApi, { showSetupHin
     mount: mountInDocument,
     backgroundService,
     afterMigration: () => scan(),
-    getExistingRoot: () => active?.key.split("\0")[0] === host.SillyTavern?.getContext?.()?.characters?.[host.SillyTavern?.getContext?.()?.characterId]?.avatar ? active.frame.contentDocument?.querySelector("[data-uos]") : null
+    getExistingRoot: () => {
+      const context = host.SillyTavern?.getContext?.();
+      return active && active.characterId === context?.characterId && active.avatar === context?.characters?.[context.characterId]?.avatar && active.chatId === context.chatId && healthy(active.frame.nextElementSibling) ? active.root : null;
+    }
   });
   const observer = new host.MutationObserver(scan);
   if (doc.body) observer.observe(doc.body, { childList: true, subtree: true });
@@ -11645,11 +11663,13 @@ function mountAuthorSelector(startDocument = document, helperApi, { showSetupHin
     if (!(await active?.frame.contentDocument?.querySelector("[data-uos]")?.__uosPrepareForUpdate?.() ?? true)) return false;
     return menu.prepareForUpdate();
   }, close: () => {
+    if (closed) return;
+    closed = true;
     observer.disconnect();
+    style.remove();
     host.clearInterval(timer);
     runnerWindow?.removeEventListener?.("pagehide", onPageHide);
     menu.close();
-    active?.resize?.disconnect();
     closeFrame();
     closeNotice();
     if (doc.__uosAuthor === api) delete doc.__uosAuthor;
