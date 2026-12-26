@@ -112,11 +112,11 @@ test('masthead slider edits the draft and requests a live preview',()=>{
   let refreshed=0;
   const editor=createDesignEditor({el,design,fileField:()=>el('div'),refresh:()=>refreshed++});
   const art=editor.children.find(group=>group.children[0].textContent==='背景图片');
-  const wrap=art.children.find(node=>node.children[0]?.textContent?.startsWith('页眉底衬不透明度'));
+  const wrap=art.children.find(node=>node.children[0]?.textContent?.startsWith('页眉底衬强度'));
   const [label,input]=wrap.children;
   assert.equal(input.value,48);
   input.value='64';input.oninput();
   assert.equal(design.mastheadOpacity,64);
-  assert.equal(label.textContent,'页眉底衬不透明度 · 64%');
+  assert.equal(label.textContent,'页眉底衬强度 · 64%');
   assert.equal(refreshed,1);
 });

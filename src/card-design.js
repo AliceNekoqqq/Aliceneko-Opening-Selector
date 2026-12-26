@@ -148,8 +148,8 @@ export function createDesignEditor({el,design,fileField,refresh}) {
   reset.onclick=()=>{design.image='';upload.querySelector('input').value='';refresh()};
   art.append(upload,reset);
   slider(art,'垂直取景','focus',0,100,1);
-  slider(art,'页眉底衬不透明度','mastheadOpacity',mastheadOpacity.min,mastheadOpacity.max,1,'%');
-  art.append(el('p','uos-help','衬底向右渐隐，数值越低越透。展开整页预览可实时查看。'));
+  slider(art,'页眉底衬强度','mastheadOpacity',mastheadOpacity.min,mastheadOpacity.max,1,'%');
+  art.append(el('p','uos-help','调整标题和提示文字周围的柔光。展开整页预览可实时查看。'));
   const look=group('配色、字体和卡片');
   for(const [key,title] of Object.entries(colors)) {
     const line=el('div','row'), color=el('input'), clear=el('button','','随主题');
