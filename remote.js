@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.1" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.2" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -1442,7 +1442,7 @@ var cardWidths = {
 var colors = { accent: "强调色", text: "文字", surface: "卡片底色" };
 var validImage = (value) => typeof value === "string" && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 var bounded = (n, min, max, fallback) => Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
-var mastheadOpacity = { min: 60, max: 100, default: 72 };
+var mastheadOpacity = { min: 35, max: 100, default: 48 };
 var known = (obj, key) => typeof key === "string" && Object.hasOwn(obj, key);
 function normalizeDesign(raw = {}) {
   raw = raw || {};
@@ -1601,7 +1601,7 @@ function createDesignEditor({ el, design, fileField, refresh }) {
   art.append(upload, reset);
   slider(art, "垂直取景", "focus", 0, 100, 1);
   slider(art, "页眉底衬不透明度", "mastheadOpacity", mastheadOpacity.min, mastheadOpacity.max, 1, "%");
-  art.append(el("p", "uos-help", "数值越低，背景越容易透出。展开整页预览可实时查看。"));
+  art.append(el("p", "uos-help", "衬底向右渐隐，数值越低越透。展开整页预览可实时查看。"));
   const look = group("配色、字体和卡片");
   for (const [key, title] of Object.entries(colors)) {
     const line = el("div", "row"), color2 = el("input"), clear = el("button", "", "随主题");
@@ -8990,8 +8990,8 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 
 /* Author story entrance: title first, one compact tool row. */
 .uos-masthead{
-  --uos-masthead-alpha:var(--uos-masthead-opacity,72%);
-  --uos-masthead-surface:color-mix(in srgb,var(--panel) var(--uos-masthead-alpha),transparent);
+  --uos-masthead-alpha:var(--uos-masthead-opacity,48%);
+  --uos-masthead-surface:color-mix(in srgb,var(--panel) max(64%,var(--uos-masthead-alpha)),transparent);
   --uos-masthead-ink:#fff5fa;
   --uos-masthead-text:color-mix(in srgb,var(--text) 52%,var(--uos-masthead-ink));
   --uos-masthead-title:color-mix(in srgb,var(--text) 72%,var(--uos-masthead-ink));
@@ -9000,11 +9000,16 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 }
 .uos:is([data-theme=paper],[data-theme=school]) .uos-masthead{--uos-masthead-ink:#241724}
 .uos-masthead-copy{
-  width:fit-content;max-width:100%;margin-bottom:12px;padding:clamp(10px,2vw,16px) clamp(12px,2vw,19px);
-  border:1px solid var(--uos-masthead-edge);border-radius:13px;
-  background:linear-gradient(145deg,color-mix(in srgb,color-mix(in srgb,var(--panel) 94%,var(--accent)) var(--uos-masthead-alpha),transparent),var(--uos-masthead-surface));
-  backdrop-filter:blur(9px);
-  box-shadow:0 4px 16px #0002;
+  position:relative;isolation:isolate;width:fit-content;max-width:100%;margin-bottom:12px;padding:8px 12px 10px;
+}
+.uos-masthead-copy::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:12px;
+  background:color-mix(in srgb,var(--panel) var(--uos-masthead-alpha),transparent);
+  backdrop-filter:blur(4px);
+  mask-image:linear-gradient(to right,#000 0 55%,#000b 78%,transparent);
+}
+.uos-masthead-copy .uos-brand-copy,.uos-masthead-copy :is(.uos-kicker,h1,.uos-intro){
+  text-shadow:0 1px 2px var(--panel),0 0 8px color-mix(in srgb,var(--panel) 78%,transparent);
 }
 .uos .uos-masthead-copy .uos-brand{margin-bottom:10px}
 .uos .uos-masthead-copy .uos-brand-copy small{overflow-wrap:anywhere}
