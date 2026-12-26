@@ -11,6 +11,7 @@ const cardWidths = {
 const colors = {accent:'强调色',text:'文字',surface:'卡片底色'};
 const validImage = value => typeof value==='string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 const bounded = (n,min,max,fallback) => Number.isFinite(n) ? Math.max(min,Math.min(max,n)) : fallback;
+const mastheadOpacity = {min:60,max:100,default:72};
 const known = (obj,key) => typeof key==='string' && Object.hasOwn(obj,key);
 
 export function normalizeDesign(raw={}) {
@@ -19,6 +20,7 @@ export function normalizeDesign(raw={}) {
     image:validImage(raw.image)?raw.image:'',
     focus:bounded(raw.focus,0,100,50),
     opacity:bounded(raw.opacity,0,100,100),
+    mastheadOpacity:bounded(raw.mastheadOpacity,mastheadOpacity.min,mastheadOpacity.max,mastheadOpacity.default),
     font:known(fonts,raw.font)?raw.font:'',
     shape:known(shapes,raw.shape)?raw.shape:'',
     ...(known(cardWidths,raw.cardWidth)?{cardWidth:raw.cardWidth}:{}),
@@ -63,6 +65,7 @@ export function applyDesign(root, raw, animate=true) {
   const set = (selector,prop,value) => {
     if (value) rules.push(scope + selector + '{' + prop + ':' + value + '!important}');
   };
+  set('', '--uos-masthead-opacity', design.mastheadOpacity+'%');
   for (const key of ['text','accent']) set('', '--'+key, design[key]);
   if (design.text) set('', '--muted',design.text);
   if (design.font) set(' :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)','font-family',fonts[design.font]);
@@ -116,12 +119,12 @@ export function createDesignEditor({el,design,fileField,refresh}) {
     row(parent,title,box);
     return box;
   }
-  function slider(parent,title,key,min,max,step) {
+  function slider(parent,title,key,min,max,step,suffix='') {
     const input=el('input');
     Object.assign(input,{type:'range',min,max,step,value:design[key]});
-    const caption=el('span','',title+' · '+design[key]);
+    const caption=el('span','',title+' · '+design[key]+suffix);
     const wrap=el('label');
-    input.oninput=()=>{design[key]=Number(input.value);caption.textContent=title+' · '+input.value;refresh()};
+    input.oninput=()=>{design[key]=Number(input.value);caption.textContent=title+' · '+input.value+suffix;refresh()};
     wrap.append(caption,input);parent.append(wrap);
   }
   const motion=group('前景动效');
@@ -145,6 +148,8 @@ export function createDesignEditor({el,design,fileField,refresh}) {
   reset.onclick=()=>{design.image='';upload.querySelector('input').value='';refresh()};
   art.append(upload,reset);
   slider(art,'垂直取景','focus',0,100,1);
+  slider(art,'页眉底衬不透明度','mastheadOpacity',mastheadOpacity.min,mastheadOpacity.max,1,'%');
+  art.append(el('p','uos-help','数值越低，背景越容易透出。展开整页预览可实时查看。'));
   const look=group('配色、字体和卡片');
   for(const [key,title] of Object.entries(colors)) {
     const line=el('div','row'), color=el('input'), clear=el('button','','随主题');

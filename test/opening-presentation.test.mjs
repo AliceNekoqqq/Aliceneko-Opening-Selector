@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {openingLayout,coverPresentation,applyOpeningCover,applyOpeningCardCover} from '../src/opening-presentation.js';
 import {createCoverSettings} from '../src/cover-settings.js';
-import {applyDesign,normalizeDesign} from '../src/card-design.js';
+import {applyDesign,createDesignEditor,normalizeDesign} from '../src/card-design.js';
 
 function el(tag,className='',textContent=''){
   return {tag,className,textContent,children:[],attrs:{},dataset:{},style:{},classList:{add(){}},
@@ -94,4 +94,29 @@ test('card width uses scoped grids and leaves the catalog in one column',()=>{
   applyDesign(root,{cardWidth:'wide'});
   assert.match(root.children.at(-1).textContent,/:not\(\[data-layout=catalog\]\) :is\(\.uos-grid,\.uos-user-list\).*310px/);
   assert.equal(normalizeDesign({cardWidth:'unknown'}).cardWidth,undefined);
+});
+
+test('masthead opacity has a translucent default, is clamped, and stays per design',()=>{
+  assert.equal(normalizeDesign().mastheadOpacity,72);
+  assert.equal(normalizeDesign({mastheadOpacity:0}).mastheadOpacity,60);
+  assert.equal(normalizeDesign({mastheadOpacity:120}).mastheadOpacity,100);
+  assert.equal(normalizeDesign({mastheadOpacity:'83'}).mastheadOpacity,72);
+  const root=el('main');root.ownerDocument={createElement:el};root.dataset={};
+  applyDesign(root,{mastheadOpacity:81,opacity:42});
+  assert.match(root.children.at(-1).textContent,/--uos-masthead-opacity:81%/);
+  assert.match(root.children.at(-1).textContent,/var\(--panel,var\(--surface\)\) 42%/);
+});
+
+test('masthead slider edits the draft and requests a live preview',()=>{
+  const design=normalizeDesign();
+  let refreshed=0;
+  const editor=createDesignEditor({el,design,fileField:()=>el('div'),refresh:()=>refreshed++});
+  const art=editor.children.find(group=>group.children[0].textContent==='背景图片');
+  const wrap=art.children.find(node=>node.children[0]?.textContent?.startsWith('页眉底衬不透明度'));
+  const [label,input]=wrap.children;
+  assert.equal(input.value,72);
+  input.value='64';input.oninput();
+  assert.equal(design.mastheadOpacity,64);
+  assert.equal(label.textContent,'页眉底衬不透明度 · 64%');
+  assert.equal(refreshed,1);
 });
