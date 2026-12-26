@@ -78,12 +78,61 @@ function exercise(buildAuthorHtml,mountInDocument){
   return widths.join(', ');
 }
 
+// Start at the host entry point: direct mountInDocument tests cannot catch
+// Tavern replacing the first message or an attached iframe losing its document.
+function exerciseAuthorLifecycle(mountAuthorSelector){
+  const check=(ok,label)=>{if(!ok)throw Error('author lifecycle: '+label)};
+  const chat=document.createElement('div');chat.id='chat';
+  chat.innerHTML='<div class="mes" mesid="0"><div class="mes_text_container"><div class="mes_text">原始选择页</div></div></div>';
+  document.body.append(chat);
+  const card={avatar:'lifecycle.png',data:{first_mes:'<UniversalOpeningSelector/>',alternate_greetings:['正式开场']}};
+  const ctx={characters:[card],characterId:0,chatId:'initial'};
+  window.SillyTavern={getContext:()=>ctx};
+  let last=0,swipe=0,pending=false;
+  const helper={getLastMessageId:()=>last,getCharWorldbookNames:()=>({primary:null,additional:[]}),
+    getChatMessages:()=>pending?[]:[{role:'assistant',swipe_id:swipe,swipes:[card.data.first_mes,'正式开场']}]};
+  const api=mountAuthorSelector(document,helper,{showSetupHints:true});
+  const frame=()=>chat.querySelector('iframe[data-uos-author-frame]');
+  const live=()=>chat.querySelectorAll('iframe[data-uos-author-frame]').length===1&&
+    frame().contentDocument.querySelector('[data-uos-mounted="1"] .uos-masthead')&&frame().getBoundingClientRect().height>=420;
+  const text=()=>chat.querySelector('.mes_text');
+  try{
+    check(live(),'initial mount');
+    const initial=frame();
+    const input=initial.contentDocument.querySelector('.uos-search input');
+    input.value='草稿';
+    text().innerHTML='<p>刷新后的选择页</p>';api.scan();
+    check(frame()===initial&&live()&&input.isConnected&&input.value==='草稿','preserve on body rewrite');
+    text().replaceWith(text().cloneNode(true));api.scan();
+    check(live()&&frame()===initial&&getComputedStyle(text()).display==='none','replace text element');
+    pending=true;api.scan();
+    check(frame()===initial&&live(),'incomplete snapshot');
+    pending=false;api.scan();
+    initial.contentDocument.body.replaceChildren();api.scan();
+    check(frame()!==initial&&live(),'empty iframe recovery');
+    const mes=chat.querySelector('.mes');
+    mes.replaceWith(mes.cloneNode(true));api.scan();
+    check(live(),'cloned message leaves exactly one live frame');
+    frame().remove();api.scan();check(live(),'removed frame recovery');
+    swipe=1;text().textContent='正式开场';api.scan();
+    check(!frame()&&getComputedStyle(text()).display!=='none'&&text().textContent==='正式开场','reveal latest host content');
+    swipe=0;ctx.chatId='fresh';api.scan();check(live(),'new chat');
+    pending=true;ctx.chatId='different';api.scan();check(!frame(),'no snapshot reuse across chats');
+    pending=false;api.scan();check(live(),'entry restored');
+    last=1;api.scan();check(!frame(),'continued chat');
+    last=0;api.scan();check(live(),'return to first message');
+  }finally{api.close()}
+  check(!frame()&&getComputedStyle(text()).display!=='none','unmount');
+  chat.remove();
+}
+
 const dir=mkdtempSync(join(tmpdir(),'uos-cover-'));
 try{
   await build({stdin:{resolveDir:process.cwd(),contents:`
     import {buildAuthorHtml} from './src/author-template.js';
     import {mountInDocument} from './src/selector.js';
-    try { document.title='PASS '+(${exercise.toString()})(buildAuthorHtml,mountInDocument) }
+    import {mountAuthorSelector} from './src/author.js';
+    try { (${exerciseAuthorLifecycle.toString()})(mountAuthorSelector);document.title='PASS '+(${exercise.toString()})(buildAuthorHtml,mountInDocument) }
     catch(e){document.title='FAIL '+e.message+' '+e.stack?.slice(0,350)}
   `},bundle:true,outfile:join(dir,'check.js')});
   const page=join(dir,'index.html');
@@ -93,5 +142,5 @@ try{
     {encoding:'utf8',timeout:45000,maxBuffer:4*1024*1024,stdio:['ignore','pipe','pipe']});
   const title=html.match(/<title>([^<]*)<\/title>/)?.[1];
   assert.match(title||'',/^PASS /);
-  console.log('Cover passed at',title.slice(5));
+  console.log('Author lifecycle passed. Cover passed at',title.slice(5));
 }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}

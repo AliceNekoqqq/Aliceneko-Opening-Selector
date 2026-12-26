@@ -17,16 +17,16 @@ export function inspectAuthorState(context,helper){
   const greetings=data.alternate_greetings??card.alternate_greetings;
   if(!first.trimStart().startsWith(AUTHOR_MARKER))return {state:null,reason:'已加载作者脚本。请把主开场第一行改为 <UniversalOpeningSelector/>，把原主开场移到备用开场第一条，保存角色卡后新建聊天。'};
   if(greetings!=null&&!Array.isArray(greetings))return {state:null,reason:'角色卡备用开场格式异常，请检查角色卡。'};
-  if(typeof helper?.getChatMessages!=='function')return {state:null,reason:'已识别角色卡设置，但酒馆助手消息接口尚未就绪。请检查酒馆助手是否启用。'};
+  if(typeof helper?.getChatMessages!=='function')return {state:null,pending:true,reason:'已识别角色卡设置，但酒馆助手消息接口尚未就绪。请检查酒馆助手是否启用。'};
   let message,last;
-  try{message=helper.getChatMessages(0,{include_swipes:true})?.[0];last=helper.getLastMessageId?.()}catch{return {state:null,reason:'读取首条消息失败。请保存角色卡并新建聊天。'}}
+  try{message=helper.getChatMessages(0,{include_swipes:true})?.[0];last=helper.getLastMessageId?.()}catch{return {state:null,pending:true,reason:'读取首条消息失败。请保存角色卡并新建聊天。'}}
   // Fresh single-greeting chats may omit swipe metadata until another opening
   // exists. The current message still has to be the explicit author entry.
   if(Number(last??0)>0||Number(message?.swipe_id??0)!==0)return {state:null,reason:null};
   const entryMessage=Array.isArray(message?.swipes)&&message.swipes.length
     ?message.swipes[0]:message?.message;
   if(message?.role!=='assistant'||!String(entryMessage||'').trimStart().startsWith(AUTHOR_MARKER))
-    return {state:null,reason:'角色卡标记已准备好，但当前首条消息不是选择页。请保存角色卡并新建聊天。'};
+    return {state:null,pending:!message||(message.role==='assistant'&&!String(entryMessage??'').trim()),reason:'角色卡标记已准备好，但当前首条消息不是选择页。请保存角色卡并新建聊天。'};
   return {state:{characterId:context.characterId,avatar:card.avatar,entries:greetings||[]},reason:null};
 }
 
@@ -45,14 +45,27 @@ export function mountAuthorSelector(startDocument=document,helperApi,{showSetupH
   // Replacing a script must recover the original message from any older frame.
   for(const stale of doc.querySelectorAll('iframe[data-uos-author-frame]')){
     const container=stale.parentElement,contents=stale.previousElementSibling;
-    if(container&&contents?.matches('div[hidden]')){
+    if(container&&contents?.matches('div[hidden][data-uos-original]')){
       while(contents.firstChild)container.insertBefore(contents.firstChild,contents);
       contents.remove();
     }
     stale.remove();
   }
   const host=doc.defaultView||globalThis,helper=helperApi||host.TavernHelper||host;
-  let active=null,notice=null,updating=false;
+  // Tavern replaces .mes_text (or just its contents) after rendering a new chat.
+  // Keep the live document outside that rewrite target. The original is hidden
+  // only while its sibling exists, so removal reveals the latest host text.
+  const style=doc.createElement('style');
+  style.textContent='#chat .mes iframe[data-uos-author-frame] + :is(.mes_text,.mes_text_container){display:none!important}';
+  doc.head.append(style);
+  let active=null,notice=null,updating=false,closed=false;
+  function healthy(container){
+    if(!active||!container||!container.isConnected)return false;
+    const {frame,root}=active;
+    return frame.isConnected&&frame.nextElementSibling===container&&root?.isConnected&&
+      frame.contentDocument===root.ownerDocument&&root.dataset.uosMounted==='1'&&
+      !!root.querySelector('.uos-masthead')&&!!root.querySelector('[data-grid]');
+  }
   function hasAuthorMarker(){
     try{const context=host.SillyTavern?.getContext?.();const c=context?.characters?.[context?.characterId];const d=c?.data||c;return String(d?.first_mes??c?.first_mes??'').trimStart().startsWith(AUTHOR_MARKER)}catch{return false}
   }
@@ -67,34 +80,51 @@ export function mountAuthorSelector(startDocument=document,helperApi,{showSetupH
     const copy=doc.createElement('span');copy.textContent=message;notice.append(art,copy);container.prepend(notice);
   }
   function closeFrame(){
-    active?.frame.contentDocument?.querySelector('[data-uos]')?.__uosDispose?.();
     if(!active)return;
-    const {frame,container,contents,resize}=active;active=null;resize?.disconnect();
+    const {frame,root,resize}=active;active=null;
+    resize?.disconnect();
+    // A detached iframe no longer exposes contentDocument. Dispose the
+    // original root anyway, including listeners and any open settings sheet.
+    try{root?.__uosDispose?.()}catch(error){console.warn('[Aliceneko Opening Selector] 清理旧选择页失败',error)}
     frame.remove();
-    if(container.isConnected){while(contents.firstChild)container.insertBefore(contents.firstChild,contents);contents.remove()}
   }
   function scan(){
-    if(updating)return;updating=true;
+    if(closed||updating)return;updating=true;
     try{
       menu.scan();
-      const {state,reason}=inspectAuthorState(host.SillyTavern?.getContext?.(),helper);
+      const context=host.SillyTavern?.getContext?.();
+      const {state,reason,pending}=inspectAuthorState(context,helper);
       const first=doc.querySelector('#chat .mes[mesid="0"],#chat .mes[data-mesid="0"]');
-      const container=first?.querySelector('.mes_text,.mes_text_container')||first;
+      const container=first?.querySelector('.mes_text')||first?.querySelector('.mes_text_container');
+      // A host rerender may clone the markup, but never the iframe document.
+      for(const copy of first?.querySelectorAll('iframe[data-uos-author-frame]')||[]){
+        if(copy!==active?.frame)copy.remove();
+      }
+      const sameChat=active&&active.chatId===context?.chatId&&active.characterId===context?.characterId&&
+        active.avatar===context?.characters?.[context.characterId]?.avatar;
+      // An incomplete helper snapshot must not discard an already validated
+      // page or its draft. An explicit swipe, new message or chat change wins.
+      if(pending&&sameChat&&healthy(container)&&!(context.chat?.length>1)){
+        active.pendingSince??=Date.now();
+        if(Date.now()-active.pendingSince<2600)return;
+      }
       if(!state||!container){closeFrame();if(showSetupHints&&reason&&container&&hasAuthorMarker())showNotice(container,reason);else closeNotice();return}
       closeNotice();
-      const key=`${state.avatar}\u0000${state.entries.length}\u0000${api.version}`;
-      if(active?.container===container&&active.key===key&&active.frame.isConnected)return;
+      if(sameChat&&active.count===state.entries.length&&healthy(container)){
+        active.pendingSince=null;
+        return;
+      }
       closeFrame();
-      const contents=doc.createElement('div');contents.hidden=true;contents.dataset.uosOriginal='';while(container.firstChild)contents.append(container.firstChild);container.append(contents);
       const frame=doc.createElement('iframe');frame.title='红豆粉开场白选择器';frame.dataset.uosAuthorFrame='';
       // Some chat themes disable pointer events on message iframes. Without
       // an explicit override the UI remains visible, but every button is inert.
       frame.style.cssText='display:block!important;position:relative!important;z-index:10!important;pointer-events:auto!important;width:100%;height:460px;border:0;background:transparent!important;color-scheme:only light!important;overflow:hidden';
-      container.append(frame);active={frame,container,contents,key};
+      container.before(frame);
+      active={frame,avatar:state.avatar,characterId:state.characterId,chatId:context.chatId,count:state.entries.length};
       const frameDoc=frame.contentDocument;
       if(!frameDoc)throw Error('选择页 iframe 无法访问');
       frameDoc.open();frameDoc.write(authorHtml(state.entries.length));frameDoc.close();
-      const root=frameDoc.querySelector('[data-uos]');root.__uosHostDocument=doc;
+      const root=frameDoc.querySelector('[data-uos]');active.root=root;root.__uosHostDocument=doc;
       if(!mountInDocument(frameDoc,helper,{backgroundService}))throw Error('选择页未挂载');
       // Measure content, not document.scrollHeight: the latter is at least the
       // current iframe viewport and cannot shrink after filtering/collapsing.
@@ -109,10 +139,14 @@ export function mountAuthorSelector(startDocument=document,helperApi,{showSetupH
     finally{updating=false}
   }
   const menu=createAuthorMenu({doc,host,helper,getContext:()=>host.SillyTavern?.getContext?.(),authorHtml,mount:mountInDocument,backgroundService,afterMigration:()=>scan(),
-    getExistingRoot:()=>active?.key.split('\u0000')[0]===(host.SillyTavern?.getContext?.()?.characters?.[host.SillyTavern?.getContext?.()?.characterId]?.avatar)?active.frame.contentDocument?.querySelector('[data-uos]'):null});
+    getExistingRoot:()=>{
+      const context=host.SillyTavern?.getContext?.();
+      return active&&active.characterId===context?.characterId&&active.avatar===context?.characters?.[context.characterId]?.avatar&&
+        active.chatId===context.chatId&&healthy(active.frame.nextElementSibling)?active.root:null;
+    }});
   const observer=new host.MutationObserver(scan);if(doc.body)observer.observe(doc.body,{childList:true,subtree:true});
   const timer=host.setInterval(scan,1300),runnerWindow=startDocument.defaultView;
-  const api={version:AUTHOR_VERSION,scan,open:menu.open,prepareForUpdate:async()=>{if(!(await active?.frame.contentDocument?.querySelector('[data-uos]')?.__uosPrepareForUpdate?.()??true))return false;return menu.prepareForUpdate()},close:()=>{observer.disconnect();host.clearInterval(timer);runnerWindow?.removeEventListener?.('pagehide',onPageHide);menu.close();active?.resize?.disconnect();closeFrame();closeNotice();if(doc.__uosAuthor===api)delete doc.__uosAuthor}};
+  const api={version:AUTHOR_VERSION,scan,open:menu.open,prepareForUpdate:async()=>{if(!(await active?.frame.contentDocument?.querySelector('[data-uos]')?.__uosPrepareForUpdate?.()??true))return false;return menu.prepareForUpdate()},close:()=>{if(closed)return;closed=true;observer.disconnect();style.remove();host.clearInterval(timer);runnerWindow?.removeEventListener?.('pagehide',onPageHide);menu.close();closeFrame();closeNotice();if(doc.__uosAuthor===api)delete doc.__uosAuthor}};
   const onPageHide=()=>{if(doc.__uosAuthor===api)api.close()};doc.__uosAuthor=api;
   if(runnerWindow!==host)runnerWindow?.addEventListener?.('pagehide',onPageHide,{once:true});
   scan();return api;
