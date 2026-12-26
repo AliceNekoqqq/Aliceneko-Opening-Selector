@@ -18,7 +18,7 @@ function exercise(buildAuthorHtml,mountInDocument){
     frame.width=w;
     const doc=frame.contentDocument;
     const model={
-      title:'选择你的职高起点',subtitle:'选择一个开场，故事将从那里继续。',theme:'school',
+      title:'选择你的职高起点',subtitle:'选择一个开场，故事将从这里继续。',theme:'school',
       entries:[{title:'大姨-方晶颜开场',description:'喜欢喝酒的酒鬼大姨',names:'方晶颜',coverStyle:'poster',coverSize:'portrait'}],design:{effects:['petal']},storyMap:{nodes:[{id:'a',title:'主线'}]}
     };
     doc.open();doc.write(buildAuthorHtml(model,8));doc.close();
