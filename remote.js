@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.4" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.5" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -965,9 +965,9 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     const lines = svg("svg", { "aria-hidden": "true" }, world);
     const focus = source || selection;
     const related = /* @__PURE__ */ new Set();
-    const paths = routes(map.nodes, map.links);
+    const paths2 = routes(map.nodes, map.links);
     map.links.forEach((link, i) => {
-      const route = paths[i], color3 = link.color || "var(--tone)";
+      const route = paths2[i], color3 = link.color || "var(--tone)";
       const current = focus === link || focus && (focus.id === link.from || focus.id === link.to);
       if (current) {
         related.add(link.from);
@@ -1473,7 +1473,7 @@ function mountDesign(root, raw, host, avatar, controls, el, className) {
   const toggle = el("button", className);
   toggle.type = "button";
   function update() {
-    toggle.textContent = paused ? "开启动效" : "暂停动效";
+    toggle.title = toggle.textContent = paused ? "开启动效" : "暂停动效";
     toggle.setAttribute("aria-pressed", String(!paused));
   }
   toggle.onclick = () => {
@@ -1505,6 +1505,7 @@ function applyDesign(root, raw, animate = true) {
   set("", "--uos-masthead-opacity", design.mastheadOpacity + "%");
   for (const key of ["text", "accent"]) set("", "--" + key, design[key]);
   if (design.text) set("", "--muted", design.text);
+  set("", "--uos-cover-custom", design.accent);
   if (design.font) set(" :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)", "font-family", fonts[design.font]);
   const cards = " :is(.uos-card,.uos-user-card)";
   if (design.cardWidth) set(":not([data-layout=catalog]) :is(.uos-grid,.uos-user-list)", "grid-template-columns", cardWidths[design.cardWidth]);
@@ -1601,7 +1602,7 @@ function createDesignEditor({ el, design, fileField, refresh }) {
   art.append(upload, reset);
   slider(art, "垂直取景", "focus", 0, 100, 1);
   slider(art, "页眉底衬强度", "mastheadOpacity", mastheadOpacity.min, mastheadOpacity.max, 1, "%");
-  art.append(el("p", "uos-help", "调整标题和提示文字周围的柔光。展开整页预览可实时查看。"));
+  art.append(el("p", "uos-help", "调整封面下方的渐变深浅，保留上方背景。展开整页预览可实时查看。"));
   const look = group("配色、字体和卡片");
   for (const [key, title] of Object.entries(colors)) {
     const line = el("div", "row"), color2 = el("input"), clear = el("button", "", "随主题");
@@ -3518,10 +3519,10 @@ function createOpeningBlindBox({ doc, host = doc.defaultView, getItems, getAllIt
 
 // src/opening-favorites-ui.js
 function openingFavoriteButton(el, { key, title, selected = false, onToggle }) {
-  const button = el("button", "uos-opening-favorite"), icon = el("span", "", selected ? "★" : "☆");
+  const button = el("button", "uos-opening-favorite"), icon2 = el("span", "", selected ? "★" : "☆");
   button.type = "button";
-  icon.setAttribute("aria-hidden", "true");
-  button.append(icon);
+  icon2.setAttribute("aria-hidden", "true");
+  button.append(icon2);
   const label2 = (selected ? "取消收藏：" : "收藏：") + title;
   button.setAttribute("aria-label", label2);
   button.setAttribute("title", label2);
@@ -5412,10 +5413,10 @@ var OPENING_ACTION_CSS = `
 @media(prefers-reduced-motion:reduce){:is(.uos-card-details .uos-card-preview-button,.uos-user-panel .uos-user-card .uos-user-preview-button){transition:none}}
 `;
 function decorateOpeningPreviewButton(button, el) {
-  const icon = el("span", "uos-reading-icon"), arrow = el("span", "uos-reading-arrow", "→");
-  icon.setAttribute("aria-hidden", "true");
+  const icon2 = el("span", "uos-reading-icon"), arrow = el("span", "uos-reading-arrow", "→");
+  icon2.setAttribute("aria-hidden", "true");
   arrow.setAttribute("aria-hidden", "true");
-  button.replaceChildren(icon, el("span", "uos-reading-label", "预览完整正文"), arrow);
+  button.replaceChildren(icon2, el("span", "uos-reading-label", "预览完整正文"), arrow);
 }
 
 // src/update-control.js
@@ -7218,9 +7219,9 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
         button.type = "button";
         button.dataset.mode = mode;
         button.setAttribute("aria-pressed", String(displayMode === mode));
-        const icon = el("span", "uos-display-mode-icon", glyph);
-        icon.setAttribute("aria-hidden", "true");
-        button.append(icon, doc.createTextNode(label2));
+        const icon2 = el("span", "uos-display-mode-icon", glyph);
+        icon2.setAttribute("aria-hidden", "true");
+        button.append(icon2, doc.createTextNode(label2));
         button.onclick = () => setDisplayMode(mode);
         return button;
       };
@@ -7502,6 +7503,97 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
   doc.__uosPlayer = api;
   if (runnerWindow !== host) runnerWindow?.addEventListener?.("pagehide", onPageHide, { once: true });
   return api;
+}
+
+// src/author-cover.js
+var paths = {
+  people: "M2 20v-1a6.2 5 0 0 1 12.4 0v1M11.9 7.6a3.7 3.7 0 1 1-7.4 0a3.7 3.7 0 1 1 7.4 0M16 4.8a3.5 3.5 0 0 1 0 6.7M17 14q5 .8 5 6",
+  theme: "M12 2.5a9.5 9.5 0 0 0 0 19c3.8 0-.6-5.6 4.2-5.6 4.1 0 5.3-2.1 5.3-5.2C21.5 6.2 17 2.5 12 2.5zM6.8 12h.5M9.2 7.9h.5M14.6 7.5h.5M17.5 11.1h.5",
+  settings: "M3 7h2M10 7h11M3 17h11M19 17h2M10 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
+  more: "M4 12h1M11.5 12h1M19 12h1",
+  cards: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  map: "M14.8 5.3a2.8 2.8 0 1 1-5.6 0 2.8 2.8 0 1 1 5.6 0M8 18a2.8 2.8 0 1 1-5.6 0 2.8 2.8 0 1 1 5.6 0M21.6 18a2.8 2.8 0 1 1-5.6 0 2.8 2.8 0 1 1 5.6 0M12 8v4H5.2v3.2M12 12h6.8v3.2"
+};
+var icon = (name2) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="${name2 === "more" ? 3 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name2]}"/></svg>`;
+var tool = (name2, attr, label2) => `<button type="button" data-${attr} aria-label="${label2}" title="${label2}">${icon(name2)}</button>`;
+function authorCoverMarkup() {
+  return `<header class="uos-masthead">
+  <div class="uos-background-art" aria-hidden="true"></div>
+  <div class="uos-cover-bar">
+    <div class="uos-cover-id">${brandMarkMarkup()}<strong data-card-name></strong></div>
+    <div class="uos-actions" role="group" aria-label="选择页工具">
+      ${tool("people", "people-list", "人物列表")}${tool("theme", "theme-button", "切换主题")}
+      <div class="uos-motion-slot"></div>
+      ${tool("settings", "settings-button", "作者设置")}
+      <details class="uos-more">
+        <summary title="更多 · 生成开场白与帮助" aria-label="更多 · 生成开场白与帮助">${icon("more")}</summary>
+        <div class="uos-more-panel">
+          <button type="button" data-generate-opening>＋ 生成开场白</button>
+          <div class="uos-cover-help"><small class="uos-version-badge"></small></div>
+        </div>
+      </details>
+    </div>
+  </div>
+  <div class="uos-cover-bottom">
+    <div class="uos-masthead-copy">
+      <span class="uos-kicker">STORY INDEX</span>
+      <h1 data-title></h1>
+      <p class="uos-intro" data-subtitle></p>
+    </div>
+    <div class="uos-top">
+      <p class="uos-opening-count" data-opening-count><b data-count-value></b> 个开场</p>
+      <div class="uos-display-mode" data-mode="cards" role="group" aria-label="开场白展示模式" hidden>
+        <button type="button" class="uos-display-mode-option" data-mode="cards" aria-pressed="true">${icon("cards")}卡片模式</button>
+        <button type="button" class="uos-display-mode-option" data-mode="map" aria-pressed="false">${icon("map")}图谱模式</button>
+      </div>
+    </div>
+    <p class="uos-status uos-top-status" data-top-status role="status"></p>
+  </div>
+</header>`;
+}
+function titleParts(title) {
+  const chars = typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter("zh", { granularity: "grapheme" }).segment(title), (item) => item.segment) : Array.from(title);
+  const cut = Math.max(Math.floor(chars.length / 2), chars.length - 4);
+  if (chars.length < 3) return ["", title];
+  const prefix = chars.slice(0, cut).join(""), tail = chars.slice(cut).join("");
+  if (/[a-z0-9]$/i.test(prefix) && /^[a-z0-9]/i.test(tail)) {
+    const word = title.match(/\s(\S+)$/u);
+    return word ? [title.slice(0, -word[1].length), word[1]] : ["", title];
+  }
+  return [prefix, tail];
+}
+function renderAuthorCover(root, model, count, cardName) {
+  const heading = root.querySelector("[data-title]");
+  if (heading.textContent !== model.title) {
+    const [prefix, tail] = titleParts(model.title);
+    heading.textContent = prefix;
+    const accent = root.ownerDocument.createElement("span");
+    accent.textContent = tail;
+    heading.append(accent);
+  }
+  root.querySelector("[data-card-name]").textContent = cardName || "";
+  root.querySelector("[data-subtitle]").textContent = model.subtitle === "选择一个开场，故事将从那里继续。" ? "" : model.subtitle;
+  root.querySelector("[data-count-value]").textContent = String(count).padStart(2, "0");
+  root.querySelector("[data-opening-count]").setAttribute("aria-label", `共 ${count} 个开场`);
+  root.querySelector(".uos-display-mode").hidden = !model.storyMap?.nodes?.length;
+}
+function bindCoverMenu(root) {
+  const menu = root.querySelector(".uos-more"), doc = root.ownerDocument;
+  const dismiss = (event) => {
+    if (menu.open && (!menu.contains(event.target) || event.target.closest("button"))) menu.open = false;
+  };
+  const escape = (event) => {
+    if (menu.open && event.key === "Escape") {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
+  };
+  doc.addEventListener("click", dismiss, true);
+  doc.addEventListener("keydown", escape);
+  return () => {
+    doc.removeEventListener("click", dismiss, true);
+    doc.removeEventListener("keydown", escape);
+  };
 }
 
 // src/map-editor.js
@@ -8701,31 +8793,8 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos[data-theme=wasteland] .uos-card{border-radius:3px;border-left:4px solid var(--accent);box-shadow:5px 6px 0 #0b111490}.uos[data-theme=wasteland] .uos-number{font:800 57px/1 system-ui,sans-serif}.uos[data-theme=wasteland] .uos-kicker{text-transform:uppercase;letter-spacing:.22em}.uos[data-theme=wasteland] .uos-cover{border-bottom:2px solid #f3a96999}
 .uos-search{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}.uos-search input,.uos-search select{min-width:0;flex:1 1 180px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}.uos-search-empty{grid-column:1/-1;color:var(--muted);padding:16px;border:1px dashed var(--line);border-radius:8px}
 
-/* The author page uses the active theme as a frame around the whole story index. */
-.uos{
-  border:2px solid var(--accent);
-  padding:clamp(25px,4vw,44px);
-  box-shadow:inset 0 0 0 5px #ffffff08;
-}
-.uos::after{
-  content:"";
-  position:absolute;
-  inset:9px;
-  z-index:0;
-  pointer-events:none;
-  border:1px solid var(--line);
-  border-radius:10px;
-  opacity:.75;
-  background:
-    linear-gradient(var(--accent),var(--accent)) left top/28px 2px no-repeat,
-    linear-gradient(var(--accent),var(--accent)) left top/2px 28px no-repeat,
-    linear-gradient(var(--accent),var(--accent)) right top/28px 2px no-repeat,
-    linear-gradient(var(--accent),var(--accent)) right top/2px 28px no-repeat,
-    linear-gradient(var(--accent),var(--accent)) left bottom/28px 2px no-repeat,
-    linear-gradient(var(--accent),var(--accent)) left bottom/2px 28px no-repeat,
-    linear-gradient(var(--accent),var(--accent)) right bottom/28px 2px no-repeat,
-    linear-gradient(var(--accent),var(--accent)) right bottom/2px 28px no-repeat;
-}
+/* Full-bleed cover, inset list. */
+.uos{--page-inset:clamp(18px,4vw,44px);padding:0 var(--page-inset) 25px;border:0}
 .uos> :not(.uos-dialog){z-index:1}
 .uos-top{flex-wrap:wrap;padding-bottom:17px;margin-bottom:24px;border-bottom:1px solid var(--line)}
 .uos-actions{margin-left:auto}
@@ -8740,12 +8809,8 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-footer{padding-top:18px;border-top:1px solid var(--line)}
 .uos[data-theme=neon]{box-shadow:0 0 26px #c277ed35,inset 0 0 0 5px #f572c008}
 .uos[data-theme=paper]{box-shadow:0 15px 35px #60423029,inset 0 0 0 5px #a64d3c08}
-.uos[data-theme=noir]::after{border-style:double;border-width:3px;opacity:.58}
-.uos[data-theme=ancient]::after{border-radius:2px;opacity:.85}
-.uos[data-theme=wasteland]::after{border-radius:2px}
 @media(max-width:600px){
-  .uos{padding:23px 18px 25px;border-radius:0!important;box-shadow:none!important}
-  .uos::after{inset:6px;border-radius:0;opacity:.55;background-size:18px 2px,2px 18px,18px 2px,2px 18px,18px 2px,2px 18px,18px 2px,2px 18px}
+  .uos{border-radius:0!important;box-shadow:none!important}
   .uos-top{gap:10px;margin-bottom:20px;padding-bottom:13px}
   .uos-kicker{font-size:10px;letter-spacing:.16em}
   .uos-intro{margin-bottom:18px}
@@ -8782,17 +8847,6 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos[data-theme=starmap]{--uos-theme-bg-active:var(--uos-theme-bg-starmap)}
 .uos[data-theme=rose]{--uos-theme-bg-active:var(--uos-theme-bg-rose)}
 .uos[data-theme=wasteland]{--uos-theme-bg-active:var(--uos-theme-bg-wasteland)}
-.uos-background-art{
-  position:absolute!important;z-index:0!important;top:0;left:0;right:0;height:clamp(300px,54vw,540px);
-  pointer-events:none;background-image:var(--uos-theme-bg-active);background-repeat:no-repeat;background-position:center top;background-size:cover;
-  opacity:.68;-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 44%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000 44%,transparent 100%);
-}
-.uos[data-background-generation="2"] .uos-background-art{background-image:linear-gradient(90deg,color-mix(in srgb,var(--bg) 34%,transparent),transparent 70%),var(--uos-theme-bg-active);height:var(--uos-scene-height,640px);opacity:.68;-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 58%,#0009 78%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000 58%,#0009 78%,transparent 100%)}
-.uos[data-theme=paper] .uos-background-art{opacity:.92;mix-blend-mode:multiply}
-.uos[data-theme=neon] .uos-background-art{opacity:.68}
-.uos[data-theme=meadow] .uos-background-art{opacity:.56}
-.uos[data-theme=rose] .uos-background-art{opacity:.56}
-.uos[data-theme=wasteland] .uos-background-art{opacity:.60}
 .uos-theme-art{position:absolute;z-index:2;top:7px;right:9px;width:50px;aspect-ratio:1;pointer-events:none;opacity:.95;filter:drop-shadow(0 2px 5px #0008);background-position:var(--theme-icon-position,0% 0%)}
 .uos-kicker::after{content:"";display:inline-block;flex:none;width:25px;height:25px;margin-left:2px;vertical-align:middle;filter:drop-shadow(0 1px 4px #0005);background-position:var(--theme-icon-position,0% 0%)}
 .uos-theme-swatch{position:relative;overflow:hidden}
@@ -8873,7 +8927,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-theme-swatch[data-theme=deepsea]{--sw-bg:#071a24;--sw-art:#18566a;--sw-accent:#84dadd}.uos-theme-swatch[data-theme=amber]{--sw-bg:#24170f;--sw-art:#966038;--sw-accent:#e9bd75}.uos-theme-swatch[data-theme=theatre]{--sw-bg:#1b111e;--sw-art:#77405b;--sw-accent:#e1b783}
 .uos[data-theme=deepsea],.uos-theme-swatch[data-theme=deepsea]{--theme-icon-position:75% 0%}.uos[data-theme=amber],.uos-theme-swatch[data-theme=amber]{--theme-icon-position:75% 33.333%}.uos[data-theme=theatre],.uos-theme-swatch[data-theme=theatre]{--theme-icon-position:75% 66.667%}
 .uos[data-theme=deepsea]{--uos-theme-bg-active:var(--uos-theme-bg-deepsea)}.uos[data-theme=amber]{--uos-theme-bg-active:var(--uos-theme-bg-amber)}.uos[data-theme=theatre]{--uos-theme-bg-active:var(--uos-theme-bg-theatre)}
-.uos[data-theme=deepsea] .uos-background-art{opacity:.54}.uos[data-theme=amber] .uos-background-art{opacity:.58}.uos[data-theme=theatre] .uos-background-art{opacity:.52}
+
 
 /* Three new themes: rainy last train, an aurora lighthouse and a glasshouse at dawn. */
 .uos{--uos-theme-bg-lasttrain:url("https://cdn.jsdelivr.net/gh/AliceNekoqqq/Aliceneko-Opening-Selector@817b8016942a4a0ae1ac8f1f424f44fb08f6e085/assets/theme-background-lasttrain.webp");--uos-theme-bg-aurora:url("https://cdn.jsdelivr.net/gh/AliceNekoqqq/Aliceneko-Opening-Selector@817b8016942a4a0ae1ac8f1f424f44fb08f6e085/assets/theme-background-aurora.webp");--uos-theme-bg-glasshouse:url("https://cdn.jsdelivr.net/gh/AliceNekoqqq/Aliceneko-Opening-Selector@817b8016942a4a0ae1ac8f1f424f44fb08f6e085/assets/theme-background-glasshouse.webp")}
@@ -8886,7 +8940,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-theme-swatch[data-theme=lasttrain]{--sw-bg:#101922;--sw-art:#3e4e5c;--sw-accent:#d9a86e}.uos-theme-swatch[data-theme=aurora]{--sw-bg:#081827;--sw-art:#1d5d6a;--sw-accent:#90e5d7}.uos-theme-swatch[data-theme=glasshouse]{--sw-bg:#15251e;--sw-art:#4f6c57;--sw-accent:#dab487}
 .uos[data-theme=lasttrain],.uos-theme-swatch[data-theme=lasttrain]{--theme-icon-position:100% 0%}.uos[data-theme=aurora],.uos-theme-swatch[data-theme=aurora]{--theme-icon-position:100% 33.333%}.uos[data-theme=glasshouse],.uos-theme-swatch[data-theme=glasshouse]{--theme-icon-position:100% 66.667%}
 .uos[data-theme=lasttrain]{--uos-theme-bg-active:var(--uos-theme-bg-lasttrain)}.uos[data-theme=aurora]{--uos-theme-bg-active:var(--uos-theme-bg-aurora)}.uos[data-theme=glasshouse]{--uos-theme-bg-active:var(--uos-theme-bg-glasshouse)}
-.uos[data-theme=lasttrain] .uos-background-art{opacity:.57}.uos[data-theme=aurora] .uos-background-art{opacity:.57}.uos[data-theme=glasshouse] .uos-background-art{opacity:.62}
+
 
 /* Moonlit shrine: indigo, quiet sakura and restrained shrine-gold. */
 .uos{--uos-theme-bg-japan:url("https://cdn.jsdelivr.net/gh/AliceNekoqqq/Aliceneko-Opening-Selector@817b8016942a4a0ae1ac8f1f424f44fb08f6e085/assets/theme-background-japan.webp")}
@@ -8896,13 +8950,13 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-theme-swatch[data-theme=japan]{--sw-bg:#151827;--sw-art:#64354d;--sw-accent:#dfbd9a}
 .uos[data-theme=japan],.uos-theme-swatch[data-theme=japan]{--theme-icon-position:0% 100%}
 .uos[data-theme=japan]{--uos-theme-bg-active:var(--uos-theme-bg-japan)}
-.uos[data-theme=japan] .uos-background-art{opacity:.62}
+
 
 /* Airy Japanese urban school-life theme; its two standalone assets keep old atlases unchanged. */
 .uos{--uos-theme-bg-school:url("https://cdn.jsdelivr.net/gh/AliceNekoqqq/Aliceneko-Opening-Selector@817b8016942a4a0ae1ac8f1f424f44fb08f6e085/assets/theme-background-school.webp")}
 .uos[data-theme=school]{--bg:#eef4fb;--panel:#ffffff;--surface:#f7faff;--text:#263b57;--muted:#536982;--accent:#32659b;--line:#b8cbdf;--art:#b9d9ee;--cover:radial-gradient(circle at 75% 22%,#f3bdd180,transparent 35%),linear-gradient(135deg,#c1dff3,#f8e5ed);--display:system-ui,"Noto Sans SC",sans-serif;--uos-theme-bg-active:var(--uos-theme-bg-school);background:radial-gradient(ellipse at 80% 0%,#e7c4d744,transparent 50%),var(--bg);color-scheme:light}
 .uos[data-theme=school] .uos-card{border-radius:15px;border-color:#b8cbdf;background:linear-gradient(145deg,#fff,#f5f8fe);box-shadow:0 10px 28px #5881a81a}
-.uos[data-theme=school] .uos-card-body{border-top:1px solid #d5deee}.uos[data-theme=school] .uos-background-art{opacity:.85}
+.uos[data-theme=school] .uos-card-body{border-top:1px solid #d5deee}
 .uos[data-theme=school] :is(input,select,textarea){color-scheme:light}
 .uos-theme-swatch[data-theme=school]{--sw-bg:#eef4fb;--sw-art:#c5dfef;--sw-accent:#32659b}
 .uos[data-theme=school] .uos-theme-art,.uos[data-theme=school] .uos-search-empty::before,.uos-theme-swatch[data-theme=school] .uos-theme-swatch-art{background-image:url("https://cdn.jsdelivr.net/gh/AliceNekoqqq/Aliceneko-Opening-Selector@b11e5addc6e1e60dae710ed4d83cb4c8565b77ea/assets/theme-icon-school.webp");background-size:contain;background-position:center;background-repeat:no-repeat;filter:drop-shadow(0 2px 4px #5881a833)}
@@ -8988,47 +9042,120 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-settings-savebar .uos-save{margin:0;width:100%}.uos-settings-savebar [data-save-state]:empty{display:none}
 @media(max-width:600px){[data-settings-dialog] .uos-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.uos-settings-group,.uos-settings-entry{padding:12px}.uos-settings-entry .uos-fields{grid-template-columns:1fr}}
 
-/* Author story entrance: title first, one compact tool row. */
-.uos-masthead{position:relative;padding:6px 0 16px;margin-bottom:18px;border-bottom:1px solid var(--line)}
-.uos{
+/* The illustration fills the cover; the shade starts relative to the copy,
+   so longer titles and status messages extend the dark area, not the toolbar. */
+.uos .uos-masthead{
   --uos-masthead-strength:var(--uos-masthead-opacity,48%);
-  --uos-masthead-ink:#fff5fa;
-  --uos-masthead-text:color-mix(in srgb,var(--text) 27%,var(--uos-masthead-ink));
-  --uos-masthead-edge:color-mix(in srgb,var(--panel) calc(48% + var(--uos-masthead-strength) * .46),transparent);
-  --uos-masthead-halo:color-mix(in srgb,var(--panel) var(--uos-masthead-strength),transparent);
+  --cover-tint:var(--uos-cover-custom,var(--accent));
+  --cover-pink:color-mix(in srgb,var(--cover-tint) 45%,#fff6f9);
+  --cover-white:color-mix(in srgb,var(--text) 8%,#fffbf8);
+  --shade:color-mix(in srgb,var(--bg) 12%,#1c1327);
+  --inset:clamp(16px,6vw,54px);
+  position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;
+  margin:0 calc(-1 * var(--page-inset)) 22px;min-height:clamp(390px,107vw,490px);
+  background:var(--shade);color:var(--cover-white);text-align:left;
 }
-.uos:is([data-theme=paper],[data-theme=school]){--uos-masthead-ink:#241724}
-.uos-masthead-copy{width:fit-content;max-width:100%;margin-bottom:9px;padding:5px 0 4px}
-.uos .uos-masthead-copy .uos-brand{gap:8px;margin-bottom:10px}
-.uos .uos-masthead-copy .uos-brand-avatar{width:40px;height:37px}
-.uos .uos-masthead-copy .uos-brand-copy strong{font-size:12px;letter-spacing:.02em}
-.uos .uos-masthead-copy .uos-brand-copy small{display:none}
-.uos[data-theme] :is(.uos-masthead-copy .uos-brand-copy strong,.uos-masthead-copy .uos-kicker,.uos-masthead-copy h1,.uos-masthead-copy .uos-intro,.uos-opening-count,.uos-masthead .uos-version-badge,.uos-top-status,.uos-results){
-  color:var(--uos-masthead-title,var(--uos-masthead-text));
-  paint-order:stroke fill;
-  -webkit-text-stroke:var(--uos-masthead-stroke,.8px) var(--uos-masthead-edge);
-  text-shadow:0 0 2px var(--uos-masthead-edge),0 1px 5px var(--uos-masthead-halo);
+.uos[data-theme=school] .uos-masthead{--cover-tint:var(--uos-cover-custom,#ff81aa);--shade:#1d1427}
+.uos-masthead .uos-background-art{
+  position:absolute;inset:0;z-index:-2;pointer-events:none;
+  background-image:var(--uos-theme-bg-active,none);background-size:cover;background-position:center top;background-repeat:no-repeat;
 }
-.uos .uos-masthead-copy h1{
-  --uos-masthead-title:color-mix(in srgb,var(--text) 43%,var(--uos-masthead-ink));
-  --uos-masthead-stroke:1.4px;
+.uos-masthead::before{
+  content:"";position:absolute;inset:0 0 auto;height:138px;pointer-events:none;z-index:-1;
+  background:linear-gradient(#180f23b3,transparent);
 }
-.uos .uos-masthead .uos-top-status:not(:empty){overflow-wrap:anywhere}
-.uos .uos-masthead .uos-kicker{display:block;font-size:10px;letter-spacing:.18em;line-height:1.5;padding-right:64px;opacity:1}
-.uos .uos-masthead .uos-kicker:before{display:none}
-.uos .uos-masthead h1{font-size:clamp(28px,4.5vw,44px);line-height:1.25;margin:7px 0 4px;padding-right:64px;overflow-wrap:anywhere}
-.uos .uos-masthead .uos-intro{font-size:14px;line-height:1.75;margin:6px 0 0;max-width:680px;overflow-wrap:anywhere}
+.uos-cover-bar{
+  display:flex;gap:10px;align-items:center;justify-content:space-between;position:relative;z-index:2;
+  padding:clamp(14px,4vw,30px) clamp(12px,4vw,44px) 0;
+}
+.uos-cover-id{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;min-width:0;text-shadow:0 1px 5px #160e22,0 0 12px #160e2299}
+.uos .uos-cover-id .uos-brand{display:contents}
+.uos .uos-cover-id .uos-brand-avatar{grid-column:1;grid-row:1/3;width:38px;height:36px;margin-right:8px}
+.uos-cover-id [data-card-name]{grid-column:2;grid-row:1;font:700 clamp(14px,3.6vw,19px)/1.4 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uos .uos-cover-id .uos-brand-copy{grid-column:2;grid-row:2;color:#fff}
+.uos .uos-cover-id .uos-brand-copy strong{font-size:11px;font-weight:500;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uos .uos-cover-id .uos-brand-copy small,.uos-cover-id [data-card-name]:empty{display:none}
+.uos .uos-masthead .uos-actions{
+  display:flex;align-items:center;gap:0;background:#191025a8;border:1px solid #fff6;
+  border-radius:30px;margin-left:auto;color:#fffaf6;backdrop-filter:blur(9px);
+}
+.uos-motion-slot:empty{display:none}
+.uos .uos-actions :is(button,summary){
+  display:flex;align-items:center;justify-content:center;cursor:pointer;width:clamp(36px,9.5vw,44px);
+  height:44px;padding:0;border:0;border-radius:50%;background:none;color:inherit;list-style:none;
+}
+.uos .uos-actions summary::-webkit-details-marker{display:none}
+.uos .uos-masthead :is(button,summary):focus-visible{outline:2px solid #fff;outline-offset:1px}
+.uos .uos-actions :is(button,summary):hover,.uos .uos-actions details[open] summary{background:#fff2}
+.uos .uos-actions .uos-motion-toggle{font-size:0}
+.uos-motion-toggle::before{content:"";width:5px;height:14px;border-inline:3px solid;box-sizing:content-box;border-radius:1px}
+.uos-motion-toggle[aria-pressed=false]::before{width:0;height:0;border:8px solid transparent;border-left:12px solid;margin-left:11px}
+.uos-more{position:relative}
+.uos-more-panel{position:absolute;top:calc(100% + 8px);right:0;padding:6px;width:168px;background:#251b31f5;border:1px solid #fff4;border-radius:16px;box-shadow:0 10px 28px #15091b44}
+.uos .uos-more-panel [data-generate-opening]{width:100%;font:600 14px/1.4 system-ui,sans-serif;border-radius:11px;background:var(--cover-pink);color:#231529}
+.uos-cover-help{display:flex;align-items:center;--accent:var(--cover-pink);padding-left:10px}
+.uos .uos-masthead .uos-version-badge{font:12px/1.4 system-ui,sans-serif;color:#fff;letter-spacing:0;margin:0;white-space:nowrap;opacity:1}
+.uos-cover-bottom{
+  position:relative;margin-top:clamp(128px,39vw,192px);padding:0 var(--inset) clamp(18px,6vw,32px);
+}
+.uos-cover-bottom:before{
+  content:"";position:absolute;inset:-100px 0 0;z-index:-1;pointer-events:none;
+  background:linear-gradient(transparent,
+    color-mix(in srgb,var(--shade) calc(44% + var(--uos-masthead-strength) * .44),transparent) 108px,
+    color-mix(in srgb,var(--shade) calc(60% + var(--uos-masthead-strength) * .38),transparent) 161px,
+    var(--shade) 100%);
+}
+.uos .uos-masthead .uos-kicker{display:flex;gap:12px;align-items:center;font:700 11px/1.5 system-ui,sans-serif;letter-spacing:.24em;color:var(--cover-pink);text-shadow:0 1px 5px #190e24}
+.uos .uos-masthead .uos-kicker:before{content:"✦";width:48px;height:auto;font-size:19px;line-height:1;background:linear-gradient(currentColor,currentColor) right center/29px 1px no-repeat}
+.uos .uos-masthead h1{
+  font:700 clamp(25px,9.8vw,56px)/1.32 "Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif;
+  max-width:100%;margin:10px 0 0;overflow-wrap:anywhere;letter-spacing:.01em;color:var(--cover-white)!important;
+  text-shadow:0 2px 8px #190e2477;text-wrap:balance;
+}
+.uos-masthead h1 span{color:var(--cover-pink);position:relative;background:radial-gradient(ellipse 55% 90% at 53% 100%,transparent 56%,currentColor 60% 76%,transparent 80%) center bottom/100% .18em no-repeat}
+.uos-masthead h1 span::after{content:"✦";position:absolute;right:-.72em;bottom:-.1em;font-size:.42em;color:var(--cover-white)}
+.uos .uos-masthead .uos-intro{margin:14px 0 0;padding:0;border:0;max-width:720px;color:var(--cover-white);font-size:clamp(13px,3.25vw,16px);line-height:1.75;overflow-wrap:anywhere}
 .uos .uos-masthead .uos-intro:empty{display:none}
-.uos-masthead .uos-header-ornament{position:absolute;right:0;top:0;width:54px;height:54px;pointer-events:none}
-.uos-masthead>.uos-home-help{position:absolute!important;top:0!important;right:0!important}
-.uos-masthead.uos-has-home-help .uos-header-ornament{right:52px}
-.uos .uos-masthead.uos-has-home-help :is(.uos-brand,.uos-kicker,h1){padding-right:116px}
-.uos .uos-masthead .uos-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0;padding:0;border:0}
-.uos-opening-count{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
-.uos .uos-masthead .uos-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto;max-width:100%}
-.uos-masthead .uos-icon{padding:8px 12px;font-size:12px;min-height:36px}
-.uos-masthead .uos-version-badge{font:10px/1.4 system-ui,sans-serif;letter-spacing:0;margin:0;white-space:nowrap;opacity:1}
-@media(max-width:600px){.uos-masthead{padding-top:0;margin-bottom:16px;padding-bottom:16px} .uos .uos-masthead h1{font-size:26px}.uos .uos-masthead .uos-intro{font-size:13px}.uos .uos-masthead .uos-actions{margin-left:0;width:100%}.uos-masthead .uos-version-badge{margin-left:auto}.uos-masthead .uos-header-ornament{width:48px;height:48px}}
+.uos .uos-masthead .uos-top{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  margin:clamp(16px,4.8vw,26px) 0 0;padding:clamp(12px,3.8vw,20px) 0 0;border:0;border-top:1px solid #fff5;
+}
+.uos-opening-count{margin:0;display:flex;align-items:baseline;gap:10px;font-size:14px;letter-spacing:.05em;white-space:nowrap}
+.uos-opening-count b{font:400 clamp(30px,8.4vw,42px)/1 Georgia,"Times New Roman",serif;letter-spacing:-.03em;color:var(--cover-pink);font-variant-numeric:lining-nums}
+.uos .uos-masthead .uos-top-status{color:var(--cover-pink);overflow-wrap:anywhere;line-height:1.6}
+.uos .uos-display-mode{
+  position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;
+  width:clamp(200px,55vw,310px);border-radius:999px;background:#ffffff18;
+}
+.uos .uos-display-mode:before{
+  content:"";position:absolute;inset:0 auto 0 0;width:50%;border-radius:999px;
+  background:var(--cover-pink);transition:transform .22s ease;
+}
+.uos .uos-display-mode[data-mode=map]:before{transform:translateX(100%)}
+.uos .uos-display-mode-option{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:7px;padding:0;
+  min-width:0;min-height:46px;border:0;border-radius:999px;background:transparent;color:#fffaf5;
+  font:500 14px/1.3 system-ui,sans-serif;transition:color .22s ease;
+}
+.uos-display-mode-option svg{width:17px;height:17px}
+.uos .uos-display-mode-option[aria-pressed=true]{color:#25172a;font-weight:700}
+.uos[data-display-mode=map] .uos-search,.uos[data-display-mode=map] .uos-results,.uos[data-display-mode=map] [data-grid]{display:none!important}
+.uos .uos-map-entry{width:100%;min-width:0}
+@media(min-width:800px){.uos .uos-masthead{min-height:clamp(500px,48vw,610px)}}
+@media(max-width:410px){
+  .uos .uos-cover-id .uos-brand-avatar{width:30px;height:30px;margin-right:5px}
+  .uos .uos-cover-id .uos-brand-copy strong{font-size:10px;letter-spacing:0}
+  .uos .uos-display-mode-option{font-size:13px;gap:5px}
+  .uos-opening-count{font-size:12px;gap:6px}
+}
+@media(max-width:343px){
+  .uos .uos-display-mode{width:100%}
+  .uos-cover-bar{flex-wrap:wrap;gap:6px}
+  .uos .uos-actions :is(button,summary){width:34px}
+  .uos-cover-id{flex:1 0 74px}
+}
+@media(prefers-reduced-motion:reduce){.uos .uos-display-mode:before,.uos .uos-display-mode-option{transition:none}}
+
 .uos-map-editor{display:grid;gap:10px;padding:4px 0 14px;min-width:0;font:14px/1.5 system-ui;color:var(--text)}
 .uos-map-editor[hidden]{display:none}
 .uos-map-editor .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
@@ -9046,19 +9173,6 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-story-map-trigger:hover,.uos-story-map-trigger[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 24%,var(--panel))!important;border-color:var(--accent)!important;color:var(--text)!important}
 @media(max-width:600px){.uos-map-entry{width:100%}.uos-story-map-trigger{width:100%;justify-content:center}}
 @media(max-width:520px){.uos-settings-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.uos-settings-views button{font-size:14px;padding:6px}}
-
-/* Card / story-map display mode on the author opening page. */
-.uos .uos-display-mode{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,360px);min-height:54px;margin:0 auto 18px;padding:4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 88%,var(--bg));box-shadow:inset 0 1px 3px #0003}
-.uos .uos-display-mode:before{content:"";position:absolute;z-index:0;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:999px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 82%,white),var(--accent));box-shadow:0 2px 12px color-mix(in srgb,var(--accent) 30%,transparent);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
-.uos .uos-display-mode[data-mode=map]:before{transform:translateX(100%)}
-.uos .uos-display-mode-option{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:7px 12px;border:0!important;border-radius:999px;background:transparent!important;color:var(--muted)!important;font:650 13px/1.2 system-ui,sans-serif!important;white-space:nowrap;cursor:pointer;transition:color .2s}
-.uos .uos-display-mode-option[aria-pressed=true]{color:var(--bg)!important}
-.uos .uos-display-mode-option:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
-.uos .uos-display-mode-icon{font-size:16px;line-height:1}
-.uos[data-display-mode=map] .uos-search,.uos[data-display-mode=map] .uos-results,.uos[data-display-mode=map] [data-grid]{display:none!important}
-.uos .uos-map-entry{width:100%;min-width:0}
-@media(max-width:600px){.uos .uos-display-mode{width:100%;margin-bottom:14px}.uos .uos-display-mode-option{font-size:13px}}
-@media(prefers-reduced-motion:reduce){.uos .uos-display-mode:before,.uos .uos-display-mode-option{transition:none}}
 
 
 .uos[data-layout=gallery] .uos-grid,.uos-user-panel[data-layout=gallery] .uos-user-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));align-items:start}
@@ -9316,7 +9430,7 @@ img[data-uos-mascot-loader]{display:none!important}
 function buildAuthorHtml(config, greetingCount) {
   const css = AUTHOR_CSS;
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style id="uos-css">${css}</style></head><body>
-<main class="uos" data-uos data-background-mode="remote" data-theme="archive"><div class="uos-background-art" aria-hidden="true"></div><header class="uos-masthead"><span class="uos-header-ornament" aria-hidden="true"></span><div class="uos-masthead-copy">${brandMarkMarkup()}<span class="uos-kicker">STORY INDEX</span><h1 data-title></h1><p class="uos-intro" data-subtitle></p></div><div class="uos-top"><p class="uos-opening-count" data-opening-count></p><div class="uos-actions"><button type="button" class="uos-icon" data-theme-button aria-label="切换主题">◈ 主题</button><button type="button" class="uos-icon" data-settings-button aria-label="作者设置">⚙ 设置</button></div></div><p class="uos-status uos-top-status" data-top-status role="status"></p></header><section class="uos-player" data-player hidden aria-label="开场音乐播放器"><div class="uos-player-head"><span class="uos-player-record" aria-hidden="true"></span><div class="uos-player-meta"><span class="uos-player-kicker">SOUNDTRACK · 开场音乐</span><strong data-music-title></strong></div><div class="uos-player-controls"><button type="button" data-skip="-10" aria-label="快退10秒">↶</button><button type="button" data-play aria-label="播放">▶</button><button type="button" data-skip="10" aria-label="快进10秒">↷</button></div></div><div class="uos-player-track"><input type="range" data-seek min="0" max="1000" value="0" aria-label="音乐播放进度"><span data-clock>0:00 / 0:00</span></div><div class="uos-lyrics" data-lyrics>♫</div><audio preload="metadata"></audio></section><div class="uos-grid" data-grid></div>
+<main class="uos" data-uos data-background-mode="remote" data-theme="archive">${authorCoverMarkup()}<section class="uos-player" data-player hidden aria-label="开场音乐播放器"><div class="uos-player-head"><span class="uos-player-record" aria-hidden="true"></span><div class="uos-player-meta"><span class="uos-player-kicker">SOUNDTRACK · 开场音乐</span><strong data-music-title></strong></div><div class="uos-player-controls"><button type="button" data-skip="-10" aria-label="快退10秒">↶</button><button type="button" data-play aria-label="播放">▶</button><button type="button" data-skip="10" aria-label="快进10秒">↷</button></div></div><div class="uos-player-track"><input type="range" data-seek min="0" max="1000" value="0" aria-label="音乐播放进度"><span data-clock>0:00 / 0:00</span></div><div class="uos-lyrics" data-lyrics>♫</div><audio preload="metadata"></audio></section><div class="uos-grid" data-grid></div>
 <p class="uos-footer">选择后进入对应的正式开场。也可使用酒馆首条消息的翻页箭头。当前聊天开始后不能重新选择。</p><div class="uos-status" data-status role="status"></div>
 <div class="uos-dialog" data-theme-dialog hidden><div class="uos-sheet"><div class="uos-sheet-head"><h2>切换主题</h2><button type="button" class="uos-icon" data-close="[data-theme-dialog]">关闭</button></div><div class="uos-theme-grid" data-theme-grid></div></div></div>
 <div class="uos-dialog" data-settings-dialog hidden><div class="uos-sheet"><div class="uos-sheet-head"><h2>作者设置</h2><button type="button" class="uos-icon" data-close="[data-settings-dialog]">关闭</button></div>${mascotNoteMarkup("welcome", "从下面选择一项设置，修改完成后保存到角色卡。")}<nav class="uos-tabs" aria-label="设置分类"><button type="button" data-tab="openings" aria-selected="true"><span class="uos-tab-art" data-tab-art="openings" aria-hidden="true"></span>开场白</button><button type="button" data-tab="worldbooks" aria-selected="false"><span class="uos-tab-art" data-tab-art="worldbooks" aria-hidden="true"></span>世界书</button><button type="button" data-tab="bgm" aria-selected="false"><span class="uos-tab-art" data-tab-art="bgm" aria-hidden="true"></span>BGM</button><button type="button" data-tab="diagnostics" aria-selected="false"><span class="uos-tab-art" data-tab-art="diagnostics" aria-hidden="true"></span>制卡检查</button></nav><section data-tab-panel="openings"><p class="uos-help">已读取 ${greetingCount} 条正式开场。修改后点击下方保存，并从酒馆导出更新的角色卡。</p><div data-settings-fields></div></section><section data-tab-panel="worldbooks" hidden><p class="uos-help">为每个开场预设角色世界书的条目开关。预设保存在角色卡配置中；未配置的开场不会改动世界书。</p><div data-worldbook-presets></div></section><section data-tab-panel="bgm" hidden><p class="uos-help">上传音乐和 LRC/TXT 歌词。文件会在选择页预览，保存后随角色卡导出。</p><div data-bgm-fields></div><div class="uos-empty-music" data-bgm-empty aria-hidden="true" hidden></div><p class="uos-help">音频内嵌会增加角色卡体积。请确认分享权利；可在 https://www.gequhai.com/ 查找曲目。</p></section><section data-tab-panel="diagnostics" hidden><p class="uos-help">根据当前酒馆中的角色数据检查。修改设置后请先保存，再从酒馆导出角色卡；玩家仍需安装并启用酒馆助手。</p><div data-diagnostics></div></section><div class="uos-settings-savebar"><button type="button" class="uos-save" data-save>保存到角色卡</button><p class="uos-help" data-save-state role="status"></p></div></div></div>
@@ -9336,9 +9450,14 @@ function renderAuthorPagePreview({ doc, model, host, groups }) {
   root.dataset.layout = model.layout;
   root.inert = true;
   applyBrandVisibility(root, model.branding);
-  root.querySelector("[data-title]").textContent = model.title;
-  root.querySelector("[data-subtitle]").textContent = model.subtitle === "选择一个开场，故事将从那里继续。" ? "" : model.subtitle;
-  root.querySelector("[data-opening-count]").textContent = `共 ${model.items.length} 个开场`;
+  renderAuthorCover(root, model, model.items.length, model.cardName);
+  const motion = root.querySelector(".uos-motion-slot");
+  motion.replaceChildren();
+  if (model.design?.effects?.length) {
+    const toggle = el("button", "uos-motion-toggle", "暂停动效");
+    toggle.setAttribute("aria-pressed", "true");
+    motion.append(toggle);
+  }
   let filters = root.querySelector(".uos-search");
   if (!filters) {
     filters = el("div", "uos-search");
@@ -9410,10 +9529,10 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     return node;
   };
   const element = el("details", "uos-page-preview"), summary = el("summary"), tools = el("div", "uos-page-preview-tools"), phone = el("button", "uos-icon", "手机 · 390px"), desktop = el("button", "uos-icon", "桌面 · 900px");
-  const icon = el("span", "uos-page-preview-icon", "▣"), copy = el("span", "uos-page-preview-copy"), action = el("span", "uos-page-preview-action", "展开预览");
-  icon.setAttribute("aria-hidden", "true");
+  const icon2 = el("span", "uos-page-preview-icon", "▣"), copy = el("span", "uos-page-preview-copy"), action = el("span", "uos-page-preview-action", "展开预览");
+  icon2.setAttribute("aria-hidden", "true");
   copy.append(el("strong", "", "点击预览整个选择页"), el("small", "", "查看手机／电脑效果，修改后实时更新"));
-  summary.append(icon, copy, action);
+  summary.append(icon2, copy, action);
   phone.type = desktop.type = "button";
   tools.setAttribute("role", "group");
   tools.setAttribute("aria-label", "整页预览宽度");
@@ -9476,14 +9595,6 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     if (!model) return;
     clearDesign?.();
     const root = frame.contentDocument.querySelector("[data-uos]");
-    root.querySelector(".uos-map-entry")?.remove();
-    if (model.storyMap?.nodes.length) {
-      const link = frame.contentDocument.createElement("button");
-      link.className = "uos-map-entry uos-icon uos-story-map-trigger";
-      link.type = "button";
-      link.textContent = "故事图谱　查看";
-      root.querySelector(".uos-masthead").after(link);
-    }
     clearDesign = applyDesign(root, model.design);
     renderAuthorPagePreview({ doc: frame.contentDocument, model, host, groups });
     void background.setTheme(model.theme);
@@ -9801,7 +9912,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     delete root.dataset.uosMounted;
   }
   root.__uosDispose?.();
-  const stopMascot = bindBrandImages(root);
+  const stopMascot = bindBrandImages(root), stopCoverMenu = bindCoverMenu(root);
   const ownsBackgroundService = !backgroundService;
   backgroundService || (backgroundService = createThemeBackgroundService(doc.defaultView));
   const backgroundControl = createThemeBackgroundController(root, "--uos-theme-bg-active", doc.defaultView, { service: backgroundService });
@@ -9829,6 +9940,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     peopleEditor?.dispose();
     generator?.dispose();
     stopMascot();
+    stopCoverMenu();
     orderEditor?.dispose();
     blindBox?.dispose();
     favoriteUI?.dispose();
@@ -10002,21 +10114,8 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     }
   }
   function createAuthorDisplaySwitch() {
-    const control = el("div", "uos-display-mode");
-    control.dataset.mode = authorDisplayMode;
-    control.setAttribute("role", "group");
-    control.setAttribute("aria-label", "开场白展示模式");
-    for (const [mode, glyph, label2] of [["cards", "▤", "卡片模式"], ["map", "✧", "图谱模式"]]) {
-      const button = el("button", "uos-display-mode-option");
-      button.type = "button";
-      button.dataset.mode = mode;
-      button.setAttribute("aria-pressed", String(mode === authorDisplayMode));
-      const icon = el("span", "uos-display-mode-icon", glyph);
-      icon.setAttribute("aria-hidden", "true");
-      button.append(icon, doc.createTextNode(label2));
-      button.onclick = () => setAuthorDisplayMode(mode);
-      control.append(button);
-    }
+    const control = root.querySelector(".uos-display-mode");
+    for (const button of control.querySelectorAll("button")) button.onclick = () => setAuthorDisplayMode(button.dataset.mode);
     return control;
   }
   const favoritesStore = createOpeningFavorites(host, previewAvatar);
@@ -10428,13 +10527,12 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     if (lastDesign !== config.design) {
       clearDesign?.();
       lastDesign = config.design;
-      clearDesign = mountDesign(root, config.design, host, previewAvatar, root.querySelector(".uos-actions"), el, "uos-icon");
+      clearDesign = mountDesign(root, config.design, host, previewAvatar, root.querySelector(".uos-motion-slot"), el, "uos-motion-toggle");
     }
     if (lastStoryMap !== config.storyMap) {
       authorMapView?.dispose?.();
       authorMapView?.remove();
       authorMapView = null;
-      authorModeSwitch?.remove();
       authorModeSwitch = null;
       lastStoryMap = config.storyMap;
       const oldMapEntry = root.querySelector(".uos-map-entry");
@@ -10442,13 +10540,10 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       oldMapEntry?.remove();
       if (config.storyMap.nodes.length) {
         authorModeSwitch = createAuthorDisplaySwitch();
-        root.querySelector(".uos-masthead").after(authorModeSwitch);
       }
     }
     applyBrandVisibility(root, draft?.branding || config.branding);
     root.dataset.layout = config.layout;
-    $("[data-title]").textContent = config.title;
-    $("[data-subtitle]").textContent = config.subtitle === "选择一个开场，故事将从那里继续。" ? "" : config.subtitle;
     const grid = $("[data-grid]");
     grid.replaceChildren();
     previewItems = [];
@@ -10476,8 +10571,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     filters.__uosCategories.update(rows);
     if (!filters.contains(blindTrigger)) filters.append(blindTrigger, blindRangeTrigger);
     allDrawItems = rows.filter((entry) => entry.body).map((entry) => ({ ...entry, id: entry.id + 1, number: entry.id + 1, coverIndex: entry.id }));
-    const openingCount = $("[data-opening-count]");
-    if (openingCount) openingCount.textContent = `共 ${items.length} 个开场`;
+    renderAuthorCover(root, config, items.length, character()?.data?.name || character()?.name);
     for (const entry of items) for (const name2 of String(entry.names || "").split(/[、，,\/]/).map((x) => x.trim()).filter(Boolean)) people.add(name2);
     person.replaceChildren();
     const all = el("option", "", "全部人物");
@@ -10541,10 +10635,8 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       grid.before(authorMapView);
       setAuthorDisplayMode(authorDisplayMode, false);
     } else setAuthorDisplayMode("cards", false);
-    if (!visible) grid.append(createMascotNote(el, "search", !items.length ? "还没有备用开场。可以先打开「设置」设计选择页、配置世界书和音乐，再用「生成开场白」创作第一条；也可以在酒馆角色编辑器中手动添加备用开场，保存后新建聊天。" : favoriteUI.onlyFavorites() ? "没有匹配的收藏开场；关闭「只看收藏」，点击卡片旁的 ☆ 添加收藏。" : "没有匹配的开场，请调整关键词或筛选条件。", "uos-search-empty").element);
+    if (!visible) grid.append(createMascotNote(el, "search", !items.length ? "还没有备用开场。可以先打开「设置」设计选择页、配置世界书和音乐，再从右上角「更多」选择「生成开场白」创作第一条；也可以在酒馆角色编辑器中手动添加备用开场，保存后新建聊天。" : favoriteUI.onlyFavorites() ? "没有匹配的收藏开场；关闭「只看收藏」，点击卡片旁的 ☆ 添加收藏。" : "没有匹配的开场，请调整关键词或筛选条件。", "uos-search-empty").element);
     renderMusic(config.music);
-    const actions = root.querySelector(".uos-actions");
-    if (actions && !actions.querySelector(".uos-version-badge")) actions.append(el("small", "uos-version-badge", `v${VERSION2}`));
     let watermark = root.querySelector("[data-uos-watermark]");
     if (!watermark) {
       watermark = el("p", "uos-watermark", WATERMARK2);
@@ -10620,9 +10712,9 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       swatch.dataset.theme = id;
       swatch.setAttribute("aria-hidden", "true");
       swatch.append(el("span", "uos-theme-swatch-cover", "01"), el("span", "uos-theme-swatch-lines", "Aa · 故事开场"));
-      const icon = el("span", "uos-theme-swatch-art");
-      icon.dataset.theme = id;
-      swatch.append(icon);
+      const icon2 = el("span", "uos-theme-swatch-art");
+      icon2.dataset.theme = id;
+      swatch.append(icon2);
       const preview = createThemeBackgroundController(swatch, "--uos-theme-preview-bg", doc.defaultView, { service: backgroundService });
       themePreviewControllers.push(preview);
       void preview.setTheme(id);
@@ -10746,7 +10838,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         }) }), originalGreetings = greetingList();
         const order = draftOpeningOrder || originalGreetings.map((_, i) => i), settings = { ...originalSettings, entries: order.map((i) => ({ ...originalSettings.entries[i], coverSeedIndex: originalSettings.entries[i]?.coverSeedIndex ?? i })) }, greetings2 = order.map((i) => originalGreetings[i]);
         const favoriteKeys = favoritesStore.keys(greetings2), savedFavorites = favoritesStore.snapshot();
-        return { ...settings, blindBoxEnabled: blindBox.enabled(), items: entries(settings, greetings2).map((entry, i) => ({ ...entry, ...openingMetadata(entry), id: i, body: greetings2[i] || "", favoriteKey: favoriteKeys[i], favorite: savedFavorites.has(favoriteKeys[i]), names: String(entry.names || "").split(/[、，,\/]/).map((name2) => name2.trim()).filter(Boolean) })) };
+        return { ...settings, cardName: character()?.data?.name || character()?.name, blindBoxEnabled: blindBox.enabled(), items: entries(settings, greetings2).map((entry, i) => ({ ...entry, ...openingMetadata(entry), id: i, body: greetings2[i] || "", favoriteKey: favoriteKeys[i], favorite: savedFavorites.has(favoriteKeys[i]), names: String(entry.names || "").split(/[、，,\/]/).map((name2) => name2.trim()).filter(Boolean) })) };
       }
     });
     fields.append(pagePreview.element);
@@ -11046,25 +11138,14 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
   }
   $("[data-theme-button]").onclick = openThemes;
   $("[data-settings-button]").onclick = openSettings;
-  const generateButton = root.querySelector("[data-generate-opening]") || el("button", "uos-icon", "＋ 生成开场白");
-  generateButton.type = "button";
-  generateButton.dataset.generateOpening = "";
-  generateButton.onclick = () => {
+  $("[data-generate-opening]").onclick = () => {
     void generator.open();
   };
-  root.querySelector(".uos-actions")?.prepend(generateButton);
-  const peopleButton = el("button", "uos-icon", "人物列表");
-  peopleButton.type = "button";
-  peopleButton.dataset.peopleList = "";
-  peopleButton.onclick = () => {
+  $("[data-people-list]").onclick = () => {
     void peopleEditor.open();
   };
-  root.querySelector(".uos-actions")?.prepend(peopleButton);
-  const masthead = root.querySelector(".uos-masthead"), homeHelp = moduleHelp.attach(masthead, "openings");
-  if (homeHelp) {
-    homeHelp.classList.add("uos-home-help");
-    masthead.classList.add("uos-has-home-help");
-  }
+  $(".uos-version-badge").textContent = `v${VERSION2}`;
+  moduleHelp.attach($(".uos-cover-help"), "openings");
   root.querySelectorAll("[data-close]").forEach((b) => b.onclick = () => activePopup?.complete(null));
   render();
   ensureUpdateSettings($("[data-settings-dialog]"));
@@ -11309,9 +11390,9 @@ function createAuthorMenu({ doc, host, helper, getContext, authorHtml: authorHtm
       item.setAttribute("role", "button");
       item.tabIndex = 0;
       item.style.cursor = "pointer";
-      const icon = el("i");
-      icon.className = "fa-lg fa-solid fa-book-open";
-      item.append(icon, el("span", "开场白选择器入口"));
+      const icon2 = el("i");
+      icon2.className = "fa-lg fa-solid fa-book-open";
+      item.append(icon2, el("span", "开场白选择器入口"));
       item.onclick = open;
       item.onkeydown = (event) => {
         if (event.key === "Enter" || event.key === " ") {
