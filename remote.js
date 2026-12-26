@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.9" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.10" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -7643,7 +7643,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
 }
 
 // src/cover-studio.js
-var presets = [["紧凑", 10], ["标准", 40], ["舒展", 70], ["大图", 100]];
+var presets = [["靠上", 10], ["标准", 40], ["偏下", 70], ["靠下", 100]];
 function createCoverStudio({ el, draft, root, theme, refresh }) {
   const design = draft.design;
   const element = el("details", "uos-studio"), summary = el("summary", "", "封面与标题");
@@ -7666,7 +7666,7 @@ function createCoverStudio({ el, draft, root, theme, refresh }) {
   slider.min = "0";
   slider.max = "100";
   slider.step = "1";
-  slider.setAttribute("aria-label", "封面露出");
+  slider.setAttribute("aria-label", "文字位置");
   slider.oninput = () => setReveal(Number(slider.value));
   const sizes = el("div", "uos-studio-four"), counter = el("span", "uos-studio-count");
   counter.setAttribute("aria-live", "polite");
@@ -7708,9 +7708,10 @@ function createCoverStudio({ el, draft, root, theme, refresh }) {
     summary,
     reset,
     art,
-    head("封面露出", value),
+    head("文字位置", value),
     slider,
     sizes,
+    el("p", "uos-studio-hint", "向右拖动，标题和导语一起下移，图片取景保持不变。"),
     head("选择文字", counter),
     chars,
     shortcuts,
@@ -9391,10 +9392,12 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
    so longer titles and status messages extend the dark area, not the toolbar. */
 .uos .uos-masthead{
   --uos-masthead-strength:var(--uos-masthead-opacity,48%);
-  --cover-shift:calc((var(--uos-cover-reveal,70) - 40) * clamp(2.5px,.84vw,4px));
+  /* Exchange space above and below the copy without resizing the artwork. */
+  --cover-space:calc(30 * clamp(2.5px,.84vw,4px) + 48px);
+  --copy-lift:calc((100 - var(--uos-cover-reveal,70)) * 1.6px);
   --cover-white:color-mix(in srgb,var(--text) 8%,#fffbf8);
   position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;
-  margin:0 calc(-1 * var(--page-inset));min-height:calc(clamp(390px,107vw,490px) + var(--cover-shift));
+  margin:0 calc(-1 * var(--page-inset));min-height:calc(clamp(390px,107vw,490px) + var(--cover-space));
   background:var(--shade);color:var(--cover-white);text-align:left;
 }
 .uos-masthead .uos-background-art{
@@ -9437,7 +9440,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-cover-help{display:flex;align-items:center;--accent:var(--cover-pink);padding-left:10px}
 .uos .uos-masthead .uos-version-badge{font:12px/1.4 system-ui,sans-serif;color:#fff;letter-spacing:0;margin:0;white-space:nowrap;opacity:1}
 .uos-cover-bottom{
-  position:relative;margin-top:calc(clamp(128px,39vw,192px) + var(--cover-shift));padding:0 var(--cover-inset) clamp(14px,4vw,22px);
+  position:relative;margin-top:calc(clamp(128px,39vw,192px) + var(--cover-space) - var(--copy-lift));padding:0 var(--cover-inset) calc(clamp(14px,4vw,22px) + var(--copy-lift));
 }
 .uos-cover-bottom:before{
   content:"";position:absolute;inset:-100px 0 0;z-index:-1;pointer-events:none;
@@ -9497,10 +9500,11 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-studio-art{
   position:relative;display:flex;flex-direction:column;justify-content:flex-end;
   border-radius:16px;overflow:hidden;background:var(--shade,#201627) center top/cover no-repeat;
-  padding-top:calc(46px + var(--studio-reveal) * 1.22px);
+  --preview-lift:calc((100 - var(--studio-reveal,70)) * 1.2px);
+  padding-top:calc(168px - var(--preview-lift));
 }
 .uos-studio-live{position:absolute;left:10px;top:10px;color:#fff;font-size:11px;padding:4px 10px;border-radius:22px;background:#1a112bc7}
-.uos-studio-copy{background:linear-gradient(transparent,color-mix(in srgb,var(--shade) calc(49% + var(--uos-masthead-strength) * .45),transparent) 38px,var(--shade));padding:32px 5% 16px;margin-top:-32px}
+.uos-studio-copy{background:linear-gradient(transparent,color-mix(in srgb,var(--shade) calc(49% + var(--uos-masthead-strength) * .45),transparent) 38px,var(--shade));padding:32px 5% calc(16px + var(--preview-lift));margin-top:-32px}
 .uos-studio-index{font:700 10px/1.5 system-ui,sans-serif;letter-spacing:.18em;color:var(--cover-pink)}
 .uos-studio-title{margin-top:8px;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 2px 8px #140b26a6;line-height:1.35;font-weight:700;font-size:25px;font-size:clamp(18px,8.8cqi,39px);font-family:"Songti SC","Noto Serif CJK SC",SimSun,serif}
 .uos-studio-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:9px 0 5px;min-height:36px}
@@ -9557,7 +9561,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos .uos-display-mode-option[aria-pressed=true]{color:#25172a;font-weight:700}
 .uos[data-display-mode=map] .uos-search,.uos[data-display-mode=map] .uos-results,.uos[data-display-mode=map] [data-grid]{display:none!important}
 .uos .uos-map-entry{width:100%;min-width:0}
-@media(min-width:800px){.uos .uos-masthead{min-height:calc(clamp(500px,48vw,610px) + var(--cover-shift))}}
+@media(min-width:800px){.uos .uos-masthead{min-height:calc(clamp(500px,48vw,610px) + var(--cover-space))}}
 @media(max-width:410px){
   .uos .uos-cover-id .uos-brand-avatar{width:30px;height:30px;margin-right:5px}
   .uos .uos-cover-id .uos-brand-copy strong{font-size:10px;letter-spacing:0}
