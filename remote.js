@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.7" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.8" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -876,14 +876,14 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     editLink(link);
     changed();
   }
-  function addNodes(keys, at = point(center())) {
+  function addNodes(keys2, at = point(center())) {
     remember();
     close();
     linking = false;
     source = null;
     const ids = new Set(map.nodes.map((n) => n.id));
     let id = map.nodes.length + 1;
-    for (const key of keys) {
+    for (const key of keys2) {
       while (ids.has(String(id))) id++;
       const node = { id: String(id++), title: "", tag: "", key, shape: key ? "card" : "person", color: "", image: "", x: Math.round(at.x), y: Math.round(at.y) };
       let step = 0;
@@ -897,7 +897,7 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     paint();
     fit();
     changed();
-    if (keys.length === 1) editNode(map.nodes.at(-1), true);
+    if (keys2.length === 1) editNode(map.nodes.at(-1), true);
   }
   function picker() {
     reset();
@@ -1235,8 +1235,8 @@ function normalizeMap(input) {
   return { title: label(input?.title), background: image(input?.background), nodes, links };
 }
 function mapOpenings(items) {
-  const keys = openingFavoriteKeys(items.map((item) => item.body));
-  return new Map(items.flatMap((item, i) => keys[i] ? [[keys[i], item]] : []));
+  const keys2 = openingFavoriteKeys(items.map((item) => item.body));
+  return new Map(items.flatMap((item, i) => keys2[i] ? [[keys2[i], item]] : []));
 }
 function mapEntry({ el, className = "", map, items, preview, presentation = "toggle", compact = false, theme = "archive" }) {
   const wrap = el("div", "uos-map-entry");
@@ -1291,6 +1291,74 @@ function mapEntry({ el, className = "", map, items, preview, presentation = "tog
     }
   };
   return wrap;
+}
+
+// src/title-effects.js
+var TITLE_EFFECTS = Object.freeze({
+  tint: "主题色",
+  gradient: "渐变",
+  glow: "柔光",
+  outline: "描边",
+  arc: "弧线",
+  spark: "星芒"
+});
+var keys = Object.keys(TITLE_EFFECTS);
+var segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("zh", { granularity: "grapheme" }) : null;
+var titleLetters = (value) => segmenter ? Array.from(segmenter.segment(value), (part) => part.segment) : Array.from(value);
+function titleParts(title) {
+  const chars = titleLetters(title);
+  const cut = Math.max(Math.floor(chars.length / 2), chars.length - 4);
+  if (chars.length < 3) return ["", title];
+  const prefix = chars.slice(0, cut).join(""), tail = chars.slice(cut).join("");
+  if (/[a-z0-9]$/i.test(prefix) && /^[a-z0-9]/i.test(tail)) {
+    const word = title.match(/\s(\S+)$/u);
+    return word ? [title.slice(0, -word[1].length), word[1]] : ["", title];
+  }
+  return [prefix, tail];
+}
+function normalizeTitleEffects(raw) {
+  if (!Array.isArray(raw)) return void 0;
+  return Array.from(raw.slice(0, 100), (row) => Array.isArray(row) ? keys.filter((key) => row.slice(0, keys.length).includes(key)) : []);
+}
+function titleRows(title, raw) {
+  const letters = titleLetters(title), effects2 = normalizeTitleEffects(raw);
+  if (effects2) return letters.map((_, i) => effects2[i] || []);
+  const start = titleLetters(titleParts(title)[0]).length;
+  return letters.map((_, i) => i < start ? [] : ["tint", "arc", "spark"]);
+}
+function rebaseTitleEffects(before, after, raw) {
+  const a = titleLetters(before), b = titleLetters(after), rows = titleRows(before, raw);
+  let left = 0, right = 0;
+  while (left < a.length && left < b.length && a[left] === b[left]) left++;
+  while (right < Math.min(a.length, b.length) - left && a[a.length - 1 - right] === b[b.length - 1 - right]) right++;
+  return b.map((_, i) => i >= b.length - right ? rows[i + a.length - b.length] : i < a.length - right ? rows[i] : []);
+}
+function titleRuns(title, raw) {
+  const rows = titleRows(title, raw), runs = [];
+  titleLetters(title).forEach((letter, i) => {
+    const effects2 = rows[i].join(" "), last = runs.at(-1);
+    if (last && last.effects === effects2) last.text += letter;
+    else runs.push({ text: letter, effects: effects2 });
+  });
+  return runs;
+}
+function paintTitle(node, title, raw) {
+  const signature = JSON.stringify([title, raw]);
+  if (node.__uosTitleSignature === signature) return;
+  node.replaceChildren();
+  for (const run of titleRuns(title, raw)) {
+    const span = node.ownerDocument.createElement("span");
+    span.className = "uos-title-run";
+    span.dataset.fx = run.effects;
+    if (run.effects.includes("gradient")) {
+      const ink = node.ownerDocument.createElement("span");
+      ink.className = "uos-title-ink";
+      ink.textContent = run.text;
+      span.append(ink);
+    } else span.textContent = run.text;
+    node.append(span);
+  }
+  node.__uosTitleSignature = signature;
 }
 
 // src/foreground.js
@@ -1433,6 +1501,7 @@ async function optimizeCoverData(source, file, doc = document) {
 
 // src/card-design.js
 var fonts = { system: "system-ui,sans-serif", song: '"Songti SC",SimSun,serif', kai: "KaiTi,STKaiti,serif", mono: "monospace" };
+var designFont = (key) => Object.hasOwn(fonts, key) ? fonts[key] : "";
 var shapes = { square: "2px", round: "16px", glass: "14px" };
 var cardWidths = {
   narrow: "repeat(auto-fill,minmax(min(100%,170px),1fr))",
@@ -1442,12 +1511,15 @@ var cardWidths = {
 var colors = { accent: "强调色", text: "文字", surface: "卡片底色" };
 var validImage = (value) => typeof value === "string" && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 var bounded = (n, min, max, fallback) => Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+var DEFAULT_REVEAL = 70;
 var mastheadOpacity = { min: 35, max: 100, default: 48 };
 var known = (obj, key) => typeof key === "string" && Object.hasOwn(obj, key);
 function normalizeDesign(raw = {}) {
   raw = raw || {};
   const result = {
     image: validImage(raw.image) ? raw.image : "",
+    coverReveal: Math.round(bounded(raw.coverReveal, 0, 100, DEFAULT_REVEAL)),
+    ...Array.isArray(raw.titleEffects) ? { titleEffects: normalizeTitleEffects(raw.titleEffects) } : {},
     focus: bounded(raw.focus, 0, 100, 50),
     opacity: bounded(raw.opacity, 0, 100, 100),
     mastheadOpacity: bounded(raw.mastheadOpacity, mastheadOpacity.min, mastheadOpacity.max, mastheadOpacity.default),
@@ -1502,6 +1574,7 @@ function applyDesign(root, raw, animate = true) {
   const set = (selector, prop, value) => {
     if (value) rules.push(scope + selector + "{" + prop + ":" + value + "!important}");
   };
+  set("", "--uos-cover-reveal", String(design.coverReveal));
   set("", "--uos-masthead-opacity", design.mastheadOpacity + "%");
   for (const key of ["text", "accent"]) set("", "--" + key, design[key]);
   if (design.text) set("", "--muted", design.text);
@@ -1956,8 +2029,8 @@ function equal(actual, expected) {
   if (actual === expected) return true;
   if (!actual || !expected || typeof actual !== "object" || typeof expected !== "object") return false;
   if (Array.isArray(actual) !== Array.isArray(expected)) return false;
-  const keys = Object.keys(expected);
-  return Object.keys(actual).length === keys.length && keys.every((key) => Object.hasOwn(actual, key) && equal(actual[key], expected[key]));
+  const keys2 = Object.keys(expected);
+  return Object.keys(actual).length === keys2.length && keys2.every((key) => Object.hasOwn(actual, key) && equal(actual[key], expected[key]));
 }
 async function savePlayerCardSettings({ host, getContext, identity, expectedStamp, isActive, changes }) {
   const context = getContext(), card = context?.characters?.[identity.characterId];
@@ -2699,13 +2772,13 @@ function normalizeDrawRange(value) {
     seen.add(pool.id);
     if (pools.length === DRAW_POOL_LIMIT) break;
   }
-  const keys = cleanKeys(value?.keys), mode = value?.mode === "manual" ? "manual" : "filtered", selected = pools.find((pool) => pool.id === value?.activePoolId);
-  const keySet = new Set(keys), matches = selected && selected.keys.length === keys.length && selected.keys.every((key) => keySet.has(key));
-  return { enabled: value?.enabled !== false, mode, keys, handSize: Number(value?.handSize) === 5 ? 5 : 3, performances: value?.performances !== false, pools, activePoolId: mode === "manual" && matches ? selected.id : null };
+  const keys2 = cleanKeys(value?.keys), mode = value?.mode === "manual" ? "manual" : "filtered", selected = pools.find((pool) => pool.id === value?.activePoolId);
+  const keySet = new Set(keys2), matches = selected && selected.keys.length === keys2.length && selected.keys.every((key) => keySet.has(key));
+  return { enabled: value?.enabled !== false, mode, keys: keys2, handSize: Number(value?.handSize) === 5 ? 5 : 3, performances: value?.performances !== false, pools, activePoolId: mode === "manual" && matches ? selected.id : null };
 }
 function keyedDrawItems(items) {
-  const keys = openingFavoriteKeys(items.map((item) => item.body));
-  return items.map((item, i) => ({ ...item, drawKey: keys[i] }));
+  const keys2 = openingFavoriteKeys(items.map((item) => item.body));
+  return items.map((item, i) => ({ ...item, drawKey: keys2[i] }));
 }
 function drawRangePool(all, filtered, prefs) {
   if (prefs.mode !== "manual") return blindBoxPool(filtered);
@@ -2785,7 +2858,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
     close();
     const items = keyedDrawItems(getAllItems()).map((item) => ({ ...item })), prefs = store.read();
     const eligible = items.filter((item) => item.body && !item.isCurrent), filteredIds = new Set(getFilteredItems().map((item) => item.id));
-    let keys = new Set(prefs.mode === "manual" || prefs.keys.length ? prefs.keys : eligible.map((item) => item.drawKey)), pools = prefs.pools.map((pool) => ({ ...pool, keys: pool.keys.slice() })), editingId = prefs.activePoolId;
+    let keys2 = new Set(prefs.mode === "manual" || prefs.keys.length ? prefs.keys : eligible.map((item) => item.drawKey)), pools = prefs.pools.map((pool) => ({ ...pool, keys: pool.keys.slice() })), editingId = prefs.activePoolId;
     const dialog = el("dialog", "uos-blind-box uos-blind-range");
     dialog.setAttribute("aria-label", "抽取范围");
     dialog.setAttribute("aria-modal", "true");
@@ -2867,7 +2940,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       return true;
     }
     function updateCount() {
-      const n = mode.value === "manual" ? eligible.filter((item) => keys.has(item.drawKey)).length : eligible.filter((item) => filteredIds.has(item.id)).length;
+      const n = mode.value === "manual" ? eligible.filter((item) => keys2.has(item.drawKey)).length : eligible.filter((item) => filteredIds.has(item.id)).length;
       count.textContent = `${mode.value === "manual" ? "手动范围" : "当前筛选"} · ${n} 个可抽取开场${n ? "" : " · 请勾选开场或调整筛选"}`;
     }
     function renderPools() {
@@ -2885,7 +2958,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       addPool.disabled = pools.length >= DRAW_POOL_LIMIT;
     }
     function currentKeys() {
-      return mode.value === "manual" ? [...keys] : eligible.filter((item) => filteredIds.has(item.id)).map((item) => item.drawKey);
+      return mode.value === "manual" ? [...keys2] : eligible.filter((item) => filteredIds.has(item.id)).map((item) => item.drawKey);
     }
     function validName(exceptId) {
       const value = drawPoolName(name2.value);
@@ -2908,7 +2981,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       editingId = poolSelect.value || null;
       const pool = pools.find((pool2) => pool2.id === editingId);
       if (pool) {
-        keys = new Set(pool.keys);
+        keys2 = new Set(pool.keys);
         mode.value = "manual";
         name2.value = pool.name;
       } else name2.value = "";
@@ -2922,9 +2995,9 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       let serial = 1;
       while (pools.some((pool) => pool.id === `pool-${serial}`)) serial++;
       editingId = `pool-${serial}`;
-      keys = new Set(currentKeys());
+      keys2 = new Set(currentKeys());
       mode.value = "manual";
-      pools.push({ id: editingId, name: value, keys: [...keys] });
+      pools.push({ id: editingId, name: value, keys: [...keys2] });
       name2.value = value;
       renderPools();
       render();
@@ -2934,9 +3007,9 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       if (!valid() || updatePool.disabled) return;
       const pool = pools.find((pool2) => pool2.id === editingId);
       if (!pool) return;
-      keys = new Set(currentKeys());
+      keys2 = new Set(currentKeys());
       mode.value = "manual";
-      pool.keys = [...keys];
+      pool.keys = [...keys2];
       renderPools();
       render();
       poolMessage("卡池内容已暂存");
@@ -2968,15 +3041,15 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
         if (query && !`${text2} ${(item.names || []).join(" ")}`.toLocaleLowerCase().includes(query)) continue;
         const row = el("label", "uos-blind-range-row"), checkbox = el("input");
         checkbox.type = "checkbox";
-        checkbox.checked = keys.has(item.drawKey);
+        checkbox.checked = keys2.has(item.drawKey);
         checkbox.disabled = !item.body || Boolean(item.isCurrent);
         checkbox.setAttribute("aria-label", text2);
         row.append(checkbox, el("span", "", text2 + (item.isCurrent ? "（当前开场）" : !item.body ? "（正文为空）" : "")));
         checkbox.onchange = () => {
           if (!valid() || version !== renderVersion || checkbox.disabled) return;
           mode.value = "manual";
-          if (checkbox.checked) keys.add(item.drawKey);
-          else keys.delete(item.drawKey);
+          if (checkbox.checked) keys2.add(item.drawKey);
+          else keys2.delete(item.drawKey);
           updateCount();
         };
         checkboxes.push(checkbox);
@@ -2994,7 +3067,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
     function select(next) {
       if (!valid()) return;
       mode.value = "manual";
-      keys = new Set(next);
+      keys2 = new Set(next);
       render();
     }
     all.onclick = () => select(eligible.map((item) => item.drawKey));
@@ -3005,7 +3078,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
     };
     save.onclick = () => {
       if (!valid()) return;
-      const result = store.set({ ...store.read(), mode: mode.value, keys: [...keys], handSize: hand.value, performances: show.value === "theme", pools, activePoolId: editingId });
+      const result = store.set({ ...store.read(), mode: mode.value, keys: [...keys2], handSize: hand.value, performances: show.value === "theme", pools, activePoolId: editingId });
       close();
       onApply(result);
     };
@@ -3543,7 +3616,7 @@ function openingFavoritesFilter(el, count, onToggle) {
 }
 function createOpeningFavoritesUI({ el, store, onChange, onUnavailable = () => {
 }, isActive = () => true }) {
-  let onlyFavorites = false, disposed = false, keys = /* @__PURE__ */ new Set();
+  let onlyFavorites = false, disposed = false, keys2 = /* @__PURE__ */ new Set();
   const buttons = /* @__PURE__ */ new Map();
   const active = () => !disposed && isActive();
   const element = openingFavoritesFilter(el, 0, () => {
@@ -3556,7 +3629,7 @@ function createOpeningFavoritesUI({ el, store, onChange, onUnavailable = () => {
     onlyFavorites: () => onlyFavorites,
     update(rows) {
       const identities = store.keys(rows.map((row) => row.body)), saved = store.snapshot();
-      keys = new Set(identities.filter(Boolean));
+      keys2 = new Set(identities.filter(Boolean));
       buttons.clear();
       const result = rows.map((row, i) => ({ ...row, favoriteKey: identities[i], favorite: saved.has(identities[i]) }));
       element.textContent = `${onlyFavorites ? "★" : "☆"} 只看收藏 · ${result.filter((row) => row.favorite).length}`;
@@ -3566,7 +3639,7 @@ function createOpeningFavoritesUI({ el, store, onChange, onUnavailable = () => {
     button(row) {
       let button;
       button = openingFavoriteButton(el, { key: row.favoriteKey, title: row.title, selected: row.favorite, onToggle: () => {
-        if (!active() || button.isConnected === false || !keys.has(row.favoriteKey)) return;
+        if (!active() || button.isConnected === false || !keys2.has(row.favoriteKey)) return;
         const result = store.toggle(row.favoriteKey);
         if (!result.persisted) onUnavailable();
         onChange();
@@ -3584,7 +3657,7 @@ function createOpeningFavoritesUI({ el, store, onChange, onUnavailable = () => {
       if (disposed) return;
       disposed = true;
       buttons.clear();
-      keys.clear();
+      keys2.clear();
       element.remove();
     }
   };
@@ -4206,8 +4279,8 @@ function wbTitle(value, learned = /* @__PURE__ */ new Set()) {
   title = title.replace(/^(.+?)[【\[][^】\]]*[】\]]\s*$/u, (_, head) => head.includes("【") ? _ : head);
   return wbName(title);
 }
-function wbTitleKeyword(title, keys) {
-  const text2 = normalizePersonText(title), matches = keys.flatMap((name2) => {
+function wbTitleKeyword(title, keys2) {
+  const text2 = normalizePersonText(title), matches = keys2.flatMap((name2) => {
     const start = text2.indexOf(name2);
     if (start < 0) return [];
     const end = start + name2.length;
@@ -6068,7 +6141,7 @@ function uniqueValue(base, used, separator) {
   return value;
 }
 function normalizeWorldbookPresetLibrary(input) {
-  const presets = [];
+  const presets2 = [];
   const ids = /* @__PURE__ */ new Set();
   const names = /* @__PURE__ */ new Set();
   for (const [index, raw] of (Array.isArray(input) ? input.slice(0, 500) : []).entries()) {
@@ -6078,14 +6151,14 @@ function normalizeWorldbookPresetLibrary(input) {
     const id = uniqueValue(idBase || "worldbook-" + (index + 1), ids, "-");
     const nameBase = String(raw?.name || "世界书预设 " + (index + 1)).trim().slice(0, 120) || "世界书预设 " + (index + 1);
     const name2 = uniqueValue(nameBase, names, " ");
-    presets.push({ id, name: name2, ...snapshot });
+    presets2.push({ id, name: name2, ...snapshot });
   }
-  return presets;
+  return presets2;
 }
 function migrateWorldbookPresetAssignments(rawEntries, rawPresets) {
-  const presets = normalizeWorldbookPresetLibrary(rawPresets);
-  const ids = new Set(presets.map((preset) => preset.id));
-  const names = new Set(presets.map((preset) => preset.name));
+  const presets2 = normalizeWorldbookPresetLibrary(rawPresets);
+  const ids = new Set(presets2.map((preset) => preset.id));
+  const names = new Set(presets2.map((preset) => preset.name));
   const entries = (Array.isArray(rawEntries) ? rawEntries : []).map((raw, index) => {
     const source = raw && typeof raw === "object" ? raw : {};
     const entry = { ...source };
@@ -6097,15 +6170,15 @@ function migrateWorldbookPresetAssignments(rawEntries, rawPresets) {
     }
     delete entry.worldbookPresetId;
     const snapshot = normalizeWorldbookPreset(source.worldbookPreset);
-    if (!snapshot || presets.length >= 500) return entry;
+    if (!snapshot || presets2.length >= 500) return entry;
     const id = uniqueValue("legacy-opening-" + (index + 1), ids, "-");
     const title = String(source.title || "开场 " + (index + 1)).trim().slice(0, 80);
     const name2 = uniqueValue("开场 " + (index + 1) + " · " + title, names, " ");
-    presets.push({ id, name: name2, ...snapshot });
+    presets2.push({ id, name: name2, ...snapshot });
     entry.worldbookPresetId = id;
     return entry;
   });
-  return { entries, presets };
+  return { entries, presets: presets2 };
 }
 function captureWorldbookPreset(books) {
   const snapshot = normalizeWorldbookPreset({
@@ -7505,6 +7578,169 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
   return api;
 }
 
+// src/cover-studio.js
+var presets = [["紧凑", 10], ["标准", 40], ["舒展", 70], ["大图", 100]];
+function createCoverStudio({ el, draft, root, theme, refresh }) {
+  const design = draft.design;
+  const element = el("details", "uos-studio"), summary = el("summary", "", "封面与标题");
+  const button = (label2, fn, cls = "") => {
+    const control = el("button", cls, label2);
+    control.type = "button";
+    control.onclick = fn;
+    return control;
+  };
+  const head = (label2, end) => {
+    const line = el("div", "uos-studio-row");
+    line.append(el("strong", "", label2), end);
+    return line;
+  };
+  const art = el("div", "uos-studio-art"), copy = el("div", "uos-studio-copy"), title = el("div", "uos-studio-title");
+  copy.append(el("span", "uos-studio-index", "✦  ──  STORY INDEX"), title);
+  art.append(el("span", "uos-studio-live", "●  实时预览"), copy);
+  const value = el("output"), slider = el("input", "uos-studio-range");
+  slider.type = "range";
+  slider.min = "0";
+  slider.max = "100";
+  slider.step = "1";
+  slider.setAttribute("aria-label", "封面露出");
+  slider.oninput = () => setReveal(Number(slider.value));
+  const sizes = el("div", "uos-studio-four"), counter = el("span", "uos-studio-count");
+  counter.setAttribute("aria-live", "polite");
+  const presetButtons = presets.map(([name2, number]) => button(name2, () => setReveal(number)));
+  sizes.append(...presetButtons);
+  let letters = [], selected = /* @__PURE__ */ new Set(), keys2 = [];
+  const chars = el("div", "uos-studio-letters"), shortcuts = el("div", "uos-studio-four"), tiles = el("div", "uos-studio-tiles");
+  const select = (predicate) => {
+    selected = new Set(letters.map((_, i) => i).filter(predicate));
+    syncSelection();
+  };
+  shortcuts.append(
+    button("全选", () => select(() => true)),
+    button("末四字", () => select((i) => i >= letters.length - 4)),
+    button("反选", () => select((i) => !selected.has(i))),
+    button("取消选择", () => select(() => false))
+  );
+  const tileButtons = Object.entries(TITLE_EFFECTS).map(([id, label2]) => {
+    const control = button("", () => apply(id), "uos-studio-tile");
+    control.setAttribute("aria-label", label2);
+    const sample = el("span", "uos-studio-sample");
+    sample.setAttribute("aria-hidden", "true");
+    paintTitle(sample, "起点", [[id], [id]]);
+    control.append(sample, el("span", "", label2));
+    control.dataset.effect = id;
+    tiles.append(control);
+    return control;
+  });
+  const clear = button("清除所选特效", () => apply(null), "uos-studio-link");
+  const reset = button("恢复默认", () => {
+    delete design.titleEffects;
+    design.coverReveal = DEFAULT_REVEAL;
+    drawLetters();
+    update();
+    refresh();
+  }, "uos-studio-link uos-studio-reset");
+  const hint = el("p", "uos-studio-hint", "可选不相邻的字，点亮多个特效。换一组字可单独搭配。");
+  element.append(
+    summary,
+    reset,
+    art,
+    head("封面露出", value),
+    slider,
+    sizes,
+    head("选择文字", counter),
+    chars,
+    shortcuts,
+    head("叠加特效", clear),
+    tiles,
+    hint
+  );
+  element.open = true;
+  function drawLetters() {
+    letters = titleLetters(draft.title);
+    const rows = titleRows(draft.title, design.titleEffects);
+    keys2 = letters.map((char, i) => {
+      const key = button("", () => {
+        if (selected.has(i)) selected.delete(i);
+        else selected.add(i);
+        syncSelection();
+      });
+      const label2 = char.trim() ? char : "空格";
+      key.setAttribute("aria-label", `第 ${i + 1} 个字，${label2}`);
+      key.append(el("span", "", char.trim() ? char : "␣"), el("small", "", String(i + 1).padStart(2, "0")));
+      return key;
+    });
+    chars.replaceChildren(...keys2);
+    select((i) => rows[i].length > 0);
+  }
+  function syncSelection() {
+    const rows = titleRows(draft.title, design.titleEffects);
+    counter.textContent = letters.length ? `已选 ${selected.size} 字` : "先填写页面标题";
+    keys2.forEach((key, i) => {
+      key.setAttribute("aria-pressed", String(selected.has(i)));
+      key.dataset.styled = String(!!rows[i].length);
+      key.title = rows[i].map((k) => TITLE_EFFECTS[k]).join(" · ") || "无特效";
+    });
+    clear.disabled = !selected.size;
+    for (const tile of tileButtons) {
+      const n = [...selected].filter((i) => rows[i].includes(tile.dataset.effect)).length;
+      const state = n === 0 ? "false" : n === selected.size ? "true" : "mixed";
+      tile.disabled = !selected.size;
+      tile.setAttribute("aria-pressed", state);
+      tile.title = state === "mixed" ? "部分文字已使用，点击应用到全部所选文字" : state === "true" ? "移除这项特效" : "添加这项特效";
+    }
+  }
+  function apply(id) {
+    if (!selected.size) return;
+    const rows = titleRows(draft.title, design.titleEffects);
+    const remove = id && [...selected].every((i) => rows[i].includes(id));
+    for (const i of selected) {
+      if (!id) rows[i] = [];
+      else if (remove) rows[i] = rows[i].filter((k) => k !== id);
+      else if (!rows[i].includes(id)) rows[i].push(id);
+    }
+    design.titleEffects = rows;
+    syncSelection();
+    paintTitle(title, draft.title, rows);
+    refresh();
+  }
+  function setReveal(n) {
+    design.coverReveal = n;
+    syncReveal();
+    refresh();
+  }
+  function syncReveal() {
+    const n = design.coverReveal;
+    value.textContent = n + "%";
+    slider.value = String(n);
+    slider.setAttribute("aria-valuetext", value.textContent);
+    element.style.setProperty("--studio-reveal", String(n));
+    presetButtons.forEach((btn, i) => btn.setAttribute("aria-pressed", String(n === presets[i][1])));
+  }
+  function update() {
+    const d = normalizeDesign(design);
+    const computed = root.ownerDocument.defaultView.getComputedStyle(root);
+    const image2 = d.image ? 'url("' + d.image + '")' : computed.getPropertyValue("--uos-theme-bg-active");
+    art.style.backgroundImage = image2 || "none";
+    art.style.backgroundPosition = "center " + (d.image ? d.focus : 0) + "%";
+    const tint = d.accent || (theme === "school" ? "#ff81aa" : computed.getPropertyValue("--accent"));
+    element.style.setProperty("--cover-pink", `color-mix(in srgb,${tint} 45%,#fff6f9)`);
+    element.style.setProperty("--shade", computed.getPropertyValue("--shade"));
+    copy.style.setProperty("--uos-masthead-strength", d.mastheadOpacity + "%");
+    title.style.fontFamily = designFont(d.font);
+    paintTitle(title, draft.title || "选择故事的起点", d.titleEffects);
+    syncReveal();
+  }
+  drawLetters();
+  update();
+  return { element, refresh: update, setTitle(next) {
+    if (next === draft.title) return;
+    if (design.titleEffects) design.titleEffects = rebaseTitleEffects(draft.title, next, design.titleEffects);
+    draft.title = next;
+    drawLetters();
+    update();
+  } };
+}
+
 // src/author-cover.js
 var paths = {
   people: "M2 20v-1a6.2 5 0 0 1 12.4 0v1M11.9 7.6a3.7 3.7 0 1 1-7.4 0a3.7 3.7 0 1 1 7.4 0M16 4.8a3.5 3.5 0 0 1 0 6.7M17 14q5 .8 5 6",
@@ -7551,26 +7787,8 @@ function authorCoverMarkup() {
   </div>
 </header>`;
 }
-function titleParts(title) {
-  const chars = typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter("zh", { granularity: "grapheme" }).segment(title), (item) => item.segment) : Array.from(title);
-  const cut = Math.max(Math.floor(chars.length / 2), chars.length - 4);
-  if (chars.length < 3) return ["", title];
-  const prefix = chars.slice(0, cut).join(""), tail = chars.slice(cut).join("");
-  if (/[a-z0-9]$/i.test(prefix) && /^[a-z0-9]/i.test(tail)) {
-    const word = title.match(/\s(\S+)$/u);
-    return word ? [title.slice(0, -word[1].length), word[1]] : ["", title];
-  }
-  return [prefix, tail];
-}
 function renderAuthorCover(root, model, count, cardName) {
-  const heading = root.querySelector("[data-title]");
-  if (heading.textContent !== model.title) {
-    const [prefix, tail] = titleParts(model.title);
-    heading.textContent = prefix;
-    const accent = root.ownerDocument.createElement("span");
-    accent.textContent = tail;
-    heading.append(accent);
-  }
+  paintTitle(root.querySelector("[data-title]"), model.title, model.design?.titleEffects);
   root.querySelector("[data-card-name]").textContent = cardName || "";
   root.querySelector("[data-subtitle]").textContent = model.subtitle === "选择一个开场，故事将从那里继续。" ? "" : model.subtitle;
   root.querySelector("[data-count-value]").textContent = String(count).padStart(2, "0");
@@ -7720,8 +7938,8 @@ var dataOf3 = (card) => card?.data || card || {};
 function same2(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && same2(a[key], b[key]));
+  const keys2 = Object.keys(a);
+  return keys2.length === Object.keys(b).length && keys2.every((key) => Object.hasOwn(b, key) && same2(a[key], b[key]));
 }
 async function saveOpeningOrder({ host, getContext, helper, identity, expectedStamp, expectedSettings, order, settings, normalizeSettings = (value) => value, isActive = () => true }) {
   const key = "universal_opening_selector", context = getContext(), card = context?.characters?.[identity.characterId];
@@ -8073,8 +8291,8 @@ function createWorldbookPresetEditor({
     else savedBook.entries.push({ uid, name: String(item.name || item.comment || "条目 " + uid).slice(0, 160), enabled });
   }
   function worldbookItemSearchText(item) {
-    const keys = Array.isArray(item.keys) ? item.keys : Array.isArray(item.strategy?.keys) ? item.strategy.keys : [];
-    return [item.name, item.comment, ...keys].map((value) => String(value || "")).join(" ").toLocaleLowerCase();
+    const keys2 = Array.isArray(item.keys) ? item.keys : Array.isArray(item.strategy?.keys) ? item.strategy.keys : [];
+    return [item.name, item.comment, ...keys2].map((value) => String(value || "")).join(" ").toLocaleLowerCase();
   }
   function makeWorldbookPresetId() {
     const draft = getDraft();
@@ -8138,8 +8356,8 @@ function createWorldbookPresetEditor({
             }
           };
           label2.append(input, el("span", "uos-worldbook-entry-name", String(item.name || item.comment || "未命名条目 " + (key || "（无 UID）"))));
-          const keys = Array.isArray(item.keys) ? item.keys : Array.isArray(item.strategy?.keys) ? item.strategy.keys : [];
-          if (keys.length) label2.append(el("small", "uos-worldbook-entry-keys", "关键词：" + keys.map((value) => String(value)).slice(0, 5).join("、") + (keys.length > 5 ? "…" : "")));
+          const keys2 = Array.isArray(item.keys) ? item.keys : Array.isArray(item.strategy?.keys) ? item.strategy.keys : [];
+          if (keys2.length) label2.append(el("small", "uos-worldbook-entry-keys", "关键词：" + keys2.map((value) => String(value)).slice(0, 5).join("、") + (keys2.length > 5 ? "…" : "")));
           if (!key) label2.append(el("small", "uos-worldbook-entry-keys", "缺少 UID，无法切换"));
           rows.append(label2);
         }
@@ -8173,7 +8391,7 @@ function createWorldbookPresetEditor({
     panel.append(refreshButton);
     panel.append(el("p", "uos-help", "修改后点「保存预设」，最后点页面底部「保存到角色卡」。"));
     if (worldbookPresetData.warnings.length) panel.append(el("p", "uos-help", "有世界书未能读取，暂不能新建或编辑预设。"));
-    const presets = draft.worldbookPresets || [];
+    const presets2 = draft.worldbookPresets || [];
     if (selection.isNew) {
       if (!selection.edit || selection.edit.id !== selection.id) {
         selection.edit = null;
@@ -8182,8 +8400,8 @@ function createWorldbookPresetEditor({
       }
     }
     if (!selection.isNew) {
-      if (!presets.some((preset) => preset.id === selection.id)) selection.id = presets[0]?.id || "";
-      const saved = presets.find((preset) => preset.id === selection.id) || null;
+      if (!presets2.some((preset) => preset.id === selection.id)) selection.id = presets2[0]?.id || "";
+      const saved = presets2.find((preset) => preset.id === selection.id) || null;
       if (!saved) {
         selection.edit = null;
         selection.dirty = false;
@@ -8195,7 +8413,7 @@ function createWorldbookPresetEditor({
         selection.dirty = true;
         return;
       }
-      const saved = presets.find((preset) => preset.id === selection.id);
+      const saved = presets2.find((preset) => preset.id === selection.id);
       selection.dirty = !saved || JSON.stringify(saved) !== JSON.stringify(selection.edit);
     };
     panel.append(el("h3", "uos-worldbook-section-title", "世界书预设"));
@@ -8209,7 +8427,7 @@ function createWorldbookPresetEditor({
     create.disabled = worldbookPresetData.warnings.length > 0 || selection.dirty;
     create.onclick = () => {
       try {
-        const snapshot = captureWorldbookPreset(worldbookPresetData.books), name2 = nextWorldbookPresetName(newName.value.trim() || "世界书预设 " + (presets.length + 1));
+        const snapshot = captureWorldbookPreset(worldbookPresetData.books), name2 = nextWorldbookPresetName(newName.value.trim() || "世界书预设 " + (presets2.length + 1));
         selection.edit = { id: makeWorldbookPresetId(), name: name2, ...snapshot };
         selection.id = selection.edit.id;
         selection.dirty = true;
@@ -8225,9 +8443,9 @@ function createWorldbookPresetEditor({
     const selectRow = el("div", "uos-worldbook-actions");
     const select = el("select", "uos-worldbook-select"), empty = doc.createElement("option");
     empty.value = "";
-    empty.textContent = presets.length ? "选择预设" : "暂无预设";
+    empty.textContent = presets2.length ? "选择预设" : "暂无预设";
     select.append(empty);
-    for (const preset of presets) {
+    for (const preset of presets2) {
       const option = doc.createElement("option");
       option.value = preset.id;
       option.textContent = preset.name;
@@ -8243,7 +8461,7 @@ function createWorldbookPresetEditor({
         return;
       }
       selection.id = select.value;
-      const saved = presets.find((preset) => preset.id === selection.id);
+      const saved = presets2.find((preset) => preset.id === selection.id);
       selection.edit = saved ? JSON.parse(JSON.stringify(saved)) : null;
       selection.dirty = false;
       selection.isNew = false;
@@ -8323,12 +8541,12 @@ function createWorldbookPresetEditor({
       };
       undo.onclick = () => {
         if (selection.isNew) {
-          selection.id = presets[0]?.id || "";
-          selection.edit = presets[0] ? JSON.parse(JSON.stringify(presets[0])) : null;
+          selection.id = presets2[0]?.id || "";
+          selection.edit = presets2[0] ? JSON.parse(JSON.stringify(presets2[0])) : null;
           selection.isNew = false;
           selection.dirty = false;
         } else {
-          const saved = presets.find((preset) => preset.id === selected.id);
+          const saved = presets2.find((preset) => preset.id === selected.id);
           selection.edit = saved ? JSON.parse(JSON.stringify(saved)) : null;
           selection.dirty = false;
         }
@@ -8400,7 +8618,7 @@ function createWorldbookPresetEditor({
       none.value = "";
       none.textContent = "不切换";
       choice.append(none);
-      for (const preset of presets) {
+      for (const preset of presets2) {
         const option = doc.createElement("option");
         option.value = preset.id;
         option.textContent = preset.name;
@@ -9109,9 +9327,10 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
    so longer titles and status messages extend the dark area, not the toolbar. */
 .uos .uos-masthead{
   --uos-masthead-strength:var(--uos-masthead-opacity,48%);
+  --cover-shift:calc((var(--uos-cover-reveal,70) - 40) * clamp(2.5px,.84vw,4px));
   --cover-white:color-mix(in srgb,var(--text) 8%,#fffbf8);
   position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;
-  margin:0 calc(-1 * var(--page-inset));min-height:clamp(390px,107vw,490px);
+  margin:0 calc(-1 * var(--page-inset));min-height:calc(clamp(390px,107vw,490px) + var(--cover-shift));
   background:var(--shade);color:var(--cover-white);text-align:left;
 }
 .uos-masthead .uos-background-art{
@@ -9154,7 +9373,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-cover-help{display:flex;align-items:center;--accent:var(--cover-pink);padding-left:10px}
 .uos .uos-masthead .uos-version-badge{font:12px/1.4 system-ui,sans-serif;color:#fff;letter-spacing:0;margin:0;white-space:nowrap;opacity:1}
 .uos-cover-bottom{
-  position:relative;margin-top:clamp(128px,39vw,192px);padding:0 var(--cover-inset) clamp(14px,4vw,22px);
+  position:relative;margin-top:calc(clamp(128px,39vw,192px) + var(--cover-shift));padding:0 var(--cover-inset) clamp(14px,4vw,22px);
 }
 .uos-cover-bottom:before{
   content:"";position:absolute;inset:-100px 0 0;z-index:-1;pointer-events:none;
@@ -9170,8 +9389,83 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
   max-width:100%;margin:10px 0 0;overflow-wrap:anywhere;letter-spacing:.01em;color:var(--cover-white)!important;
   text-shadow:0 2px 8px #190e2477;text-wrap:balance;
 }
-.uos-masthead h1 span{color:var(--cover-pink);position:relative;background:radial-gradient(ellipse 55% 90% at 53% 100%,transparent 56%,currentColor 60% 76%,transparent 80%) center bottom/100% .18em no-repeat}
-.uos-masthead h1 span::after{content:"✦";position:absolute;right:-.72em;bottom:-.1em;font-size:.42em;color:var(--cover-white)}
+/* Use the same runs in the editor, the whole-page preview and the cover.
+   The ink has its own layer so gradient text can keep the underline. */
+.uos-title-run{--fx-color:var(--cover-pink);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.uos-title-run[data-fx~=tint]{color:var(--fx-color)}
+.uos-title-run[data-fx~=gradient]{color:#ffe6cd}
+.uos-title-run[data-fx~=gradient][data-fx~=tint]{--pearl-mid:var(--fx-color)}
+@supports ((background-clip:text) or (-webkit-background-clip:text)){
+  .uos-title-ink{
+    background:linear-gradient(115deg,#fff3b9,var(--pearl-mid,#fff9fa) 46%,#c7b3ff);
+    background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+}
+.uos-title-run[data-fx~=glow]{text-shadow:0 0 .13em var(--fx-color),0 0 .42em var(--fx-color)}
+.uos-title-run[data-fx~=outline]{paint-order:stroke fill;-webkit-text-stroke:.075em color-mix(in srgb,var(--fx-color) 64%,#be367d)}
+.uos-title-run[data-fx~=arc]{background:radial-gradient(ellipse 55% 90% at 53% 100%,transparent 56%,var(--fx-color) 60% 76%,transparent 80%) center bottom/100% .18em no-repeat}
+.uos-title-run[data-fx~=spark]::after{
+  content:"✦";position:absolute;line-height:1;font-size:.39em;margin:2.35em 0 0 -.4em;
+  color:var(--cover-white,#fffaf7);-webkit-text-stroke:0;text-shadow:0 0 .35em var(--fx-color);pointer-events:none;
+}
+.uos-studio{
+  --studio-ink:#fff6f2;--studio-pink:#ffc4d4;--studio-muted:#d2c5d4;--studio-dark:#201a2a;
+  position:relative;color-scheme:dark;min-width:0;border-radius:19px;
+  background:var(--studio-dark);color:var(--studio-ink);padding:0 clamp(10px,3.3vw,18px);
+  font:14px/1.5 system-ui,"Noto Sans SC",sans-serif;container-type:inline-size;
+}
+.uos-studio[open]{padding-bottom:16px}
+.uos-studio>summary{display:flex;align-items:center;gap:9px;min-height:58px;list-style:none;font-size:17px;font-weight:700;cursor:pointer}
+.uos-studio>summary::-webkit-details-marker{display:none}
+.uos-studio>summary::before{content:"✿";color:var(--studio-pink);font-size:21px}
+.uos-studio>summary::after{content:"⌄";color:var(--studio-muted);font-size:16px}
+.uos-studio[open]>summary::after{transform:rotate(180deg)}
+.uos-studio button{
+  position:relative;min-width:0;min-height:42px;padding:5px 3px;
+  background:#322a3c;color:var(--studio-ink);border:1px solid #504357;border-radius:11px;
+  font-size:13px;line-height:1.4;cursor:pointer;touch-action:manipulation;
+}
+.uos-studio button:disabled{opacity:.5;cursor:default}
+.uos-studio :is(button,summary,input):focus-visible{outline:2px solid white;outline-offset:2px}
+.uos-studio button[aria-pressed=true]{color:var(--studio-dark);background:var(--studio-pink);border-color:transparent;font-weight:700}
+.uos-studio .uos-studio-link{background:none;color:var(--studio-pink);padding:0;border:0}
+.uos-studio .uos-studio-reset{position:absolute;top:8px;right:16px}
+.uos-studio-art{
+  position:relative;display:flex;flex-direction:column;justify-content:flex-end;
+  border-radius:16px;overflow:hidden;background:var(--shade,#201627) center top/cover no-repeat;
+  padding-top:calc(46px + var(--studio-reveal) * 1.22px);
+}
+.uos-studio-live{position:absolute;left:10px;top:10px;color:#fff;font-size:11px;padding:4px 10px;border-radius:22px;background:#1a112bc7}
+.uos-studio-copy{background:linear-gradient(transparent,color-mix(in srgb,var(--shade) calc(49% + var(--uos-masthead-strength) * .45),transparent) 38px,var(--shade));padding:32px 5% 16px;margin-top:-32px}
+.uos-studio-index{font:700 10px/1.5 system-ui,sans-serif;letter-spacing:.18em;color:var(--cover-pink)}
+.uos-studio-title{margin-top:8px;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 2px 8px #140b26a6;line-height:1.35;font-weight:700;font-size:25px;font-size:clamp(18px,8.8cqi,39px);font-family:"Songti SC","Noto Serif CJK SC",SimSun,serif}
+.uos-studio-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:9px 0 5px;min-height:36px}
+.uos-studio-row strong{font-size:15px}
+.uos-studio-row output{font-size:19px;font-weight:700;color:var(--studio-pink);font-variant-numeric:tabular-nums}
+.uos-studio-range{display:block;width:100%;height:34px;margin:-5px 0 5px;padding:0;cursor:pointer;accent-color:var(--studio-pink)}
+.uos-studio-four,.uos-studio-letters,.uos-studio-tiles{display:grid;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.uos-studio-four+.uos-studio-row{border-top:1px solid #493d50;margin-top:17px;padding-top:10px}
+.uos-studio-count{font-size:13px;color:var(--studio-pink)}
+.uos-studio-letters{grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:5px;max-height:211px;overflow:auto;padding:4px;margin:0 -4px 6px;scroll-padding:4px}
+.uos-studio-letters button{display:grid;place-items:center;font-size:19px;min-height:56px}
+.uos-studio-letters button span{max-width:100%;overflow:hidden;white-space:nowrap}
+.uos-studio-letters small{font-size:10px;opacity:.75;font-variant-numeric:tabular-nums}
+.uos-studio-letters [data-styled=true][aria-pressed=false]::before{content:"";position:absolute;top:5px;right:5px;border-radius:50%;width:5px;height:5px;background:var(--studio-pink)}
+.uos-studio-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.uos-studio-tiles button{display:grid;place-items:center;padding:12px 0 8px;gap:7px;color:var(--studio-muted)}
+.uos-studio-sample{font:700 22px/1.35 "Songti SC","Noto Serif CJK SC",SimSun,serif;color:var(--studio-ink)}
+.uos-studio-tiles button[aria-pressed=true]{background:#45303f;border-color:var(--studio-pink);color:var(--studio-pink)}
+.uos-studio-tiles button[aria-pressed=mixed]{border:1px dashed var(--studio-pink)}
+.uos-studio-tiles button:not([aria-pressed=false])::after{position:absolute;top:5px;right:5px;content:"✓";border-radius:50%;width:14px;background:var(--studio-pink);color:var(--studio-dark);font:700 10px/14px system-ui}
+.uos-studio-tiles button[aria-pressed=mixed]::after{content:"−"}
+.uos-studio-hint{color:var(--studio-muted);font-size:12px;line-height:1.7;margin:12px 0 0}
+@container(max-width:310px){
+  .uos-studio-four{gap:4px}
+  .uos-studio-four button{font-size:12px;padding:5px 0;min-height:44px}
+  .uos-studio-sample{font-size:18px}
+  .uos-studio-tiles button{padding-top:17px}
+}
+
 .uos .uos-masthead .uos-intro{margin:14px 0 0;padding:0;border:0;max-width:720px;color:var(--cover-white);font-size:clamp(13px,3.25vw,16px);line-height:1.75;overflow-wrap:anywhere}
 .uos .uos-masthead .uos-intro:empty{display:none}
 .uos .uos-masthead .uos-top{
@@ -9199,7 +9493,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos .uos-display-mode-option[aria-pressed=true]{color:#25172a;font-weight:700}
 .uos[data-display-mode=map] .uos-search,.uos[data-display-mode=map] .uos-results,.uos[data-display-mode=map] [data-grid]{display:none!important}
 .uos .uos-map-entry{width:100%;min-width:0}
-@media(min-width:800px){.uos .uos-masthead{min-height:clamp(500px,48vw,610px)}}
+@media(min-width:800px){.uos .uos-masthead{min-height:calc(clamp(500px,48vw,610px) + var(--cover-shift))}}
 @media(max-width:410px){
   .uos .uos-cover-id .uos-brand-avatar{width:30px;height:30px;margin-right:5px}
   .uos .uos-cover-id .uos-brand-copy strong{font-size:10px;letter-spacing:0}
@@ -10844,8 +11138,11 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     fields.classList.add("uos-openings-settings");
     let openingPicker;
     const editorRows = [];
+    const studio = createCoverStudio({ el, draft, root, theme: displayTheme, refresh: () => pagePreview?.refresh() });
+    const pageTitle = field("页面标题", draft.title, (value) => studio.setTitle(value));
+    pageTitle.querySelector("input").maxLength = 100;
     const pageFields = el("section", "uos-settings-group");
-    pageFields.append(el("h3", "", "页面信息"), el("p", "uos-help", "先设置选择页的标题与导语，再编辑每条开场。"), field("页面标题", draft.title, (v) => draft.title = v), field("页面导语", draft.subtitle, (v) => draft.subtitle = v, true));
+    pageFields.append(el("h3", "", "页面信息"), el("p", "uos-help", "先设置选择页的标题与导语，再编辑每条开场。"), pageTitle, field("页面导语", draft.subtitle, (v) => draft.subtitle = v, true), studio.element);
     fields.append(pageFields);
     moduleHelp.attach(pageFields.querySelector("h3"), "page");
     const brandOptions = el("div", "uos-branding-options");
@@ -11075,7 +11372,10 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       getTheme: () => displayTheme,
       getItems: () => greetings.map((body, i) => ({ body, names: previewDraft.entries[i]?.names, image: previewDraft.entries[i]?.image, title: previewDraft.entries[i]?.title || "开场 " + (i + 1) }))
     });
-    const design = createDesignEditor({ el, design: draft.design, fileField, refresh: () => pagePreview.refresh() });
+    const design = createDesignEditor({ el, design: draft.design, fileField, refresh: () => {
+      studio.refresh();
+      pagePreview.refresh();
+    } });
     pageFields.append(design);
     fields.append(graph);
     createSettingsViews({ el, fields, views: [{ id: "page", label: "页面与外观", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2, recognition] }, { id: "map", label: "故事图谱", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
