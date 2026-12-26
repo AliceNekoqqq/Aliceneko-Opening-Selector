@@ -64,13 +64,45 @@ function exercise(buildAuthorHtml,mountInDocument){
     check(rect('[data-generate-opening]').width>0&&rect('.uos-more-panel').left>=0,'menu '+w);
     doc.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
     check(!find('.uos-more').open,'Escape');
+    // Exercise the real detached settings sheet, not just the title renderer.
+    const oldHeight=rect('h1').top;
+    root.style.setProperty('--uos-cover-reveal','40','important');
+    check(rect('h1').top<oldHeight-50,'reveal moves title '+w);
+    root.style.removeProperty('--uos-cover-reveal');
+    find('[data-settings-button]').click();
+    const sheet=document.querySelector('iframe[data-uos-frame]');
+    check(sheet,'settings popup '+w);
+    sheet.style.setProperty('width',Math.min(w-24,780)+'px','important');
+    const panel=sheet.contentDocument;
+    panel.querySelector('.uos-settings-views button').click();
+    const studio=panel.querySelector('.uos-studio'),inside=s=>studio.querySelector(s);
+    check(studio.open&&studio.clientWidth>0&&studio.scrollWidth<=studio.clientWidth+1,'studio width '+w);
+    const input=studio.closest('.uos-settings-group').querySelector('.uos-field input');
+    input.value='哈哈哈哈哈哈哈哈哈哈哈哈';input.dispatchEvent(new Event('input',{bubbles:true}));
+    const keys=studio.querySelectorAll('.uos-studio-letters button');
+    check(keys.length===12&&keys[8].getAttribute('aria-pressed')==='true','automatic tail '+w);
+    const command=name=>[...studio.querySelectorAll('button')].find(n=>n.textContent===name).click();
+    command('取消选择');keys[1].click();keys[5].click();
+    inside('[data-effect=glow]').click();inside('[data-effect=gradient]').click();
+    const preview=inside('.uos-studio-title');
+    check(preview.textContent===input.value&&preview.querySelectorAll('[data-fx~="glow"] .uos-title-ink').length===2,'disjoint effects '+w);
+    check(preview.querySelector('[data-fx~="arc"]').textContent.length===4,'keep untouched tail '+w);
+    check(inside('.uos-studio-letters').scrollWidth<=inside('.uos-studio-letters').clientWidth+1,'letters fit '+w);
+    const artHeight=()=>inside('.uos-studio-art').offsetHeight;
+    command('紧凑');const compact=artHeight();command('大图');
+    check(inside('input').value==='100'&&artHeight()>compact+50,'preview height '+w);
+    command('恢复默认');
+    check(inside('input').value==='70'&&!preview.querySelector('.uos-title-ink'),'restore default '+w);
+    check(find('[data-title]').textContent===model.title,'draft isolation '+w);
     root.__uosDispose();
     model.storyMap=null;model.title='<img src=x>测试标题'.repeat(8);
-    model.subtitle='长导语'.repeat(85);model.design={mastheadOpacity:35,text:'#030303',accent:'#111111'};
+    model.subtitle='长导语'.repeat(85);model.design={coverReveal:10,titleEffects:[['arc','spark','tint','glow','gradient','outline']],mastheadOpacity:35,text:'#030303',accent:'#111111'};
     card.data.alternate_greetings=[];
     doc.open();doc.write(buildAuthorHtml(model,0));doc.close();
     mountInDocument(doc,helper);
     check(find('.uos-display-mode').hidden&&!find('h1 img')&&find('h1').textContent===model.title.slice(0,100),'empty or unsafe title');
+    check(find('[data-title] [data-fx~="outline"] .uos-title-ink')?.textContent==='<'&&
+      style('[data-title]').getPropertyValue('--uos-cover-reveal').trim()==='10','restore saved design '+w);
     check(rect('[data-subtitle]').bottom<rect('[data-opening-count]').top,'long text '+w);
     check(find('[data-count-value]').textContent==='00','empty count');
     find('[data-uos]').__uosDispose();
@@ -142,5 +174,5 @@ try{
     {encoding:'utf8',timeout:45000,maxBuffer:4*1024*1024,stdio:['ignore','pipe','pipe']});
   const title=html.match(/<title>([^<]*)<\/title>/)?.[1];
   assert.match(title||'',/^PASS /);
-  console.log('Author lifecycle passed. Cover passed at',title.slice(5));
+  console.log('Author lifecycle and title studio passed. Cover passed at',title.slice(5));
 }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}

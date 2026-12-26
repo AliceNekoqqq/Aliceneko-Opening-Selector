@@ -1,3 +1,5 @@
+import {paintTitle} from './title-effects.js';
+export {titleParts} from './title-effects.js';
 import {brandMarkMarkup} from './brand-mark.js';
 
 // Only fixed UI strings and vector paths enter the template. Card data stays in text nodes.
@@ -48,30 +50,8 @@ export function authorCoverMarkup(){
 </header>`;
 }
 
-// Keep the accent short, including for custom titles with emoji or long Latin words.
-export function titleParts(title){
-  const chars=typeof Intl.Segmenter==='function'
-    ? Array.from(new Intl.Segmenter('zh',{granularity:'grapheme'}).segment(title),item=>item.segment)
-    : Array.from(title);
-  const cut=Math.max(Math.floor(chars.length/2),chars.length-4);
-  if(chars.length<3)return ['',title];
-  const prefix=chars.slice(0,cut).join(''),tail=chars.slice(cut).join('');
-  if(/[a-z0-9]$/i.test(prefix)&&/^[a-z0-9]/i.test(tail)){
-    const word=title.match(/\s(\S+)$/u);
-    return word?[title.slice(0,-word[1].length),word[1]]:['',title];
-  }
-  return [prefix,tail];
-}
-
 export function renderAuthorCover(root,model,count,cardName){
-  const heading=root.querySelector('[data-title]');
-  if(heading.textContent!==model.title){
-    const [prefix,tail]=titleParts(model.title);
-    heading.textContent=prefix;
-    const accent=root.ownerDocument.createElement('span');
-    accent.textContent=tail;
-    heading.append(accent);
-  }
+  paintTitle(root.querySelector('[data-title]'),model.title,model.design?.titleEffects);
   root.querySelector('[data-card-name]').textContent=cardName||'';
   root.querySelector('[data-subtitle]').textContent=model.subtitle==='选择一个开场，故事将从那里继续。'?'':model.subtitle;
   root.querySelector('[data-count-value]').textContent=String(count).padStart(2,'0');

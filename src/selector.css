@@ -423,9 +423,10 @@
    so longer titles and status messages extend the dark area, not the toolbar. */
 .uos .uos-masthead{
   --uos-masthead-strength:var(--uos-masthead-opacity,48%);
+  --cover-shift:calc((var(--uos-cover-reveal,70) - 40) * clamp(2.5px,.84vw,4px));
   --cover-white:color-mix(in srgb,var(--text) 8%,#fffbf8);
   position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;
-  margin:0 calc(-1 * var(--page-inset));min-height:clamp(390px,107vw,490px);
+  margin:0 calc(-1 * var(--page-inset));min-height:calc(clamp(390px,107vw,490px) + var(--cover-shift));
   background:var(--shade);color:var(--cover-white);text-align:left;
 }
 .uos-masthead .uos-background-art{
@@ -468,7 +469,7 @@
 .uos-cover-help{display:flex;align-items:center;--accent:var(--cover-pink);padding-left:10px}
 .uos .uos-masthead .uos-version-badge{font:12px/1.4 system-ui,sans-serif;color:#fff;letter-spacing:0;margin:0;white-space:nowrap;opacity:1}
 .uos-cover-bottom{
-  position:relative;margin-top:clamp(128px,39vw,192px);padding:0 var(--cover-inset) clamp(14px,4vw,22px);
+  position:relative;margin-top:calc(clamp(128px,39vw,192px) + var(--cover-shift));padding:0 var(--cover-inset) clamp(14px,4vw,22px);
 }
 .uos-cover-bottom:before{
   content:"";position:absolute;inset:-100px 0 0;z-index:-1;pointer-events:none;
@@ -484,8 +485,83 @@
   max-width:100%;margin:10px 0 0;overflow-wrap:anywhere;letter-spacing:.01em;color:var(--cover-white)!important;
   text-shadow:0 2px 8px #190e2477;text-wrap:balance;
 }
-.uos-masthead h1 span{color:var(--cover-pink);position:relative;background:radial-gradient(ellipse 55% 90% at 53% 100%,transparent 56%,currentColor 60% 76%,transparent 80%) center bottom/100% .18em no-repeat}
-.uos-masthead h1 span::after{content:"✦";position:absolute;right:-.72em;bottom:-.1em;font-size:.42em;color:var(--cover-white)}
+/* Use the same runs in the editor, the whole-page preview and the cover.
+   The ink has its own layer so gradient text can keep the underline. */
+.uos-title-run{--fx-color:var(--cover-pink);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.uos-title-run[data-fx~=tint]{color:var(--fx-color)}
+.uos-title-run[data-fx~=gradient]{color:#ffe6cd}
+.uos-title-run[data-fx~=gradient][data-fx~=tint]{--pearl-mid:var(--fx-color)}
+@supports ((background-clip:text) or (-webkit-background-clip:text)){
+  .uos-title-ink{
+    background:linear-gradient(115deg,#fff3b9,var(--pearl-mid,#fff9fa) 46%,#c7b3ff);
+    background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+}
+.uos-title-run[data-fx~=glow]{text-shadow:0 0 .13em var(--fx-color),0 0 .42em var(--fx-color)}
+.uos-title-run[data-fx~=outline]{paint-order:stroke fill;-webkit-text-stroke:.075em color-mix(in srgb,var(--fx-color) 64%,#be367d)}
+.uos-title-run[data-fx~=arc]{background:radial-gradient(ellipse 55% 90% at 53% 100%,transparent 56%,var(--fx-color) 60% 76%,transparent 80%) center bottom/100% .18em no-repeat}
+.uos-title-run[data-fx~=spark]::after{
+  content:"✦";position:absolute;line-height:1;font-size:.39em;margin:2.35em 0 0 -.4em;
+  color:var(--cover-white,#fffaf7);-webkit-text-stroke:0;text-shadow:0 0 .35em var(--fx-color);pointer-events:none;
+}
+.uos-studio{
+  --studio-ink:#fff6f2;--studio-pink:#ffc4d4;--studio-muted:#d2c5d4;--studio-dark:#201a2a;
+  position:relative;color-scheme:dark;min-width:0;border-radius:19px;
+  background:var(--studio-dark);color:var(--studio-ink);padding:0 clamp(10px,3.3vw,18px);
+  font:14px/1.5 system-ui,"Noto Sans SC",sans-serif;container-type:inline-size;
+}
+.uos-studio[open]{padding-bottom:16px}
+.uos-studio>summary{display:flex;align-items:center;gap:9px;min-height:58px;list-style:none;font-size:17px;font-weight:700;cursor:pointer}
+.uos-studio>summary::-webkit-details-marker{display:none}
+.uos-studio>summary::before{content:"✿";color:var(--studio-pink);font-size:21px}
+.uos-studio>summary::after{content:"⌄";color:var(--studio-muted);font-size:16px}
+.uos-studio[open]>summary::after{transform:rotate(180deg)}
+.uos-studio button{
+  position:relative;min-width:0;min-height:42px;padding:5px 3px;
+  background:#322a3c;color:var(--studio-ink);border:1px solid #504357;border-radius:11px;
+  font-size:13px;line-height:1.4;cursor:pointer;touch-action:manipulation;
+}
+.uos-studio button:disabled{opacity:.5;cursor:default}
+.uos-studio :is(button,summary,input):focus-visible{outline:2px solid white;outline-offset:2px}
+.uos-studio button[aria-pressed=true]{color:var(--studio-dark);background:var(--studio-pink);border-color:transparent;font-weight:700}
+.uos-studio .uos-studio-link{background:none;color:var(--studio-pink);padding:0;border:0}
+.uos-studio .uos-studio-reset{position:absolute;top:8px;right:16px}
+.uos-studio-art{
+  position:relative;display:flex;flex-direction:column;justify-content:flex-end;
+  border-radius:16px;overflow:hidden;background:var(--shade,#201627) center top/cover no-repeat;
+  padding-top:calc(46px + var(--studio-reveal) * 1.22px);
+}
+.uos-studio-live{position:absolute;left:10px;top:10px;color:#fff;font-size:11px;padding:4px 10px;border-radius:22px;background:#1a112bc7}
+.uos-studio-copy{background:linear-gradient(transparent,color-mix(in srgb,var(--shade) calc(49% + var(--uos-masthead-strength) * .45),transparent) 38px,var(--shade));padding:32px 5% 16px;margin-top:-32px}
+.uos-studio-index{font:700 10px/1.5 system-ui,sans-serif;letter-spacing:.18em;color:var(--cover-pink)}
+.uos-studio-title{margin-top:8px;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 2px 8px #140b26a6;line-height:1.35;font-weight:700;font-size:25px;font-size:clamp(18px,8.8cqi,39px);font-family:"Songti SC","Noto Serif CJK SC",SimSun,serif}
+.uos-studio-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:9px 0 5px;min-height:36px}
+.uos-studio-row strong{font-size:15px}
+.uos-studio-row output{font-size:19px;font-weight:700;color:var(--studio-pink);font-variant-numeric:tabular-nums}
+.uos-studio-range{display:block;width:100%;height:34px;margin:-5px 0 5px;padding:0;cursor:pointer;accent-color:var(--studio-pink)}
+.uos-studio-four,.uos-studio-letters,.uos-studio-tiles{display:grid;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.uos-studio-four+.uos-studio-row{border-top:1px solid #493d50;margin-top:17px;padding-top:10px}
+.uos-studio-count{font-size:13px;color:var(--studio-pink)}
+.uos-studio-letters{grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:5px;max-height:211px;overflow:auto;padding:4px;margin:0 -4px 6px;scroll-padding:4px}
+.uos-studio-letters button{display:grid;place-items:center;font-size:19px;min-height:56px}
+.uos-studio-letters button span{max-width:100%;overflow:hidden;white-space:nowrap}
+.uos-studio-letters small{font-size:10px;opacity:.75;font-variant-numeric:tabular-nums}
+.uos-studio-letters [data-styled=true][aria-pressed=false]::before{content:"";position:absolute;top:5px;right:5px;border-radius:50%;width:5px;height:5px;background:var(--studio-pink)}
+.uos-studio-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.uos-studio-tiles button{display:grid;place-items:center;padding:12px 0 8px;gap:7px;color:var(--studio-muted)}
+.uos-studio-sample{font:700 22px/1.35 "Songti SC","Noto Serif CJK SC",SimSun,serif;color:var(--studio-ink)}
+.uos-studio-tiles button[aria-pressed=true]{background:#45303f;border-color:var(--studio-pink);color:var(--studio-pink)}
+.uos-studio-tiles button[aria-pressed=mixed]{border:1px dashed var(--studio-pink)}
+.uos-studio-tiles button:not([aria-pressed=false])::after{position:absolute;top:5px;right:5px;content:"✓";border-radius:50%;width:14px;background:var(--studio-pink);color:var(--studio-dark);font:700 10px/14px system-ui}
+.uos-studio-tiles button[aria-pressed=mixed]::after{content:"−"}
+.uos-studio-hint{color:var(--studio-muted);font-size:12px;line-height:1.7;margin:12px 0 0}
+@container(max-width:310px){
+  .uos-studio-four{gap:4px}
+  .uos-studio-four button{font-size:12px;padding:5px 0;min-height:44px}
+  .uos-studio-sample{font-size:18px}
+  .uos-studio-tiles button{padding-top:17px}
+}
+
 .uos .uos-masthead .uos-intro{margin:14px 0 0;padding:0;border:0;max-width:720px;color:var(--cover-white);font-size:clamp(13px,3.25vw,16px);line-height:1.75;overflow-wrap:anywhere}
 .uos .uos-masthead .uos-intro:empty{display:none}
 .uos .uos-masthead .uos-top{
@@ -513,7 +589,7 @@
 .uos .uos-display-mode-option[aria-pressed=true]{color:#25172a;font-weight:700}
 .uos[data-display-mode=map] .uos-search,.uos[data-display-mode=map] .uos-results,.uos[data-display-mode=map] [data-grid]{display:none!important}
 .uos .uos-map-entry{width:100%;min-width:0}
-@media(min-width:800px){.uos .uos-masthead{min-height:clamp(500px,48vw,610px)}}
+@media(min-width:800px){.uos .uos-masthead{min-height:calc(clamp(500px,48vw,610px) + var(--cover-shift))}}
 @media(max-width:410px){
   .uos .uos-cover-id .uos-brand-avatar{width:30px;height:30px;margin-right:5px}
   .uos .uos-cover-id .uos-brand-copy strong{font-size:10px;letter-spacing:0}

@@ -1,3 +1,4 @@
+import {createCoverStudio} from './cover-studio.js';
 import {renderAuthorCover,bindCoverMenu} from './author-cover.js';
 import {normalizeMap,mapEntry} from './story-map.js';
 import {createMapEditor} from './map-editor.js';
@@ -447,7 +448,10 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     const settingsIdentity={characterId:context()?.characterId,avatar:character()?.avatar,chatId:context()?.chatId};
     draftOpeningOrder=greetingList().map((_,i)=>i);
     const manuallyEditedNames=new Set(),fields=$('[data-settings-fields]');fields.replaceChildren();fields.classList.add('uos-openings-settings');let openingPicker;const editorRows=[];
-    const pageFields=el('section','uos-settings-group');pageFields.append(el('h3','','页面信息'),el('p','uos-help','先设置选择页的标题与导语，再编辑每条开场。'),field('页面标题',draft.title,v=>draft.title=v),field('页面导语',draft.subtitle,v=>draft.subtitle=v,true));fields.append(pageFields);moduleHelp.attach(pageFields.querySelector('h3'),'page');
+    const studio=createCoverStudio({el,draft,root,theme:displayTheme,refresh:()=>pagePreview?.refresh()});
+    const pageTitle=field('页面标题',draft.title,value=>studio.setTitle(value));
+    pageTitle.querySelector('input').maxLength=100;
+    const pageFields=el('section','uos-settings-group');pageFields.append(el('h3','','页面信息'),el('p','uos-help','先设置选择页的标题与导语，再编辑每条开场。'),pageTitle,field('页面导语',draft.subtitle,v=>draft.subtitle=v,true),studio.element);fields.append(pageFields);moduleHelp.attach(pageFields.querySelector('h3'),'page');
     const brandOptions=el('div','uos-branding-options');brandOptions.append(el('strong','uos-branding-title','页眉显示'));
     const addBrandToggle=(key,label)=>{const row=el('label','uos-toggle'),input=el('input');input.type='checkbox';input.checked=draft.branding[key];input.setAttribute('aria-label',label);row.append(input,el('span','',label));input.onchange=()=>{draft.branding[key]=input.checked;applyBrandVisibility(root,draft.branding);pagePreview?.refresh()};brandOptions.append(row)};
     addBrandToggle('mascot','显示看板娘 Logo');addBrandToggle('title','显示「红豆粉开场白选择器」大标题');brandOptions.append(el('p','uos-help','底部来源信息会一直保留。'));pageFields.append(brandOptions,openingBlindBoxToggle(el,blindBox));
@@ -501,7 +505,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     openingPicker=createOpeningPicker({el,container:list,rows:editorRows,getEntries:()=>draft?.entries||[]});list.after(recognition);
     const graph=createMapEditor({el,map:draft.storyMap,changed:()=>pagePreview.refresh(),getTheme:()=>displayTheme,
       getItems:()=>greetings.map((body,i)=>({body,names:previewDraft.entries[i]?.names,image:previewDraft.entries[i]?.image,title:previewDraft.entries[i]?.title||'开场 '+(i+1)}))});
-    const design=createDesignEditor({el,design:draft.design,fileField,refresh:()=>pagePreview.refresh()});
+    const design=createDesignEditor({el,design:draft.design,fileField,refresh:()=>{studio.refresh();pagePreview.refresh()}});
     pageFields.append(design);
     fields.append(graph);
     createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]},{id:'map',label:'故事图谱',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});

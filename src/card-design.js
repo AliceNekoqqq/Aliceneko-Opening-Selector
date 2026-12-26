@@ -1,7 +1,9 @@
+import {normalizeTitleEffects} from './title-effects.js';
 import {effects,startForeground} from './foreground.js';
 import {optimizeCoverData} from './media-files.js';
 
 const fonts = {system:'system-ui,sans-serif',song:'"Songti SC",SimSun,serif',kai:'KaiTi,STKaiti,serif',mono:'monospace'};
+export const designFont=key=>Object.hasOwn(fonts,key)?fonts[key]:'';
 const shapes = {square:'2px',round:'16px',glass:'14px'};
 const cardWidths = {
   narrow:'repeat(auto-fill,minmax(min(100%,170px),1fr))',
@@ -11,6 +13,7 @@ const cardWidths = {
 const colors = {accent:'强调色',text:'文字',surface:'卡片底色'};
 const validImage = value => typeof value==='string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 const bounded = (n,min,max,fallback) => Number.isFinite(n) ? Math.max(min,Math.min(max,n)) : fallback;
+export const DEFAULT_REVEAL=70;
 const mastheadOpacity = {min:35,max:100,default:48};
 const known = (obj,key) => typeof key==='string' && Object.hasOwn(obj,key);
 
@@ -18,6 +21,8 @@ export function normalizeDesign(raw={}) {
   raw = raw || {};
   const result = {
     image:validImage(raw.image)?raw.image:'',
+    coverReveal:Math.round(bounded(raw.coverReveal,0,100,DEFAULT_REVEAL)),
+    ...(Array.isArray(raw.titleEffects)?{titleEffects:normalizeTitleEffects(raw.titleEffects)}:{}),
     focus:bounded(raw.focus,0,100,50),
     opacity:bounded(raw.opacity,0,100,100),
     mastheadOpacity:bounded(raw.mastheadOpacity,mastheadOpacity.min,mastheadOpacity.max,mastheadOpacity.default),
@@ -65,6 +70,7 @@ export function applyDesign(root, raw, animate=true) {
   const set = (selector,prop,value) => {
     if (value) rules.push(scope + selector + '{' + prop + ':' + value + '!important}');
   };
+  set('', '--uos-cover-reveal', String(design.coverReveal));
   set('', '--uos-masthead-opacity', design.mastheadOpacity+'%');
   for (const key of ['text','accent']) set('', '--'+key, design[key]);
   if (design.text) set('', '--muted',design.text);
