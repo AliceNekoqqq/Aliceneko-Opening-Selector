@@ -97,10 +97,10 @@ test('card width uses scoped grids and leaves the catalog in one column',()=>{
 });
 
 test('masthead opacity has a translucent default, is clamped, and stays per design',()=>{
-  assert.equal(normalizeDesign().mastheadOpacity,72);
-  assert.equal(normalizeDesign({mastheadOpacity:0}).mastheadOpacity,60);
+  assert.equal(normalizeDesign().mastheadOpacity,48);
+  assert.equal(normalizeDesign({mastheadOpacity:0}).mastheadOpacity,35);
   assert.equal(normalizeDesign({mastheadOpacity:120}).mastheadOpacity,100);
-  assert.equal(normalizeDesign({mastheadOpacity:'83'}).mastheadOpacity,72);
+  assert.equal(normalizeDesign({mastheadOpacity:'83'}).mastheadOpacity,48);
   const root=el('main');root.ownerDocument={createElement:el};root.dataset={};
   applyDesign(root,{mastheadOpacity:81,opacity:42});
   assert.match(root.children.at(-1).textContent,/--uos-masthead-opacity:81%/);
@@ -114,7 +114,7 @@ test('masthead slider edits the draft and requests a live preview',()=>{
   const art=editor.children.find(group=>group.children[0].textContent==='背景图片');
   const wrap=art.children.find(node=>node.children[0]?.textContent?.startsWith('页眉底衬不透明度'));
   const [label,input]=wrap.children;
-  assert.equal(input.value,72);
+  assert.equal(input.value,48);
   input.value='64';input.oninput();
   assert.equal(design.mastheadOpacity,64);
   assert.equal(label.textContent,'页眉底衬不透明度 · 64%');

@@ -396,8 +396,8 @@
 
 /* Author story entrance: title first, one compact tool row. */
 .uos-masthead{
-  --uos-masthead-alpha:var(--uos-masthead-opacity,72%);
-  --uos-masthead-surface:color-mix(in srgb,var(--panel) var(--uos-masthead-alpha),transparent);
+  --uos-masthead-alpha:var(--uos-masthead-opacity,48%);
+  --uos-masthead-surface:color-mix(in srgb,var(--panel) max(64%,var(--uos-masthead-alpha)),transparent);
   --uos-masthead-ink:#fff5fa;
   --uos-masthead-text:color-mix(in srgb,var(--text) 52%,var(--uos-masthead-ink));
   --uos-masthead-title:color-mix(in srgb,var(--text) 72%,var(--uos-masthead-ink));
@@ -406,11 +406,16 @@
 }
 .uos:is([data-theme=paper],[data-theme=school]) .uos-masthead{--uos-masthead-ink:#241724}
 .uos-masthead-copy{
-  width:fit-content;max-width:100%;margin-bottom:12px;padding:clamp(10px,2vw,16px) clamp(12px,2vw,19px);
-  border:1px solid var(--uos-masthead-edge);border-radius:13px;
-  background:linear-gradient(145deg,color-mix(in srgb,color-mix(in srgb,var(--panel) 94%,var(--accent)) var(--uos-masthead-alpha),transparent),var(--uos-masthead-surface));
-  backdrop-filter:blur(9px);
-  box-shadow:0 4px 16px #0002;
+  position:relative;isolation:isolate;width:fit-content;max-width:100%;margin-bottom:12px;padding:8px 12px 10px;
+}
+.uos-masthead-copy::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:12px;
+  background:color-mix(in srgb,var(--panel) var(--uos-masthead-alpha),transparent);
+  backdrop-filter:blur(4px);
+  mask-image:linear-gradient(to right,#000 0 55%,#000b 78%,transparent);
+}
+.uos-masthead-copy .uos-brand-copy,.uos-masthead-copy :is(.uos-kicker,h1,.uos-intro){
+  text-shadow:0 1px 2px var(--panel),0 0 8px color-mix(in srgb,var(--panel) 78%,transparent);
 }
 .uos .uos-masthead-copy .uos-brand{margin-bottom:10px}
 .uos .uos-masthead-copy .uos-brand-copy small{overflow-wrap:anywhere}

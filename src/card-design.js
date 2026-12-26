@@ -11,7 +11,7 @@ const cardWidths = {
 const colors = {accent:'强调色',text:'文字',surface:'卡片底色'};
 const validImage = value => typeof value==='string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 const bounded = (n,min,max,fallback) => Number.isFinite(n) ? Math.max(min,Math.min(max,n)) : fallback;
-const mastheadOpacity = {min:60,max:100,default:72};
+const mastheadOpacity = {min:35,max:100,default:48};
 const known = (obj,key) => typeof key==='string' && Object.hasOwn(obj,key);
 
 export function normalizeDesign(raw={}) {
@@ -149,7 +149,7 @@ export function createDesignEditor({el,design,fileField,refresh}) {
   art.append(upload,reset);
   slider(art,'垂直取景','focus',0,100,1);
   slider(art,'页眉底衬不透明度','mastheadOpacity',mastheadOpacity.min,mastheadOpacity.max,1,'%');
-  art.append(el('p','uos-help','数值越低，背景越容易透出。展开整页预览可实时查看。'));
+  art.append(el('p','uos-help','衬底向右渐隐，数值越低越透。展开整页预览可实时查看。'));
   const look=group('配色、字体和卡片');
   for(const [key,title] of Object.entries(colors)) {
     const line=el('div','row'), color=el('input'), clear=el('button','','随主题');
