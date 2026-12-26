@@ -27,7 +27,14 @@ function fixture(){
     doc.open=()=>{};doc.close=()=>{};
     doc.write=()=>{
       const root=el('main','uos');root.setAttribute('data-uos','');doc.body.append(root);
-      for(const [tag,key] of [['h1','title'],['p','subtitle'],['p','opening-count'],['div','grid']]){const n=el(tag);n.setAttribute('data-'+key,'');root.append(n)}
+      for(const [tag,key] of [['h1','title'],['p','subtitle'],['p','opening-count'],['b','count-value'],['strong','card-name'],['div','grid']]){const n=el(tag);n.setAttribute('data-'+key,'');root.append(n)}
+      const heading=root.querySelector('[data-title]');
+      let prefix='';
+      Object.defineProperty(heading,'textContent',{
+        get(){return prefix+heading.children.map(child=>child.textContent).join('')},
+        set(value){heading.replaceChildren();prefix=value}
+      });
+      root.append(el('div','uos-display-mode'),el('div','uos-motion-slot'));
       const player=el('section');player.setAttribute('data-player','');for(const key of ['music-title','lyrics']){const n=el('div');n.setAttribute('data-'+key,'');player.append(n)}player.append(el('audio'));root.append(player);
       root.append(el('button','uos-icon'));const dialog=el('div','uos-dialog');root.append(dialog);const seed=el('script');seed.id='uos-seed';doc.body.append(seed);
     };

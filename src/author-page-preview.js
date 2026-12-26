@@ -1,3 +1,4 @@
+import {renderAuthorCover} from './author-cover.js';
 import {applyDesign} from './card-design.js';
 import {openingBlindBoxButton,updateBlindBoxButton,openingBlindRangeButton,setBlindBoxTheme} from './opening-blind-box.js';
 import {openingFavoritesFilter} from './opening-favorites-ui.js';
@@ -15,9 +16,13 @@ import {applyBrandVisibility} from './brand-visibility.js';
 export function renderAuthorPagePreview({doc,model,host,groups}){
   const el=(tag,cls='',text)=>{const node=doc.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=String(text);return node};
   const root=doc.querySelector('[data-uos]');root.dataset.theme=model.theme;root.dataset.layout=model.layout;root.inert=true;applyBrandVisibility(root,model.branding);
-  root.querySelector('[data-title]').textContent=model.title;
-  root.querySelector('[data-subtitle]').textContent=model.subtitle==='选择一个开场，故事将从那里继续。'?'':model.subtitle;
-  root.querySelector('[data-opening-count]').textContent=`共 ${model.items.length} 个开场`;
+  renderAuthorCover(root,model,model.items.length,model.cardName);
+  const motion=root.querySelector('.uos-motion-slot');
+  motion.replaceChildren();
+  if(model.design?.effects?.length){
+    const toggle=el('button','uos-motion-toggle','暂停动效');
+    toggle.setAttribute('aria-pressed','true');motion.append(toggle);
+  }
   let filters=root.querySelector('.uos-search');
   if(!filters){filters=el('div','uos-search');root.querySelector('[data-grid]').before(filters)}
   filters.replaceChildren();const search=el('input'),people=el('select');search.type='search';search.placeholder='搜索标题、人物或正文';search.disabled=true;
@@ -70,13 +75,6 @@ export function createAuthorPagePreview({doc,readModel,host,backgroundService,wa
     initialize();const model=readModel();if(!model)return;
     clearDesign?.();
     const root=frame.contentDocument.querySelector('[data-uos]');
-    root.querySelector('.uos-map-entry')?.remove();
-    if(model.storyMap?.nodes.length){
-      const link=frame.contentDocument.createElement('button');
-      link.className='uos-map-entry uos-icon uos-story-map-trigger';
-      link.type='button';link.textContent='故事图谱　查看';
-      root.querySelector('.uos-masthead').after(link);
-    }
     clearDesign=applyDesign(root,model.design);
     renderAuthorPagePreview({doc:frame.contentDocument,model,host,groups});void background.setTheme(model.theme);fit();
   }

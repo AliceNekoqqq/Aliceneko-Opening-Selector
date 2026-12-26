@@ -41,7 +41,7 @@ export function mountDesign(root, raw, host, avatar, controls, el, className) {
   const toggle=el('button',className);
   toggle.type='button';
   function update(){
-    toggle.textContent=paused?'开启动效':'暂停动效';
+    toggle.title=toggle.textContent=paused?'开启动效':'暂停动效';
     toggle.setAttribute('aria-pressed',String(!paused));
   }
   toggle.onclick=()=>{
@@ -68,6 +68,7 @@ export function applyDesign(root, raw, animate=true) {
   set('', '--uos-masthead-opacity', design.mastheadOpacity+'%');
   for (const key of ['text','accent']) set('', '--'+key, design[key]);
   if (design.text) set('', '--muted',design.text);
+  set('', '--uos-cover-custom',design.accent);
   if (design.font) set(' :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)','font-family',fonts[design.font]);
   const cards = ' :is(.uos-card,.uos-user-card)';
   if (design.cardWidth) set(':not([data-layout=catalog]) :is(.uos-grid,.uos-user-list)','grid-template-columns',cardWidths[design.cardWidth]);
@@ -149,7 +150,7 @@ export function createDesignEditor({el,design,fileField,refresh}) {
   art.append(upload,reset);
   slider(art,'垂直取景','focus',0,100,1);
   slider(art,'页眉底衬强度','mastheadOpacity',mastheadOpacity.min,mastheadOpacity.max,1,'%');
-  art.append(el('p','uos-help','调整标题和提示文字周围的柔光。展开整页预览可实时查看。'));
+  art.append(el('p','uos-help','调整封面下方的渐变深浅，保留上方背景。展开整页预览可实时查看。'));
   const look=group('配色、字体和卡片');
   for(const [key,title] of Object.entries(colors)) {
     const line=el('div','row'), color=el('input'), clear=el('button','','随主题');
