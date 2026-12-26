@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.3" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.4" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -1600,8 +1600,8 @@ function createDesignEditor({ el, design, fileField, refresh }) {
   };
   art.append(upload, reset);
   slider(art, "垂直取景", "focus", 0, 100, 1);
-  slider(art, "页眉底衬不透明度", "mastheadOpacity", mastheadOpacity.min, mastheadOpacity.max, 1, "%");
-  art.append(el("p", "uos-help", "衬底向右渐隐，数值越低越透。展开整页预览可实时查看。"));
+  slider(art, "页眉底衬强度", "mastheadOpacity", mastheadOpacity.min, mastheadOpacity.max, 1, "%");
+  art.append(el("p", "uos-help", "调整标题和提示文字周围的柔光。展开整页预览可实时查看。"));
   const look = group("配色、字体和卡片");
   for (const [key, title] of Object.entries(colors)) {
     const line = el("div", "row"), color2 = el("input"), clear = el("button", "", "随主题");
@@ -8989,44 +8989,34 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 @media(max-width:600px){[data-settings-dialog] .uos-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.uos-settings-group,.uos-settings-entry{padding:12px}.uos-settings-entry .uos-fields{grid-template-columns:1fr}}
 
 /* Author story entrance: title first, one compact tool row. */
-.uos-masthead{position:relative;padding:6px 0 22px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.uos-masthead{position:relative;padding:6px 0 16px;margin-bottom:18px;border-bottom:1px solid var(--line)}
 .uos{
-  --uos-masthead-alpha:var(--uos-masthead-opacity,48%);
-  --uos-masthead-surface:color-mix(in srgb,var(--panel) var(--uos-masthead-alpha),transparent);
+  --uos-masthead-strength:var(--uos-masthead-opacity,48%);
   --uos-masthead-ink:#fff5fa;
-  --uos-masthead-text:color-mix(in srgb,var(--text) 52%,var(--uos-masthead-ink));
-  --uos-masthead-title:color-mix(in srgb,var(--text) 72%,var(--uos-masthead-ink));
+  --uos-masthead-text:color-mix(in srgb,var(--text) 27%,var(--uos-masthead-ink));
+  --uos-masthead-edge:color-mix(in srgb,var(--panel) calc(48% + var(--uos-masthead-strength) * .46),transparent);
+  --uos-masthead-halo:color-mix(in srgb,var(--panel) var(--uos-masthead-strength),transparent);
 }
 .uos:is([data-theme=paper],[data-theme=school]){--uos-masthead-ink:#241724}
-.uos-masthead-copy{
-  position:relative;isolation:isolate;width:fit-content;max-width:100%;margin-bottom:12px;padding:8px 12px 10px;
+.uos-masthead-copy{width:fit-content;max-width:100%;margin-bottom:9px;padding:5px 0 4px}
+.uos .uos-masthead-copy .uos-brand{gap:8px;margin-bottom:10px}
+.uos .uos-masthead-copy .uos-brand-avatar{width:40px;height:37px}
+.uos .uos-masthead-copy .uos-brand-copy strong{font-size:12px;letter-spacing:.02em}
+.uos .uos-masthead-copy .uos-brand-copy small{display:none}
+.uos[data-theme] :is(.uos-masthead-copy .uos-brand-copy strong,.uos-masthead-copy .uos-kicker,.uos-masthead-copy h1,.uos-masthead-copy .uos-intro,.uos-opening-count,.uos-masthead .uos-version-badge,.uos-top-status,.uos-results){
+  color:var(--uos-masthead-title,var(--uos-masthead-text));
+  paint-order:stroke fill;
+  -webkit-text-stroke:var(--uos-masthead-stroke,.8px) var(--uos-masthead-edge);
+  text-shadow:0 0 2px var(--uos-masthead-edge),0 1px 5px var(--uos-masthead-halo);
 }
-.uos-masthead-copy::before{
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:12px;
-  background:var(--uos-masthead-surface);
-  backdrop-filter:blur(4px);
-  mask-image:linear-gradient(to right,#000 0 55%,#000b 78%,transparent);
+.uos .uos-masthead-copy h1{
+  --uos-masthead-title:color-mix(in srgb,var(--text) 43%,var(--uos-masthead-ink));
+  --uos-masthead-stroke:1.4px;
 }
-.uos-masthead-copy .uos-brand-copy,.uos-masthead-copy :is(.uos-kicker,h1,.uos-intro){
-  text-shadow:0 1px 2px var(--panel),0 0 8px color-mix(in srgb,var(--panel) 78%,transparent);
-}
-.uos .uos-masthead-copy .uos-brand{margin-bottom:10px}
-.uos .uos-masthead-copy .uos-brand-copy small{overflow-wrap:anywhere}
-.uos[data-theme] .uos-masthead .uos-masthead-copy :is(.uos-brand-copy,.uos-brand-copy small,.uos-kicker,.uos-intro){color:var(--uos-masthead-text)}
-.uos .uos-masthead .uos-masthead-copy h1{color:var(--uos-masthead-title)}
-.uos :is(.uos-masthead .uos-opening-count,.uos-masthead .uos-version-badge,.uos-masthead .uos-top-status:not(:empty),.uos-results:not(:empty)){
-  position:relative;isolation:isolate;width:fit-content;max-width:100%;padding:4px 12px;
-  color:var(--uos-masthead-text);text-shadow:0 1px 2px var(--panel),0 0 6px var(--panel);
-}
-.uos :is(.uos-masthead .uos-opening-count,.uos-masthead .uos-version-badge,.uos-masthead .uos-top-status:not(:empty),.uos-results:not(:empty))::before{
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:7px;
-  background:var(--uos-masthead-surface);backdrop-filter:blur(4px);
-  mask-image:linear-gradient(to right,transparent,#000 8px,#000 calc(100% - 8px),transparent);
-}
-.uos .uos-masthead .uos-top-status:not(:empty){padding:6px 12px;overflow-wrap:anywhere}
+.uos .uos-masthead .uos-top-status:not(:empty){overflow-wrap:anywhere}
 .uos .uos-masthead .uos-kicker{display:block;font-size:10px;letter-spacing:.18em;line-height:1.5;padding-right:64px;opacity:1}
 .uos .uos-masthead .uos-kicker:before{display:none}
-.uos .uos-masthead h1{font-size:clamp(25px,4.5vw,40px);line-height:1.35;margin:6px 0 0;padding-right:64px;overflow-wrap:anywhere}
+.uos .uos-masthead h1{font-size:clamp(28px,4.5vw,44px);line-height:1.25;margin:7px 0 4px;padding-right:64px;overflow-wrap:anywhere}
 .uos .uos-masthead .uos-intro{font-size:14px;line-height:1.75;margin:6px 0 0;max-width:680px;overflow-wrap:anywhere}
 .uos .uos-masthead .uos-intro:empty{display:none}
 .uos-masthead .uos-header-ornament{position:absolute;right:0;top:0;width:54px;height:54px;pointer-events:none}
