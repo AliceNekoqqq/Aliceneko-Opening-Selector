@@ -113,10 +113,10 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     // Exercise the real detached settings sheet, not just the title renderer.
     const oldHeight=rect('h1').top,artBox=rect('.uos-masthead .uos-background-art'),introTop=rect('[data-subtitle]').top;
     root.style.setProperty('--uos-cover-reveal','40','important');
-    check(Math.abs(rect('h1').top-oldHeight+48)<1,'reveal moves title '+w);
-    for(const value of [0,100]){
+    check(Math.abs(rect('h1').top-oldHeight+96)<1,'reveal moves title '+w);
+    for(const value of [0,70,100]){
       root.style.setProperty('--uos-cover-reveal',String(value),'important');
-      const box=rect('.uos-masthead .uos-background-art'),delta=(value-70)*1.6;
+      const box=rect('.uos-masthead .uos-background-art'),delta=(value-100)*1.6;
       check(Math.abs(box.height-artBox.height)<1&&box.width===artBox.width&&box.top===artBox.top,'fixed artwork '+w);
       check(Math.abs(rect('h1').top-oldHeight-delta)<1&&Math.abs(rect('[data-subtitle]').top-introTop-delta)<1,'copy offset '+w);
     }
@@ -149,8 +149,8 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     const artHeight=()=>inside('.uos-studio-art').offsetHeight;
     command('靠上');const compact=artHeight(),start=preview.getBoundingClientRect().top;command('靠下');
     check(inside('input').value==='100'&&artHeight()===compact&&preview.getBoundingClientRect().top>start+100,'preview position '+w);
-    command('恢复默认');
-    check(inside('input').value==='70'&&!preview.querySelector('.uos-title-ink'),'restore default '+w);
+    command('偏下');command('恢复默认');
+    check(inside('input').value==='100'&&!preview.querySelector('.uos-title-ink'),'restore default '+w);
     check(find('[data-title]').textContent===model.title,'draft isolation '+w);
     root.__uosDispose();
     model.storyMap=null;model.title='<img src=x>测试标题'.repeat(8);

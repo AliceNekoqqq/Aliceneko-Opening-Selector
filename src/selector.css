@@ -420,7 +420,7 @@
   --uos-masthead-strength:var(--uos-masthead-opacity,48%);
   /* Exchange space above and below the copy without resizing the artwork. */
   --cover-space:calc(30 * clamp(2.5px,.84vw,4px) + 48px);
-  --copy-lift:calc((100 - var(--uos-cover-reveal,70)) * 1.6px);
+  --copy-lift:calc((100 - var(--uos-cover-reveal,100)) * 1.6px);
   position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;
   margin:0 calc(-1 * var(--page-inset));min-height:calc(clamp(390px,107vw,490px) + var(--cover-space));
   background:var(--shade);color:var(--cover-ink);text-align:left;
@@ -527,7 +527,7 @@
 .uos-studio-art{
   position:relative;display:flex;flex-direction:column;justify-content:flex-end;
   border-radius:16px;overflow:hidden;background:var(--shade) center top/cover no-repeat;
-  --preview-lift:calc((100 - var(--studio-reveal,70)) * 1.2px);
+  --preview-lift:calc((100 - var(--studio-reveal,100)) * 1.2px);
   padding-top:calc(168px - var(--preview-lift));
 }
 .uos-studio-live{position:absolute;left:10px;top:10px;color:#fff;font-size:11px;padding:4px 10px;border-radius:22px;background:var(--photo-base)}
