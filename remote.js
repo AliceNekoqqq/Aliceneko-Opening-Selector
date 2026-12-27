@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.16" : "development";
+var RUNTIME_VERSION = true ? "1.1.4-beta.1" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -205,6 +205,939 @@ function createThemeBackgroundController(element, property, view, { timeoutMs = 
     }
   };
 }
+
+// src/theme-finishes.js
+var finishes = {
+  archive: ["#30251e", "#fff2d8", "#ecbd7c", "#2e2119", "#f4cf93", 4, "№", "serif"],
+  neon: ["#11132e", "#f2f6ff", "#82f4ff", "#171437", "#efadff", 6, "//", "sans"],
+  paper: ["#f7f2e7", "#312c27", "#873926", "#302e2a", "#efd6ae", 3, "墨", "serif"],
+  noir: ["#111111", "#f7f4eb", "#f1eee3", "#101010", "#f5f2ea", 2, "◆", "serif"],
+  meadow: ["#172e24", "#f4fae9", "#cde99c", "#1a342a", "#e0f9a6", 19, "❧", "serif"],
+  ancient: ["#102e2b", "#fff5df", "#f4ce8a", "#0c302d", "#f5d095", 4, "序", "serif"],
+  starmap: ["#0b1b33", "#eef7ff", "#97dbff", "#10203a", "#b8e5ff", 8, "✧", "mono"],
+  rose: ["#38141f", "#fff1e7", "#f4b7aa", "#37101b", "#ffd1a2", 18, "❦", "serif"],
+  wasteland: ["#181b1c", "#fff9e9", "#ffc54d", "#151817", "#ffc54d", 1, "///", "sans"],
+  deepsea: ["#052532", "#eafcff", "#70efed", "#022735", "#88f2f6", 18, "≈", "sans"],
+  amber: ["#392217", "#fff5db", "#ffcc74", "#392014", "#ffdb97", 10, "☼", "serif"],
+  theatre: ["#24152f", "#fff6f1", "#f7d79d", "#2a142c", "#ffe1b1", 12, "✦", "serif"],
+  lasttrain: ["#142331", "#f1f5f9", "#ffcf8a", "#16232e", "#ffc57c", 5, "»", "mono"],
+  aurora: ["#11243a", "#effffb", "#94f8d6", "#13243a", "#b2ffe4", 20, "✴", "sans"],
+  glasshouse: ["#16312c", "#effff4", "#b8ebce", "#132f29", "#cef6d9", 14, "❀", "serif"],
+  japan: ["#381d1e", "#fff5e6", "#ffb99c", "#371c1b", "#ffd6a6", 6, "❖", "serif"],
+  school: ["#f3f7ff", "#203960", "#a62b57", "#172c54", "#ffcedd", 15, "✿", "serif"]
+};
+var fonts = {
+  serif: '"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif',
+  sans: 'system-ui,"Noto Sans SC",sans-serif',
+  mono: 'ui-monospace,"SFMono-Regular","Noto Sans SC",monospace'
+};
+function themeFinish(id) {
+  const [shade, ink, accent, poster, foil, radius, mark, type] = finishes[id] || finishes.archive;
+  const light = id === "school" || id === "paper";
+  return {
+    shade,
+    ink,
+    accent,
+    poster,
+    foil,
+    radius,
+    mark,
+    font: fonts[type],
+    light,
+    field: id === "ancient" ? "#fffaf0" : light ? "#ffffff" : poster,
+    fieldInk: id === "ancient" ? "#153b34" : ink,
+    fieldAccent: id === "ancient" ? "#913a2d" : accent
+  };
+}
+function applyDialogFinish(dialog, computed) {
+  const t = themeFinish(dialog.dataset.theme);
+  dialog.style.setProperty("--finish-radius", computed.getPropertyValue("--finish-radius") || t.radius + "px");
+  dialog.style.setProperty("--finish-font", computed.getPropertyValue("--finish-face") || t.font);
+  if (computed.getPropertyValue("--field-scheme") === "light" && dialog.dataset.theme === "ancient") {
+    dialog.style.setProperty("color-scheme", "light");
+  }
+}
+var FINISH_CSS = THEME_IDS.map((id) => {
+  const t = themeFinish(id);
+  return `:is(.uos,.uos-sheet,.uos-user-panel)[data-theme="${id}"]{
+    --shade:${t.shade};--cover-ink:${t.ink};--cover-base:${t.accent};
+    --photo-base:${t.poster};--photo-accent:${t.foil};
+    --finish-radius:${t.radius}px;--finish-mark:"${t.mark}";--finish-font:${t.font};
+    --field-bg:${t.field};--field-ink:${t.fieldInk};--field-accent:${t.fieldAccent};
+    --field-scheme:${t.light || id === "ancient" ? "light" : "dark"};
+    --focus-fill:${id === "school" ? "#396ab0" : t.accent};
+    --focus-ink:${id === "school" ? "#ffffff" : t.shade};
+    --cover-shadow:${t.light ? "#ffffffb8" : "#0009"};
+  }`;
+}).join("\n") + `
+:is(.uos,.uos-sheet,.uos-user-panel)[data-theme]{
+  --finish-emphasis:var(--uos-cover-custom,var(--cover-base));
+  --finish-face:var(--uos-font-custom,var(--finish-font));
+  --finish-corner:var(--uos-radius-custom,var(--finish-radius));
+  --photo-detail:var(--uos-cover-custom,var(--photo-accent));
+  --field-line:color-mix(in srgb,var(--field-ink) 23%,var(--field-bg));
+}
+/* Number plates work on both uploaded art and default covers. */
+:is(.uos,.uos-sheet)[data-theme] :is(.uos-card-shell,.uos-card-preview) .uos-cover.has-image .uos-number{
+  background:var(--plate-bg,var(--photo-base));color:var(--plate-ink,var(--photo-accent));
+  font-family:var(--finish-face);border-radius:min(9px,var(--finish-radius));
+  border:1px solid color-mix(in srgb,currentColor 32%,transparent);
+}
+.uos[data-theme] .uos-card-shell.uos-poster-shell{border-radius:var(--finish-corner)}
+.uos[data-theme] .uos-cover-id{color:white;text-shadow:0 1px 4px #000,0 0 12px #000a}
+.uos[data-theme] .uos-cover-bar{background:linear-gradient(#0004,transparent)}
+.uos[data-theme] .uos-opening-count b{font-family:var(--finish-face)}
+.uos[data-theme] .uos-results{display:flex;align-items:center;gap:12px}
+.uos[data-theme] .uos-results:not(:empty)::after{
+  content:"";height:1px;flex:1;background:var(--line);pointer-events:none;
+}
+.uos[data-theme] .uos-blind-trigger .uos-blind-trigger-title{font-family:var(--finish-face)!important}
+:is(.uos,.uos-sheet)[data-theme] [data-auto-title=true] .uos-title-run[data-fx~=spark]::after{content:var(--auto-mark,"✦")}
+/* Only automatic accents change shape. Explicit arcs and stars stay literal. */
+:is(.uos,.uos-sheet):is([data-theme=noir],[data-theme=wasteland],[data-theme=neon],[data-theme=lasttrain],[data-theme=archive]) [data-auto-title=true] .uos-title-run[data-fx~=arc]{
+ background:linear-gradient(currentColor,currentColor) left bottom/100% .035em no-repeat;
+}
+[data-theme=archive]:is(.uos,.uos-sheet){--auto-mark:"";--plate-bg:#e2c58e;--plate-ink:#392311}
+.uos[data-theme=archive] .uos-card-shell{border-style:dashed}
+.uos[data-theme=archive] .uos-kicker{border-left:3px double currentColor;padding-left:10px}
+.uos[data-theme=neon] .uos-kicker,.uos[data-theme=neon] .uos-opening-count b{filter:drop-shadow(0 0 5px #34d8ff80)}
+.uos[data-theme=neon] .uos-poster-shell{border-color:#766bb8;box-shadow:0 0 12px #756df32b}
+:is(.uos,.uos-sheet)[data-theme=paper]{--auto-mark:"";--plate-bg:#f6ecd7;--plate-ink:#792f22}
+.uos[data-theme=paper] .uos-masthead .uos-kicker:before,.uos[data-theme=ancient] .uos-masthead .uos-kicker:before{
+ width:23px;line-height:23px;text-align:center;font:600 15px/23px var(--finish-font);background:#963325;color:#ffedce;border-radius:2px;
+}
+:is(.uos,.uos-sheet)[data-theme=noir]{--auto-mark:"";--sprockets:repeating-linear-gradient(90deg,#eae7de 0 7px,transparent 7px 14px)}
+.uos[data-theme=noir] .uos-masthead-copy{text-align:center}
+.uos[data-theme=noir] .uos-intro{margin-inline:auto}
+.uos[data-theme=noir] .uos-masthead .uos-kicker{justify-content:center}
+.uos[data-theme=noir] .uos-masthead .uos-kicker:before,.uos[data-theme=noir] .uos-masthead .uos-kicker:after{
+ content:"";display:block;flex:1;height:1px;background:linear-gradient(currentColor,currentColor);opacity:.6;
+}
+.uos[data-theme=noir] .uos-results:not(:empty)::after{height:4px;background:var(--sprockets);opacity:.64}
+:is(.uos,.uos-sheet)[data-theme=noir] [data-cover-style=poster]>.uos-cover:after{
+ content:"";position:absolute;inset:0 0 auto;height:11px;background:#111 var(--sprockets) 3px center/100% 4px no-repeat;pointer-events:none;
+}
+:is(.uos,.uos-sheet)[data-theme=noir] .uos-cover.has-image .uos-number{margin-top:7px}
+:is(.uos,.uos-sheet)[data-theme=meadow]{--auto-mark:"❧"}
+.uos[data-theme=meadow] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,24px 5px 24px 5px)}
+:is(.uos,.uos-sheet)[data-theme=ancient]{--auto-mark:"";--plate-bg:#903323;--plate-ink:#fff0cc}
+.uos[data-theme=ancient]{--bg:#f4efdf;--panel:#fffaf0;--surface:#fff9ed;--line:#c5b791;--text:#183932;--muted:#495d51;--accent:#913a2d;color-scheme:light}
+.uos[data-theme=ancient] .uos-masthead::after{background:linear-gradient(var(--shade),var(--bg) 78%,transparent)}
+.uos[data-theme=ancient] .uos-masthead{border-bottom:2px solid #cbab70}
+:is(.uos,.uos-sheet)[data-theme=ancient] .uos-cover.has-image .uos-number{
+ align-self:flex-start;padding-bottom:12px;clip-path:polygon(0 0,100% 0,100% 100%,50% 83%,0 100%);
+}
+.uos[data-theme=ancient] .uos-poster-shell .uos-card-actions{background:var(--photo-base);padding-top:5px}
+.uos[data-theme=ancient] .uos-poster-shell .uos-card-actions :is(.uos-card-preview-button,.uos-opening-favorite:not([aria-pressed=true])){
+ border-color:#bda466!important;background:#1b413e!important;color:#f5d095!important;
+}
+:is(.uos,.uos-sheet)[data-theme=starmap]{--auto-mark:"✧"}
+.uos[data-theme=starmap] .uos-masthead .uos-kicker:before{background:radial-gradient(circle,currentColor 1px,transparent 2px) right center/7px 6px repeat-x}
+.uos[data-theme=starmap] .uos-poster-shell{outline:1px solid #7dd7ff55;outline-offset:-4px}
+:is(.uos,.uos-sheet)[data-theme=rose]{--auto-mark:"❦";--plate-bg:#581927;--plate-ink:#f7d5bf}
+.uos[data-theme=rose] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,28px 28px 6px 6px)}
+.uos[data-theme=rose] .uos-top{border-top:3px double #ffd9ca5c}
+:is(.uos,.uos-sheet)[data-theme=wasteland]{--auto-mark:"";--plate-bg:#ffc54d;--plate-ink:#171818;--hazard:repeating-linear-gradient(115deg,currentColor 0 5px,transparent 5px 9px)}
+.uos[data-theme=wasteland] .uos-masthead .uos-kicker:before{content:"";background:var(--hazard);height:10px;width:36px}
+.uos[data-theme=wasteland] .uos-masthead .uos-kicker:after{display:block;content:"";margin-left:auto;width:58px;height:14px;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 8px)}
+.uos[data-theme=wasteland] .uos-results:not(:empty)::after{flex:0 0 44px;height:8px;margin-left:auto;background:var(--hazard);color:var(--cover-base)}
+.uos[data-theme=wasteland] .uos-card-shell.uos-poster-shell{clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)}
+:is(.uos,.uos-sheet)[data-theme=wasteland] .uos-cover.has-image .uos-number{font-weight:900;padding-right:16px;clip-path:polygon(0 0,100% 0,75% 100%,0 100%)}
+:is(.uos,.uos-sheet)[data-theme=deepsea]{--auto-mark:"∘"}
+.uos[data-theme=deepsea] .uos-masthead .uos-top{border-top:2px dotted #64e2e590}
+.uos[data-theme=deepsea] .uos-poster-shell{box-shadow:0 3px 14px #65f4fc29}
+:is(.uos,.uos-sheet)[data-theme=amber]{--auto-mark:"☼";--plate-bg:#f6cd85;--plate-ink:#4a2719}
+.uos[data-theme=amber] .uos-display-mode{border-radius:30px}
+.uos[data-theme=amber] .uos-masthead .uos-kicker{letter-spacing:.33em}
+.uos[data-theme=theatre] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,42px 42px 5px 5px);outline:1px solid #c4985c;outline-offset:-5px}
+.uos[data-theme=theatre] .uos-masthead .uos-top{border-top:3px double #f7d79d73}
+:is(.uos,.uos-sheet)[data-theme=lasttrain]{--auto-mark:"";--plate-bg:#ffcf8a;--plate-ink:#142331}
+.uos[data-theme=lasttrain] .uos-poster-shell .uos-card-actions{border-top:1px dashed #ffcf8a85;padding-top:6px}
+.uos[data-theme=lasttrain] .uos-masthead .uos-kicker{font-family:ui-monospace,monospace}
+:is(.uos,.uos-sheet)[data-theme=aurora]{--auto-mark:"✧"}
+.uos[data-theme=aurora] .uos-masthead .uos-kicker:before{background:linear-gradient(100deg,#78dbff,#7ff1c1,#d7afff) right center/29px 3px no-repeat}
+.uos[data-theme=aurora] .uos-poster-shell{border-color:#96f2dd88;box-shadow:0 0 14px #8bfde51a}
+:is(.uos,.uos-sheet)[data-theme=glasshouse]{--auto-mark:"❀"}
+.uos[data-theme=glasshouse] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,55px 55px 10px 10px);outline:1px solid #98e5c850;outline-offset:-5px}
+:is(.uos,.uos-sheet)[data-theme=japan]{--auto-mark:"❖";--plate-bg:#8e2a21;--plate-ink:#ffefdb}
+.uos[data-theme=japan] .uos-masthead .uos-kicker{border-bottom:1px solid #efaa8c66;width:fit-content;padding-bottom:5px}
+:is(.uos,.uos-sheet)[data-theme=school]{--auto-mark:"✿";--plate-bg:white;--plate-ink:#305788}
+.uos[data-theme=school] .uos-masthead .uos-kicker:before{font-size:21px}
+.uos[data-theme=school] .uos-poster-shell .uos-card-actions .uos-card-preview-button{background:#eaf2ff!important;color:#365c91!important}
+.uos[data-theme=school] .uos-poster-shell .uos-card-actions .uos-opening-favorite[aria-pressed=false]{background:#ffeff4!important;color:#ac3159!important}
+`;
+
+// src/settings-ui.js
+var glyphs = {
+  back: "M15 5l-7 7 7 7",
+  go: "M9 5l7 7-7 7",
+  down: "M5 9l7 7 7-7",
+  close: "M6 6l12 12M6 18L18 6",
+  check: "M4 12l5 5L20 6",
+  search: "M17 17l4 4M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0",
+  cover: "M4 4h16q1 0 1 2v13H3V6q0-2 1-2ZM3 17l5-6 5 5 3-3 5 5M16 8a1.4 1.4 0 1 1-2.8 0A1.4 1.4 0 1 1 16 8",
+  grid: "M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7z",
+  spark: "M10 3Q9 11 2 12q7 1 8 9 1-8 8-9-7-1-8-9ZM19 2v6m-3-3h6M19 17v4m-2-2h4",
+  edit: "M5 15L16 4q1-1 2 0l2 2q1 1 0 2L9 19l-6 2zM14 6l4 4M13 20h8",
+  sort: "M6 20V4L2 8m4-4 4 4m8-4v16l-4-4m4 4 4-4",
+  map: "M12 3a3 3 0 1 1-.01 0M5 15a3 3 0 1 1-.01 0M19 15a3 3 0 1 1-.01 0M10 8l-4 7m8-7 4 7M8 18h8",
+  music: "M9 17V5l11-2v12M9 9l11-2M9 17a3.3 3 0 1 1-6.6 0 3.3 3 0 1 1 6.6 0M20 15a3.3 3 0 1 1-6.6 0 3.3 3 0 1 1 6.6 0",
+  book: "M12 6Q9 3 2 4v15q7-1 10 2 3-3 10-2V4q-7-1-10 2v15",
+  report: "M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6",
+  update: "M21 10A9 9 0 1 0 20 17M21 4v6h-6",
+  person: "M12 3a4 4 0 1 1-.01 0M4 21v-2q0-5 8-5t8 5v2",
+  tag: "M3 3h10l9 9-10 10-9-9zM8 7a1 1 0 1 1-.01 0",
+  eye: "M1 12Q12-4 23 12 12 28 1 12ZM12 8a4 4 0 1 1-.01 0",
+  phone: "M7 2h10q1 0 1 2v16q0 2-1 2H7q-1 0-1-2V4q0-2 1-2ZM11 18h2",
+  pc: "M2 4h20v13H2zM12 17v4m-5 0h10",
+  help: "M12 2a10 10 0 1 1-.01 0M9 9a3 3 0 1 1 4 3q-1 .4-1 2M12 17h.01",
+  save: "M3 3h14l4 4v14H3zM7 3v6h9V3M7 21v-8h10v8",
+  pin: "M8 3h8m-7 0v7l-4 5h14l-4-5V3m-3 12v7",
+  palette: "M12 2a10 10 0 0 0 0 20c5 0-1-6 4-6h1C26 16 22 2 12 2ZM7 10v.3M11 7v.3M16 8v.3M7 15v.3",
+  tune: "M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 1 5 0 2.5 2.5 0 1 1-5 0M12 17a2.5 2.5 0 1 1 5 0 2.5 2.5 0 1 1-5 0",
+  lock: "M6 10h12q2 0 2 2v8H4v-8q0-2 2-2ZM8 10V7a4 4 0 0 1 8 0v3m-4 4v2",
+  box: "M3 8l9-5 9 5v9l-9 5-9-5ZM3 8l9 5 9-5M12 13v9M8 5l9 5",
+  arrow: "M3 12h18m-7-7 7 7-7 7",
+  more: "M5 12h.3M12 12h.3M19 12h.3",
+  flip: "M4 5v6h6M4 11A8 8 0 1 1 5 18",
+  mark: "M6 3h12v18l-6-4-6 4z",
+  hide: "M3 3l18 18M4 9l-2 3q7 10 14 6M9 6q7-3 13 6l-2 3M9 10a3 3 0 0 0 4 5",
+  expand: "M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"
+};
+function icon(el, key) {
+  const img = el("i", "sw-icon");
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="' + glyphs[key] + '" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  img.setAttribute("aria-hidden", "true");
+  img.style.setProperty("--symbol", 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
+  return img;
+}
+function action(el, title, key, fn, cls = "") {
+  const b = el("button", "sw-action " + cls);
+  b.type = "button";
+  b.onclick = fn;
+  if (key) b.append(icon(el, key));
+  if (title) b.append(el("span", "", title));
+  return b;
+}
+function banner(el, fn) {
+  const b = action(el, "", "", fn, "sw-banner");
+  b.append(el("small"), el("strong"), icon(el, "go"));
+  return b;
+}
+function setBanner(b, id, caption, title) {
+  b.style.setProperty("--sw-image", 'url("' + THEME_BACKGROUND_IMAGES[id] + '")');
+  b.children[0].textContent = caption;
+  b.children[1].textContent = title;
+}
+function paintSettings(root, id) {
+  const t = themeFinish(id);
+  const palette = id === "school" ? ["#fff", "#192f4e", "#315f97"] : id === "ancient" ? ["#fffefb", "#183a35", "#17675b"] : [t.field, t.fieldInk, t.fieldAccent];
+  ["paper", "ink", "key"].forEach((k, i) => root.style.setProperty("--sw-" + k, palette[i]));
+  root.style.setProperty("--sw-round", Math.min(15, Math.max(7, t.radius)) + "px");
+  root.style.setProperty("--sw-face", t.font);
+  root.style.setProperty("color-scheme", t.light || id === "ancient" ? "light" : "dark");
+}
+function searchBox(el, placeholder, label2) {
+  const wrap = el("label", "sw-search"), input = el("input");
+  input.type = "search";
+  input.autocomplete = "off";
+  input.placeholder = placeholder;
+  input.setAttribute("aria-label", label2);
+  wrap.append(icon(el, "search"), input);
+  return { wrap, input };
+}
+
+// src/default-covers.js
+var temporaryCoverSeed;
+function defaultCoverSlot(identity, index, host) {
+  let seed;
+  try {
+    const storage = host?.localStorage;
+    seed = storage?.getItem("uos_default_cover_seed_v1");
+    if (!seed) {
+      seed = storage ? String(Math.random()) : temporaryCoverSeed || (temporaryCoverSeed = String(Math.random()));
+      storage?.setItem("uos_default_cover_seed_v1", seed);
+    }
+  } catch {
+    seed = temporaryCoverSeed || (temporaryCoverSeed = seed || String(Math.random()));
+  }
+  seed || (seed = temporaryCoverSeed || (temporaryCoverSeed = String(Math.random())));
+  let hash = 2166136261;
+  for (const character of `${seed}|${identity}|${index}`) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  return (hash >>> 0) % 5 + 1;
+}
+function defaultCoverStyles(selector) {
+  return THEME_IDS.map((theme) => `${selector}[data-theme="${theme}"]{${Array.from({ length: 5 }, (_, i) => `--uos-default-cover-${i + 1}:url("${themeAssetCandidates(`assets/default-covers/${theme}-${i + 1}.webp`)[0]}")`).join(";")}}`).join("\n");
+}
+
+// src/opening-presentation.js
+var OPENING_LAYOUTS = [["classic", "原有卡片"], ["gallery", "画廊"], ["catalog", "故事目录"], ["dossier", "档案"]];
+var COVER_SIZES = [["", "跟随版式"], ["wide", "横幅 · 16:9"], ["landscape", "横图 · 4:3"], ["square", "方图 · 1:1"], ["portrait", "竖图 · 3:4"], ["custom", "自定义高度"]];
+var COVER_HEIGHT = Object.freeze({ min: 80, max: 540, default: 240 });
+var POSTER_STYLE_DEFAULTS = Object.freeze({
+  titleSize: 24,
+  bodySize: 13,
+  metaSize: 11,
+  titleWeight: 700,
+  fontFamily: "theme",
+  textAlign: "left",
+  lineHeight: 1.65,
+  letterSpacing: 0,
+  overlayOpacity: 78
+});
+var coverRatios = { wide: "16 / 9", landscape: "4 / 3", square: "1 / 1", portrait: "3 / 4" };
+var posterColorKeys = ["titleColor", "bodyColor", "metaColor", "accentColor", "overlayColor"];
+var posterWeights = [400, 500, 600, 700, 800];
+var posterFonts = ["sans", "serif", "mono"];
+var posterAlignments = ["left", "center", "right"];
+function posterNumber(value, min, max, step, digits = 0) {
+  if (value === void 0 || value === null || value === "") return void 0;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return void 0;
+  const clamped = Math.max(min, Math.min(max, number));
+  return Number((Math.round(clamped / step) * step).toFixed(digits));
+}
+function normalizePosterStyle(value) {
+  const source = value && typeof value === "object" && !Array.isArray(value) ? value : {}, result = {};
+  for (const key of posterColorKeys) {
+    const color2 = typeof source[key] === "string" ? source[key].trim() : "";
+    if (/^#[0-9a-f]{6}$/i.test(color2)) result[key] = color2.toLowerCase();
+  }
+  for (const [key, min, max, step, digits] of [
+    ["titleSize", 16, 36, 1, 0],
+    ["bodySize", 11, 20, 1, 0],
+    ["metaSize", 9, 16, 1, 0],
+    ["lineHeight", 1.2, 2, 0.1, 1],
+    ["letterSpacing", -0.05, 0.15, 0.01, 2],
+    ["overlayOpacity", 0, 95, 1, 0]
+  ]) {
+    const next = posterNumber(source[key], min, max, step, digits);
+    if (next !== void 0) result[key] = next;
+  }
+  const weight = Number(source.titleWeight);
+  if (posterWeights.includes(weight)) result.titleWeight = weight;
+  if (posterFonts.includes(source.fontFamily)) result.fontFamily = source.fontFamily;
+  if (posterAlignments.includes(source.textAlign)) result.textAlign = source.textAlign;
+  return result;
+}
+function openingLayout(value) {
+  return OPENING_LAYOUTS.some(([id]) => id === value) ? value : "classic";
+}
+function coverPresentation(entry = {}) {
+  entry = entry && typeof entry === "object" ? entry : {};
+  const point = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
+  const coverSize = COVER_SIZES.some(([id]) => id === entry.coverSize) ? entry.coverSize : "";
+  const posterStyle = normalizePosterStyle(entry.posterStyle);
+  return {
+    coverSlot: Number.isInteger(entry.coverSlot) && entry.coverSlot >= 1 && entry.coverSlot <= 5 ? entry.coverSlot : 0,
+    ...Number.isInteger(entry.coverSeedIndex) && entry.coverSeedIndex >= 0 ? { coverSeedIndex: entry.coverSeedIndex } : {},
+    coverFocus: { x: point(entry.coverFocus?.x), y: point(entry.coverFocus?.y) },
+    ...entry.coverFit === "contain" ? { coverFit: "contain" } : {},
+    ...entry.coverStyle === "poster" ? { coverStyle: "poster" } : {},
+    ...Object.keys(posterStyle).length ? { posterStyle } : {},
+    ...coverSize ? { coverSize } : {},
+    ...coverSize === "custom" ? { coverHeight: Number.isFinite(entry.coverHeight) ? Math.max(COVER_HEIGHT.min, Math.min(COVER_HEIGHT.max, Math.round(entry.coverHeight))) : COVER_HEIGHT.default } : {}
+  };
+}
+function applyOpeningCover(cover, entry, identity, index, host, { shade = false } = {}) {
+  const { coverSlot, coverFocus, coverSeedIndex, coverFit } = coverPresentation(entry);
+  const custom = /^(data:image\/(?:png|jpeg|webp|gif);base64,|https?:\/\/)/i.test(entry?.image || "");
+  const image2 = custom ? 'url("' + entry.image.replace(/["\\\r\n]/g, "") + '")' : "var(--uos-default-cover-" + (coverSlot || defaultCoverSlot(identity, coverSeedIndex ?? index, host)) + ")";
+  cover.classList.add("has-image");
+  cover.style.backgroundImage = (shade ? "linear-gradient(0deg,#0005,transparent)," : "") + image2;
+  cover.style.backgroundPosition = coverFocus.x + "% " + coverFocus.y + "%";
+  const fullImage = coverFit === "contain";
+  cover.style.backgroundSize = fullImage ? shade ? "100% 100%, contain" : "contain" : "";
+  cover.style.backgroundRepeat = fullImage ? "no-repeat" : "";
+  cover.style.backgroundColor = fullImage ? "var(--surface,var(--panel,var(--bg)))" : "";
+}
+function applyPosterStyle(card, value) {
+  const style = normalizePosterStyle(value), alignment = style.textAlign || "left";
+  const families = { sans: 'system-ui,"Noto Sans SC",sans-serif', serif: '"Noto Serif SC","Songti SC",serif', mono: "ui-monospace,SFMono-Regular,Consolas,monospace" };
+  const variables = {
+    "--uos-poster-title-color": style.titleColor,
+    "--uos-poster-body-color": style.bodyColor,
+    "--uos-poster-meta-color": style.metaColor,
+    "--uos-poster-accent-color": style.accentColor,
+    "--uos-poster-overlay-color": style.overlayColor,
+    "--uos-poster-title-size": style.titleSize === void 0 ? "" : style.titleSize + "px",
+    "--uos-poster-body-size": style.bodySize === void 0 ? "" : style.bodySize + "px",
+    "--uos-poster-meta-size": style.metaSize === void 0 ? "" : style.metaSize + "px",
+    "--uos-poster-title-weight": style.titleWeight === void 0 ? "" : String(style.titleWeight),
+    "--uos-poster-font-family": families[style.fontFamily] || "",
+    "--uos-poster-text-align": alignment,
+    "--uos-poster-align-items": alignment === "center" ? "center" : alignment === "right" ? "flex-end" : "flex-start",
+    "--uos-poster-justify-content": alignment === "center" ? "center" : alignment === "right" ? "flex-end" : "flex-start",
+    "--uos-poster-line-height": style.lineHeight === void 0 ? "" : String(style.lineHeight),
+    "--uos-poster-letter-spacing": style.letterSpacing === void 0 ? "" : style.letterSpacing + "em",
+    "--uos-poster-overlay-opacity": style.overlayOpacity === void 0 ? "" : style.overlayOpacity + "%"
+  };
+  for (const [name2, next] of Object.entries(variables)) {
+    if (typeof card.style?.setProperty === "function") card.style.setProperty(name2, next || "");
+    else if (next) card.style[name2] = next;
+    else if (card.style) delete card.style[name2];
+  }
+}
+function applyCoverGeometry(cover, size, height) {
+  cover.style.height = size === "custom" ? height + "px" : size ? "auto" : "";
+  cover.style.aspectRatio = coverRatios[size] || "";
+  cover.style.minHeight = size ? "0" : "";
+  cover.style.alignSelf = size ? "start" : "";
+}
+function applyOpeningCardCover(card, cover, entry, identity, index, host, { shade = false } = {}) {
+  const { coverStyle, coverSize, coverHeight, posterStyle } = coverPresentation(entry);
+  const poster = coverStyle === "poster";
+  if (poster) card.dataset.coverStyle = "poster";
+  else delete card.dataset.coverStyle;
+  applyPosterStyle(card, posterStyle);
+  applyOpeningCover(cover, entry, identity, index, host, { shade: shade && !poster });
+  applyCoverGeometry(cover, poster ? "" : coverSize, coverHeight);
+  if (poster) cover.style.backgroundColor = "transparent";
+  card.style.aspectRatio = poster && coverSize && coverSize !== "custom" ? coverRatios[coverSize] || "" : "";
+  card.style.minHeight = poster ? coverSize === "custom" ? coverHeight + "px" : coverSize ? "" : "clamp(220px,55vw,280px)" : "";
+  return poster;
+}
+
+// src/player-desk.js
+function segments(el, select, items, caption) {
+  const group = el("div", "sw-segments");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", caption);
+  const sync = () => items.forEach(([id], i) => group.children[i].setAttribute("aria-pressed", String(id === select.value)));
+  for (const [id, name2] of items) {
+    const b = action(el, name2, "", () => {
+      select.value = id;
+      select.onchange();
+      sync();
+    });
+    b.dataset.value = id;
+    group.append(b);
+  }
+  sync();
+  return { group, sync };
+}
+function entryEditor({ el, status: optionsStatus, editFields, labelInputs, edits, saveCardEdits, saveEdits, saveLocalDraft, changes, resolve: resolve2, authorEntries }) {
+  const editor = el("section", "sw-entry-edit"), selector = el("select"), preview = el("div", "sw-list-sample");
+  selector.setAttribute("aria-label", "选择要修正的开场");
+  const note = el("div", "sw-note", "默认只保存在本机，不修改开场正文。");
+  note.prepend(icon(el, "lock"));
+  editor.append(note, el("div", "sw-caption", "正在编辑"), selector, edits, el("div", "sw-caption", "列表效果"), preview);
+  const boxes = editFields.map(({ titleInput, namesInput, entry, candidates }, i) => {
+    selector.append(el("option"));
+    const box = titleInput.parentElement.parentElement;
+    box.classList.add("sw-edit-box");
+    box.querySelector("strong").hidden = true;
+    const label2 = labelInputs[i].parentElement;
+    label2.querySelector("span").textContent = "开场标签 · 仅本机";
+    const title = titleInput.parentElement, names = namesInput.parentElement;
+    const restore = action(el, "恢复默认", "flip", () => {
+      titleInput.value = "";
+      refresh();
+    }, "sw-link");
+    const hide = action(el, "隐藏人物", "hide", () => {
+      namesInput.value = namesInput.value === "无" ? "" : "无";
+      refresh();
+    }, "sw-link");
+    title.querySelector("span").textContent = "显示标题";
+    names.querySelector("span").textContent = "登场人物";
+    title.before(restore);
+    names.before(hide);
+    titleInput.placeholder = authorEntries[entry.index]?.title || entry.title;
+    const chips = el("div", "sw-chips");
+    candidates.before(chips);
+    box.append(label2);
+    return { box, hide, entry, titleInput, namesInput, chips };
+  });
+  function refresh() {
+    const index = selector.selectedIndex;
+    for (const [i, row] of boxes.entries()) {
+      const { box, entry, titleInput, namesInput, hide, chips } = row;
+      box.hidden = i !== index;
+      selector.options[i].textContent = String(i + 1).padStart(2, "0") + "  ·  " + (titleInput.value.trim() || titleInput.placeholder);
+      if (i !== index) continue;
+      const item = resolve2(entry), tag = labelInputs[i].value.trim() || entry.label;
+      hide.querySelector("span").textContent = namesInput.value === "无" ? "恢复人物" : "隐藏人物";
+      chips.replaceChildren();
+      for (const name2 of item.names) {
+        const remove = action(el, name2, "close", () => {
+          namesInput.value = item.names.filter((v) => v !== name2).join("、") || "无";
+          refresh();
+        }, "sw-chip");
+        remove.setAttribute("aria-label", "移除人物 " + name2);
+        chips.append(remove);
+      }
+      const art = el("div", "sw-thumb"), copy = el("div", "sw-copy");
+      const img = authorEntries[entry.index]?.image;
+      art.style.backgroundImage = typeof img === "string" && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(img) ? 'url("' + img + '")' : "var(--uos-default-cover-" + (i % 5 + 1) + ")";
+      copy.append(el("small", "", tag), el("strong", "", item.title), el("small", "", item.names.join("、")));
+      preview.replaceChildren(art, copy);
+    }
+  }
+  selector.onchange = refresh;
+  edits.addEventListener("input", refresh);
+  edits.addEventListener("click", refresh);
+  edits.classList.add("sw-edits");
+  const bar = el("div", "sw-local-bar"), more = el("details", "sw-author-actions");
+  more.append(el("summary", "", "•••  作者操作"), el("p", "", "写入全部修正的标题和人物。标签只保存在本机。"), saveCardEdits);
+  saveEdits.textContent = "保存到本机";
+  saveEdits.classList.add("sw-primary");
+  saveEdits.onclick = () => {
+    const groups2 = changes().filter((key) => key === "edits" || key === "labels");
+    if (!groups2.length) optionsStatus.textContent = "暂无修改。";
+    else if (saveLocalDraft(groups2)) refresh();
+  };
+  bar.append(more, saveEdits);
+  editor.append(bar);
+  return { editor, refresh };
+}
+function installPlayerDesk(options) {
+  const {
+    el,
+    panel,
+    settings,
+    button,
+    themeSelect,
+    layoutSelect,
+    floatingStyleSelect,
+    brandVisibility,
+    blindBox,
+    blindToggle,
+    exclusion,
+    personSettings,
+    edits,
+    updateSettings,
+    status,
+    confirmClose,
+    cardTitle
+  } = options;
+  const original = button.onclick;
+  let show;
+  button.onclick = () => {
+    if (!show) show = build();
+    original();
+    show();
+  };
+  function build() {
+    const head = settings.querySelector('[data-module-help-heading="playerSettings"]');
+    const view = panel.ownerDocument.defaultView, wide = view.matchMedia("(min-width:880px)");
+    const nav = el("nav", "sw-nav"), main = el("div", "sw-main"), home = el("section", "sw-home");
+    const notice = el("div", "sw-feedback");
+    notice.setAttribute("role", "status");
+    const appearance = el("section", "sw-appearance"), identity = el("section", "sw-identity");
+    const pool = el("section", "sw-pool"), rules = el("section", "sw-rules");
+    const jump = el("div", "sw-jumps");
+    for (const group of [exclusion, personSettings]) {
+      const author = Array.from(group.children).find((n) => n.tagName === "BUTTON" && n.textContent.includes("保存到角色卡"));
+      if (author) {
+        const advanced = el("details", "sw-author-actions");
+        advanced.append(el("summary", "", "•••  作者操作"), el("p", "", "将本组识别规则写入角色卡。"), author);
+        group.append(advanced);
+      }
+    }
+    const hero = banner(el, () => go("theme")), rail = banner(el, () => go("theme"));
+    const title = el("h3", "sw-title"), heading = head.querySelector("h3");
+    const back = action(el, "", "back", () => go("home"), "sw-back");
+    back.setAttribute("aria-label", "返回玩家设置");
+    const exit = action(el, "", "close", async () => {
+      if (!await confirmClose()) return;
+      settings.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      button.focus();
+    }, "sw-exit");
+    exit.setAttribute("aria-label", "关闭玩家设置");
+    head.classList.add("sw-head");
+    head.prepend(back);
+    head.append(exit);
+    const editor = entryEditor(options);
+    const pages = { home, theme: appearance, identity, pool, edits: editor.editor, rules, updates: updateSettings };
+    const links = [["theme", "界面外观", "palette"], ["identity", "悬浮窗与标识", "tune"], ["pool", "卡池与抽卡", "box"], ["edits", "修正开场显示", "edit"], ["rules", "识别规则", "person"], ["updates", "版本与更新", "update"]];
+    const row = (id, name2, key, detail = "") => {
+      const b = action(el, name2, key, () => go(id), "sw-row");
+      b.dataset.section = id;
+      if (detail) b.append(el("small", "", detail));
+      b.append(icon(el, "go"));
+      return b;
+    };
+    nav.append(rail);
+    links.forEach(([id, name2, key], i) => {
+      if (i === 0 || i === 3 || i === 5) nav.append(el("h4", "sw-caption", i === 0 ? "显示与操作" : i === 3 ? "开场内容" : "插件"));
+      nav.append(row(id, name2, key));
+    });
+    const layout = segments(el, layoutSelect, OPENING_LAYOUTS, "开场版式");
+    const floating = segments(el, floatingStyleSelect, [["simple", "简洁版"], ["mascot", "看板娘版"]], "悬浮窗样式");
+    const layoutBox = el("section", "sw-layout"), themeGrid = el("div", "sw-themes"), sample = el("div", "sw-theme-sample");
+    sample.append(el("small", "", "效果预览"), el("strong", "", cardTitle));
+    const themeHead = el("div", "sw-caption", "选择主题");
+    let expanded = false;
+    const all = action(el, "", "", () => {
+      expanded = !expanded;
+      syncTheme();
+    }, "sw-link");
+    themeHead.append(all);
+    layoutBox.append(el("div", "sw-caption", "开场版式"), layout.group);
+    const switches = el("div", "sw-switches");
+    switches.append(el("div", "sw-caption", "悬浮窗样式"), floating.group, brandVisibility, blindToggle);
+    const appearanceTitle = el("div", "sw-caption", "界面外观");
+    appearanceTitle.append(el("small", "", "本机偏好"));
+    const help = settings.querySelector('[data-module-help-topic="appearance"]');
+    if (help) appearanceTitle.append(help);
+    const poolButton = action(el, "设置卡池与抽卡范围", "box", () => blindBox.openRange(poolButton), "sw-primary");
+    pool.append(el("p", "", "卡池与抽卡设置按角色保存在本机。"), poolButton);
+    const poolLink = row("pool", "卡池与抽卡", "box", "设置抽取范围");
+    function syncPool() {
+      poolLink.hidden = !blindBox.enabled();
+      poolButton.hidden = !blindBox.enabled();
+    }
+    blindToggle.addEventListener("change", syncPool);
+    jump.append(
+      el("h4", "sw-caption", "开场与偏好"),
+      row("edits", "修正开场显示", "edit", "标题、人物、标签"),
+      row("rules", "识别规则", "person", "字段与别名"),
+      poolLink,
+      row("updates", "版本与更新", "update", options.version)
+    );
+    home.append(hero, appearanceTitle, jump);
+    appearance.append(sample, themeHead, themeGrid);
+    rules.append(exclusion, personSettings);
+    main.append(title, ...Object.values(pages));
+    settings.classList.add("sw-work", "sw-player");
+    settings.replaceChildren(head, nav, main, notice);
+    const themeButtons = THEMES.map(([id, name2]) => {
+      const b = action(el, name2, "", () => {
+        themeSelect.value = id;
+        themeSelect.onchange();
+        syncTheme();
+      }, "sw-theme");
+      b.dataset.swatch = id;
+      b.style.setProperty("--sw-image", 'url("' + THEME_BACKGROUND_IMAGES[id] + '")');
+      b.append(icon(el, "check"));
+      themeGrid.append(b);
+      return b;
+    });
+    function syncTheme() {
+      const id = themeSelect.value, name2 = THEMES.find((item) => item[0] === id)?.[1];
+      paintSettings(settings, id);
+      setBanner(hero, id, "切换主题  /  " + THEMES.length + " 套", name2);
+      setBanner(rail, id, "当前主题", name2);
+      sample.style.setProperty("--sw-image", 'url("' + THEME_BACKGROUND_IMAGES[id] + '")');
+      all.textContent = expanded ? "收起" : "查看全部 " + THEMES.length + " 套";
+      all.setAttribute("aria-expanded", String(expanded));
+      const front = [.../* @__PURE__ */ new Set([id, "school", "ancient", "noir", "wasteland"])].slice(0, 4);
+      for (const b of themeButtons) {
+        const theme = b.dataset.swatch;
+        b.setAttribute("aria-pressed", String(theme === id));
+        b.hidden = !expanded && !front.includes(theme);
+        b.style.order = expanded ? "" : front.indexOf(theme);
+      }
+    }
+    let active;
+    function go(key) {
+      const desktop = wide.matches;
+      if (desktop && key === "home") key = "theme";
+      if (!desktop && key === "identity") key = "home";
+      active = key;
+      settings.dataset.section = key;
+      const name2 = links.find((item) => item[0] === key)?.[1] || "玩家设置";
+      for (const [id, node] of Object.entries(pages)) node.hidden = id !== key;
+      for (const b of nav.querySelectorAll("button[data-section]")) b.setAttribute("aria-pressed", String(key === b.dataset.section));
+      heading.textContent = desktop ? "玩家设置" : name2;
+      title.textContent = name2;
+      back.hidden = desktop || key === "home";
+      title.hidden = !desktop;
+      if (desktop) {
+        appearance.append(layoutBox);
+        identity.append(switches);
+        pool.prepend(blindToggle);
+      } else {
+        jump.before(layoutBox, switches);
+        switches.append(blindToggle);
+      }
+      if (key === "edits") {
+        edits.open = true;
+        editor.refresh();
+      }
+      if (key === "updates") updateSettings.open = true;
+      if (key === "theme") syncTheme();
+      main.scrollTop = 0;
+      notice.textContent = "";
+    }
+    const resize = () => go(active);
+    wide.addEventListener("change", resize);
+    const observer = new view.MutationObserver(() => {
+      if (!settings.hidden) notice.textContent = status.textContent;
+    });
+    observer.observe(status, { childList: true, subtree: true, characterData: true });
+    options.session.own(() => {
+      observer.disconnect();
+      wide.removeEventListener("change", resize);
+    });
+    return () => {
+      layout.sync();
+      floating.sync();
+      syncTheme();
+      syncPool();
+      go("home");
+      exit.focus({ preventScroll: true });
+    };
+  }
+}
+
+// src/settings-styles.js
+var SETTINGS_CSS = `
+.sw-work.sw-work{
+ --sw-muted:color-mix(in srgb,var(--sw-ink) 74%,var(--sw-paper));
+ --sw-line:color-mix(in srgb,var(--sw-ink) 15%,var(--sw-paper));
+ --sw-soft:color-mix(in srgb,var(--sw-key) 6%,var(--sw-paper));
+ --sw-tint:color-mix(in srgb,var(--sw-key) 12%,var(--sw-paper));
+ --sw-pad:clamp(12px,4.3vw,24px);
+ --bg:var(--sw-paper)!important;--panel:var(--sw-paper)!important;--surface:var(--sw-paper)!important;
+ --accent:var(--sw-key)!important;--text:var(--sw-ink)!important;--muted:var(--sw-muted)!important;--line:var(--sw-line)!important;
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+ color:var(--sw-ink);background:var(--sw-paper);padding:0!important;overflow:hidden!important;
+ text-align:left;box-sizing:border-box;letter-spacing:normal;font:14px/1.55 system-ui,"Noto Sans SC",sans-serif;text-shadow:none
+}
+.sw-work *{box-sizing:border-box}
+.sw-work [hidden],.sw-work>.uos-tabs,.sw-work>.uos-mascot-note,.sw-author [data-tab-panel=openings]>.uos-help{display:none!important}
+.sw-work .sw-icon{
+ display:inline-block;flex:none;width:20px;height:20px;vertical-align:middle;background-color:currentColor;
+ -webkit-mask:var(--symbol) center / contain no-repeat;mask:var(--symbol) center / contain no-repeat
+}
+.sw-work.sw-work .sw-action,.sw-work.sw-work .sw-primary,.sw-work.sw-work .uos-save{
+ display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;min-width:0;
+ padding:7px 11px;border:1px solid transparent;border-radius:var(--sw-round);box-shadow:none;text-shadow:none;
+ font:500 14px/1.45 system-ui,sans-serif;color:var(--sw-ink);background:transparent;letter-spacing:normal;cursor:pointer;margin:0;
+}
+.sw-work.sw-work button.sw-action:hover:not(:disabled){background-color:var(--sw-soft);transform:none}
+.sw-work.sw-work :is(.sw-primary,.uos-save),.sw-work.sw-work button.sw-primary:hover:not(:disabled){
+ color:var(--sw-paper)!important;background:var(--sw-key)!important;padding:9px 18px;box-shadow:none;position:static;font-weight:650
+}
+.sw-work :is(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--sw-key);outline-offset:2px}
+.sw-work.sw-work :is(.sw-head,.uos-sheet-head){
+ grid-area:1/1/2/-1;display:flex;align-items:center;gap:0;min-width:0;position:relative;top:auto;
+ padding:6px max(4px,calc(var(--sw-pad) - 9px)) 6px var(--sw-pad);margin:0;background:var(--sw-paper);border-bottom:1px solid var(--sw-line)
+}
+.sw-work.sw-work :is(.sw-head,.uos-sheet-head) :is(h2,h3){font:700 20px/1.3 system-ui,sans-serif!important;color:var(--sw-ink);margin:0;white-space:nowrap;text-align:left;letter-spacing:normal}
+.sw-work .sw-head button.sw-back,.sw-work .uos-sheet-head button.sw-back{margin-left:-13px;padding:7px;width:44px}
+.sw-work.sw-work :is([data-close],.sw-exit){border:none;background:transparent;color:var(--sw-ink);width:44px;height:44px;min-width:44px;margin:0;padding:0;display:grid;place-items:center}
+.sw-work .sw-doc-title{margin:0 12px;padding-left:16px;border-left:1px solid var(--sw-line);min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:var(--sw-muted)}
+.sw-work .sw-nav,.sw-work .sw-main{
+ grid-area:2/1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+ padding:16px var(--sw-pad) 20px;scroll-padding:15px;overflow-wrap:anywhere
+}
+.sw-work.sw-work .sw-title{font-size:22px;font-weight:700;color:var(--sw-ink);margin:0 0 18px}
+.sw-work.sw-work .sw-caption{display:flex;align-items:center;gap:6px;margin:18px 0 9px;font:600 14px/1.5 system-ui;color:var(--sw-muted)}
+.sw-work .sw-caption :is(small,span,button){margin-left:auto;font-size:13px;color:var(--sw-key)}
+.sw-work.sw-work .sw-action.sw-link{color:var(--sw-key);padding:0 4px;font-size:13px}
+.sw-work .sw-search{display:flex;align-items:center;background:var(--sw-soft);border:1px solid var(--sw-line);border-radius:var(--sw-round);padding-left:12px;color:var(--sw-muted);width:100%}
+.sw-work.sw-work .sw-search input{border:none;background:none;box-shadow:none;font:14px system-ui;width:100%;min-width:0;height:44px;color:var(--sw-ink);padding:0 9px;margin:0}
+.sw-work .sw-search input::placeholder{color:var(--sw-muted)}
+.sw-work.sw-work .sw-banner,.sw-work .sw-theme-sample,.sw-work.sw-work .sw-theme{
+ position:relative;display:flex;align-items:flex-start;justify-content:center;flex-direction:column;gap:4px;
+ padding:14px 46px 14px 17px;min-height:86px;width:100%;text-align:left;overflow:hidden;border:0;border-radius:var(--sw-round);
+ background:linear-gradient(95deg,#0c202bef,#14273391 56%,#14233119),var(--sw-image) center/cover,var(--sw-key);
+ color:white;text-shadow:0 1px 4px #0009
+}
+.sw-work.sw-work .sw-banner{margin-top:14px}
+.sw-work .sw-banner .sw-icon,.sw-work .sw-theme .sw-icon{position:absolute;right:14px;top:calc(50% - 10px)}
+.sw-work :is(.sw-theme-sample,.sw-banner) strong{max-width:100%;font:700 22px/1.5 var(--sw-face);color:white;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw-work :is(.sw-theme-sample,.sw-banner) small{font:600 12px/1.4 system-ui;letter-spacing:1px;color:#ffe6cf}
+.sw-work .sw-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sw-work .sw-group-1{grid-template-columns:1fr;gap:0}
+.sw-work.sw-work button.sw-row{width:100%;justify-content:flex-start;text-align:left;gap:9px;padding:9px 3px;min-height:46px;font-size:15px;font-weight:550}
+.sw-work .sw-group-1 button+button,.sw-work .sw-jumps button+button{border-top:1px solid var(--sw-line);border-radius:0}
+.sw-work .sw-row .sw-icon:first-child{color:var(--sw-key)}
+.sw-work .sw-row .sw-icon:last-child{width:15px;color:var(--sw-muted);margin-left:auto}
+.sw-work .sw-row small,.sw-work .sw-result small{margin-left:auto;color:var(--sw-muted);font-size:13px}
+.sw-work .sw-row small+.sw-icon{margin-left:0}
+.sw-work .sw-group-0 button.sw-row,.sw-work .sw-group-2 button.sw-row{padding:8px 10px;font-size:14px}
+.sw-work .sw-group-0 button.sw-row{background:var(--sw-soft)}
+.sw-work .sw-group-2 button.sw-row{border-color:var(--sw-line)}
+.sw-work .sw-segments{display:flex;align-items:stretch;min-width:0;background:var(--sw-soft);border:1px solid var(--sw-line);padding:3px;border-radius:var(--sw-round)}
+.sw-work .sw-segments button.sw-action{flex:1;padding:4px 1px;min-height:42px;white-space:normal;border-radius:calc(var(--sw-round) - 3px);font-size:14px}
+.sw-work .sw-segments button.sw-action[aria-pressed=true]{background:var(--sw-paper);color:var(--sw-key);font-weight:700;border:1px solid var(--sw-line);box-shadow:0 2px 3px #00000009}
+.sw-work .sw-caption>.sw-action{margin-left:auto}
+.sw-work .sw-nav[data-searching]>:not(.uos-settings-finder){display:none}
+.sw-work.sw-work .sw-result{width:100%;flex-wrap:wrap;text-align:left;justify-content:start;gap:7px;border-color:var(--sw-line);padding:13px 10px;margin-top:10px}
+.sw-work .sw-result .sw-icon{width:15px}
+.sw-work .sw-dots{display:flex;align-items:center;width:100%;gap:5px;font-weight:400;font-size:12px}
+.sw-work .sw-dots i{width:16px;height:16px;border:1px solid var(--sw-line);border-radius:50%}
+.sw-work .sw-copy{display:grid;flex:1;min-width:0;text-align:left;gap:4px}
+.sw-work .sw-copy>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.sw-work .sw-copy small{font-size:13px;color:var(--sw-muted)}
+.sw-work .sw-thumb{display:block;flex:none;width:52px;height:52px;background:var(--sw-soft) center/cover;border-radius:9px}
+.sw-work .sw-pick[aria-pressed=true]{background:var(--sw-tint)}
+.sw-work .sw-badge{color:var(--sw-key);white-space:nowrap}
+.sw-work.sw-work .sw-pick{width:100%;min-height:70px;border-bottom:1px solid var(--sw-line);padding-inline:7px}
+.sw-author .uos-settings-entries[data-picking=true]>.uos-settings-entry,.sw-author .uos-settings-entries[data-picking=true]>.uos-help{display:none}
+.sw-author .uos-opening-picker{padding-bottom:0;border:0;align-items:center;background:var(--sw-soft);border-radius:12px;gap:1px;padding:3px}
+.sw-author .uos-opening-picker button{background:transparent;border:0;color:var(--sw-ink);min-width:0}
+.sw-author .uos-opening-picker button:disabled{opacity:.35}
+.sw-author .uos-opening-picker .sw-pop{justify-content:start;padding:0 8px!important}
+.sw-author .sw-pop b{background:var(--sw-ink);color:var(--sw-paper);border-radius:6px;padding:2px 7px;font-size:13px}
+.sw-author .sw-pop span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw-author .sw-pop i{margin-left:auto}
+.sw-author .sw-editor{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;min-width:0}
+.sw-author .sw-card-side,.sw-author .sw-mini{position:sticky;top:0;background:var(--sw-paper);z-index:3;min-width:0;padding-bottom:8px}
+.sw-author .sw-card-side .uos-preview-dock{position:relative;top:auto;margin:0;background:var(--sw-soft);box-shadow:none;border-radius:12px}
+.sw-author .sw-card-side .sw-link,.sw-author .sw-card-side .sw-caption{display:none}
+.sw-author .sw-card-side .uos-card-preview{width:min(100%,320px);max-width:100%}
+.sw-author .sw-card-form,.sw-author .sw-basic{min-width:0}
+.sw-author .sw-card-form>.sw-entry-tabs{border:0;background:none;border-bottom:1px solid var(--sw-line);border-radius:0;padding:0;margin-bottom:14px}
+.sw-author .sw-card-form .sw-entry-tabs button[aria-pressed=true]{box-shadow:none;border:0;border-bottom:3px solid var(--sw-key);border-radius:0}
+.sw-author .sw-card-form>:is(.uos-entry-tags,.uos-poster-style-settings,.uos-cover-settings),.sw-author [data-design-group=colors]{border:0;background:transparent;padding:0}
+.sw-author .sw-card-form>details>summary,.sw-author [data-design-group=colors]>summary{display:none}
+.sw-author .sw-mini .sw-caption{margin:0}
+.sw-author .sw-mini .uos-palette-sample{border-left-width:1px;gap:4px;overflow:hidden;margin:0;padding:0 14px 12px;border-radius:var(--sw-round)}
+.sw-author .sw-mini .uos-palette-sample>*{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.sw-author .sw-mini .sw-mini-art{height:clamp(42px,11vh,96px);margin:0 -14px 6px;background:var(--sw-soft) center 35%/cover}
+.sw-author .sw-mini .uos-palette-sample strong{color:var(--sample-text);font-size:18px}
+.sw-author .sw-mini .sw-cast{color:var(--sample-accent);font-weight:600}
+.sw-author .uos-settings-savebar{
+ grid-area:3/1/4/-1;position:static;margin:0;background:var(--sw-paper);display:flex;align-items:center;
+ flex-wrap:wrap;gap:6px;padding:10px var(--sw-pad);border-top:1px solid var(--sw-line)
+}
+.sw-author .uos-settings-savebar .uos-save{width:auto;margin-left:auto}
+.sw-author .uos-settings-savebar .sw-preview-button{border-color:var(--sw-line);margin-left:auto}
+.sw-author .sw-state{font-size:13px;color:var(--sw-muted)}
+.sw-author .sw-state[data-dirty=true]:before{content:"";display:inline-block;background:var(--sw-key);width:7px;height:7px;border-radius:50%;margin-right:6px}
+.sw-author .uos-settings-savebar [data-save-state]:not(:empty){flex-basis:100%;margin:0;max-height:11vh;overflow:auto;font-size:12px}
+.sw-author .sw-main .uos-openings-settings>.uos-settings-group{margin:0}
+.sw-author .sw-main .uos-entry-info{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.sw-author .sw-main .uos-field :is(input,select,textarea),.sw-player.sw-player :is(input:not([type=checkbox]),textarea,select){
+ width:100%;min-width:0;border:1px solid var(--sw-line);min-height:44px;line-height:1.5;background:var(--sw-paper);color:var(--sw-ink);
+ padding:9px 12px;font-size:15px;border-radius:var(--sw-round);margin:4px 0;box-shadow:none
+}
+.sw-author .sw-main .uos-field textarea{min-height:92px}
+.sw-author .sw-main .uos-field{min-width:0;color:var(--sw-muted)}
+.sw-author .sw-main .uos-source{margin-top:14px}
+.sw-author .sw-main .uos-settings-entries:has(.sw-editor)>p.uos-help{display:none}
+.sw-author .sw-main .uos-settings-entries>h3,.sw-author .sw-main .uos-openings-settings>.uos-settings-group>h3{font-size:15px;margin:0}
+.sw-author[data-route=edit] .sw-main>.sw-title,.sw-author[data-route=people] .sw-main>.sw-title{display:none}
+
+dialog.uos-user-overlay:has(.sw-player:not([hidden])){width:min(1060px,calc(100vw - 18px));max-width:calc(100vw - 18px);max-height:calc(100dvh - 18px)}
+.uos-user-panel:has(>.sw-player:not([hidden])){height:min(820px,calc(100dvh - 22px));max-height:none;padding:0;border:0;overflow:hidden}
+.uos-user-panel:has(>.sw-player:not([hidden]))>:not(.sw-player),.uos-user-panel:has(>.sw-player:not([hidden])):before,.uos-user-panel:has(>.sw-player:not([hidden])):after{display:none!important}
+.uos-user-panel .sw-player.sw-work{height:100%;width:100%;flex:1;min-height:0;border-radius:16px;margin:0;color-scheme:inherit}
+.uos-user-panel .sw-player[hidden]{display:none!important}
+.sw-work.sw-player .sw-head button.sw-back{margin:0 0 0 -12px!important}
+.sw-player .sw-main{position:relative}
+.sw-player .sw-home .sw-banner{margin-top:0}
+.sw-player .sw-home>.sw-caption,.sw-player .sw-jumps>.sw-caption{font-weight:700;font-size:17px;color:var(--sw-ink);margin:12px 0 6px}
+.sw-player .sw-home>.sw-caption small{margin-left:auto;font-weight:400}
+.sw-player .sw-appearance .sw-caption{margin-top:12px}
+.sw-player .sw-theme-sample{min-height:150px}
+.sw-player .sw-theme-sample strong{font-size:26px}
+.sw-player .sw-themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sw-player.sw-work button.sw-theme{padding:10px 12px;justify-content:end;min-height:90px;aspect-ratio:1.75;font-size:14px;font-weight:650;background:linear-gradient(transparent 15%,#10242dd9),var(--sw-image) center/cover,var(--sw-key)}
+.sw-player .sw-theme[aria-pressed=true]{outline:2px solid var(--sw-key);outline-offset:2px}
+.sw-player .sw-theme .sw-icon{top:10px;right:10px;color:white;filter:drop-shadow(0 0 2px black)}
+.sw-player .sw-theme[aria-pressed=false] i{display:none}
+.sw-player .sw-switches .uos-user-brand-visibility,.sw-player .uos-blind-preference{border:0;background:none;padding:0;gap:0;margin:6px 0 0}
+.sw-player .sw-main :is(.uos-user-brand-option,.uos-blind-toggle){
+ display:flex;align-items:center;justify-content:space-between;flex-direction:row-reverse;
+ color:var(--sw-ink);font:500 15px/1.45 system-ui;cursor:pointer;background:none;min-height:50px;
+ border:0;border-bottom:1px solid var(--sw-line);border-radius:0;padding:6px 0;gap:12px;margin:0
+}
+.sw-player .sw-main :is(.uos-user-brand-option,.uos-blind-toggle) input{
+ appearance:none;-webkit-appearance:none;box-sizing:border-box;cursor:pointer;flex:none;margin:0;padding:0;
+ width:44px;height:26px;border:0;box-shadow:none;border-radius:18px;background:var(--sw-line)
+}
+.sw-player .sw-main :is(.uos-user-brand-option,.uos-blind-toggle) input:checked{background:var(--sw-key)}
+.sw-player .sw-main input[type=checkbox]:not(.uos-user-update-auto input)::before{display:none}
+.sw-player .sw-main :is(.uos-user-brand-option,.uos-blind-toggle) input::after{
+ content:'';display:block;margin:3px;width:20px;height:20px;border-radius:50%;background:var(--sw-paper);box-shadow:0 1px 3px #0003;transform:none
+}
+.sw-player .sw-main :is(.uos-user-brand-option,.uos-blind-toggle) input:checked::after{transform:translateX(18px)}
+.sw-player .uos-user-brand-visibility-title,.sw-player .uos-user-brand-visibility>small,.sw-player .sw-home .uos-blind-toggle-hint{display:none}
+.sw-player .sw-jumps{margin-top:14px}
+.sw-player .sw-jumps .sw-row{min-height:50px}
+.sw-player .sw-main .uos-user-label-settings{
+ border:1px solid var(--sw-line);max-height:none;overflow:visible;min-height:0;background:var(--sw-paper);
+ box-shadow:none;padding:8px 12px;margin:12px 0;color:var(--sw-ink)
+}
+.sw-player .sw-edits>summary{display:none}
+.sw-player .sw-main .sw-edits.uos-user-label-settings{border:0;margin:0;padding:0}
+.sw-player .sw-edit-box label{display:block;margin:0 0 8px;line-height:44px;font:500 14px/44px system-ui;color:var(--sw-ink)}
+.sw-player .sw-edit-box label span{font:inherit;line-height:44px}
+.sw-player .sw-edit-box .sw-link{float:right;min-height:44px}
+.sw-player .sw-edit-box .sw-link .sw-icon{width:16px}
+.sw-player .sw-main .sw-edit-box input{display:block;line-height:1.5}
+.sw-player .sw-edit-box .sw-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sw-player.sw-work .sw-chips .sw-chip{background:var(--sw-tint);min-height:36px;color:var(--sw-key);padding:6px 9px;flex-direction:row-reverse}
+.sw-player .sw-chip .sw-icon{width:15px}
+.sw-player .sw-entry-edit,.sw-player .sw-rules{max-width:660px;margin:0 auto}
+.sw-player .sw-list-sample,.sw-player .sw-note{display:flex;align-items:center;gap:12px;border-radius:var(--sw-round);padding:13px;background:var(--sw-soft);color:var(--sw-ink)}
+.sw-player .sw-list-sample .sw-thumb{width:72px;height:74px}
+.sw-player .sw-list-sample strong{font:700 18px/1.35 var(--sw-face)}
+.sw-player .sw-note{background:var(--sw-tint);color:var(--sw-key)}
+.sw-player .sw-local-bar{position:sticky;bottom:-20px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:18px;z-index:2;padding:12px 0;border-top:1px solid var(--sw-line);background:var(--sw-paper)}
+.sw-player .sw-main .sw-local-bar button{min-height:44px;flex:none}
+.sw-player .sw-author-actions summary{cursor:pointer;color:var(--sw-muted);min-height:44px;padding:11px 0}
+.sw-player .sw-author-actions[open]{background:var(--sw-soft);padding:8px;border-radius:10px}
+.sw-player .sw-author-actions[open]+button{display:none}
+.sw-player .sw-feedback:not(:empty){grid-area:3/1/4/-1;padding:9px 16px;font-size:13px;max-height:15vh;overflow:auto;border-top:1px solid var(--sw-line);background:var(--sw-tint)}
+@media(max-width:879px){
+ .sw-author:not([data-route=home])>.sw-nav,.sw-author[data-route=home]>.sw-main,
+ .sw-author .sw-preview-button,.sw-author[data-route=home] .sw-back,.sw-work .sw-doc-title,
+ .sw-player>.sw-nav,.sw-work .sw-main>.sw-title{display:none!important}
+ .sw-author .uos-sheet-head:has(.sw-back) h2{font-size:18px!important}
+ .sw-work .sw-main :is(select,input:not([type=checkbox]):not([type=color]),textarea){font-size:16px}
+ .sw-work .sw-main .sw-entry-tabs{position:relative}
+}
+@media(min-width:880px){
+ .sw-work.sw-work{grid-template-columns:224px minmax(0,1fr)}
+ .sw-work.sw-work>.sw-nav{grid-area:2/1/4/2;border-right:1px solid var(--sw-line);padding:14px 15px}
+ .sw-work.sw-work>.sw-main{grid-area:2/2;padding:22px 26px}
+ .sw-work.sw-work>.sw-main .sw-local-bar{bottom:-22px}
+ .sw-author .uos-sheet-head .sw-back,.sw-author .sw-nav .sw-banner,.sw-work .sw-nav .sw-row .sw-icon:last-child{display:none!important}
+ .sw-work .sw-nav .sw-group{display:block}
+ .sw-work .sw-nav button.sw-row{min-height:44px;border:0;padding:7px 10px;font-size:14px;background:none;border-radius:var(--sw-round)}
+ .sw-work .sw-nav button.sw-row[aria-pressed=true]{background:var(--sw-tint);color:var(--sw-key);font-weight:700;box-shadow:inset 3px 0 var(--sw-key)}
+ .sw-work .sw-nav .sw-caption{font-size:13px;margin:15px 8px 6px}
+ .sw-work .sw-nav .sw-result{font-size:13px}
+ .sw-work .sw-nav .sw-group button.sw-row{border:0;background:none}
+ .sw-work .sw-nav .sw-group button.sw-row[aria-pressed=true]{background:var(--sw-tint)}
+ .sw-work .sw-nav .sw-result .sw-icon{display:none}
+ .sw-work .sw-nav .sw-search input{font-size:13px}
+ .sw-work .sw-nav .sw-search input::placeholder{color:var(--sw-muted)}
+ .sw-author .uos-settings-savebar,.sw-player .sw-feedback:not(:empty){grid-area:3/2}
+ .sw-author .uos-settings-savebar .uos-save{margin-left:5px}
+ .sw-author .sw-main .uos-settings-entries>h3{font-size:21px}
+ .sw-author .sw-main .uos-entry-info{grid-template-columns:1.6fr 1fr}
+ .sw-author .uos-entry-info>.uos-field:nth-child(n+3){grid-column:1/-1}
+ .sw-player .sw-themes{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .sw-player .sw-theme-sample{min-height:182px}
+ .sw-player .sw-layout .sw-segments{gap:12px;background:transparent;border:0;padding:0}
+ .sw-player .sw-layout button.sw-action{min-height:106px;flex-direction:column;border:1px solid var(--sw-line);border-radius:var(--sw-round)}
+ .sw-player .sw-layout button.sw-action[aria-pressed=true]{background:var(--sw-tint);border-color:var(--sw-key)}
+ .sw-player .sw-layout button:before{content:"";width:80px;height:38px;opacity:.8;background:repeating-linear-gradient(90deg,currentColor 0 37px,transparent 37px 43px) 0 0/100% 67% no-repeat,repeating-linear-gradient(90deg,currentColor 0 28px,transparent 28px 43px) 0 100%/100% 3px no-repeat}
+ .sw-player .sw-layout button[data-value=gallery]:before{background:repeating-linear-gradient(90deg,currentColor 0 24px,transparent 24px 28px)}
+ .sw-player .sw-layout button[data-value=catalog]:before{background:repeating-linear-gradient(180deg,currentColor 0 9px,transparent 9px 14px)}
+ .sw-player .sw-layout button[data-value=dossier]:before{background:linear-gradient(currentColor,currentColor) 0 0/32% 100% no-repeat,repeating-linear-gradient(180deg,currentColor 0 4px,transparent 4px 12px) right top/60% 100% no-repeat}
+}
+@media(min-width:980px){
+ .sw-author .sw-editor{grid-template-columns:minmax(0,1fr) minmax(270px,40%);gap:24px}
+ .sw-author .sw-card-side{grid-area:1/2;padding:14px;background:var(--sw-soft);border-radius:var(--sw-round)}
+ .sw-author .sw-card-side .sw-caption,.sw-author .sw-card-side .sw-link{display:flex;margin:0 0 8px}
+ .sw-author .sw-card-side .sw-link{margin:12px 0 0}
+ .sw-author .sw-card-form{grid-area:1/1}
+ .sw-author .sw-main .uos-opening-picker{width:57%}
+ .sw-author [data-design-group=colors][open]{display:flow-root}
+ .sw-author .sw-mini{float:right;width:38%;margin-left:4%;padding:12px;background:var(--sw-soft);border-radius:12px}
+ .sw-author .sw-main [data-design-group=colors]>:not(.sw-mini):not(summary){width:58%}
+}
+@media(max-width:380px){
+ .sw-work .sw-group button.sw-row{padding:6px;font-size:13px;gap:6px}
+ .sw-work .sw-group-0 .sw-icon:last-child,.sw-work .sw-group-2 .sw-icon:last-child,.sw-player .sw-jumps small{display:none}
+ .sw-work .sw-segments button.sw-action{font-size:12px}
+ .sw-author .uos-settings-savebar .uos-save{padding-inline:9px}
+ .sw-work .sw-pick .sw-thumb{width:38px;height:40px}
+}
+@media(max-height:525px){
+ .sw-work .sw-card-side,.sw-work .sw-mini,.sw-work .uos-preview-dock{position:relative}
+ .sw-work .sw-local-bar{position:static}
+}
+`;
 
 // src/opening-favorites.js
 function openingFavoriteKeys(bodies) {
@@ -588,12 +1521,12 @@ function createCanvas({ doc, map, openings, editable = false, changed = () => {
     el.textContent = text2;
     return el;
   }
-  function button(title2, action, cls = "", description = title2) {
+  function button(title2, action2, cls = "", description = title2) {
     const el = element("button", cls, title2);
     el.type = "button";
     el.title = description;
     el.setAttribute("aria-label", description);
-    el.onclick = action;
+    el.onclick = action2;
     return el;
   }
   function svg(tag, attrs, parent) {
@@ -1293,167 +2226,6 @@ function mapEntry({ el, className = "", map, items, preview, presentation = "tog
   return wrap;
 }
 
-// src/theme-finishes.js
-var finishes = {
-  archive: ["#30251e", "#fff2d8", "#ecbd7c", "#2e2119", "#f4cf93", 4, "№", "serif"],
-  neon: ["#11132e", "#f2f6ff", "#82f4ff", "#171437", "#efadff", 6, "//", "sans"],
-  paper: ["#f7f2e7", "#312c27", "#873926", "#302e2a", "#efd6ae", 3, "墨", "serif"],
-  noir: ["#111111", "#f7f4eb", "#f1eee3", "#101010", "#f5f2ea", 2, "◆", "serif"],
-  meadow: ["#172e24", "#f4fae9", "#cde99c", "#1a342a", "#e0f9a6", 19, "❧", "serif"],
-  ancient: ["#102e2b", "#fff5df", "#f4ce8a", "#0c302d", "#f5d095", 4, "序", "serif"],
-  starmap: ["#0b1b33", "#eef7ff", "#97dbff", "#10203a", "#b8e5ff", 8, "✧", "mono"],
-  rose: ["#38141f", "#fff1e7", "#f4b7aa", "#37101b", "#ffd1a2", 18, "❦", "serif"],
-  wasteland: ["#181b1c", "#fff9e9", "#ffc54d", "#151817", "#ffc54d", 1, "///", "sans"],
-  deepsea: ["#052532", "#eafcff", "#70efed", "#022735", "#88f2f6", 18, "≈", "sans"],
-  amber: ["#392217", "#fff5db", "#ffcc74", "#392014", "#ffdb97", 10, "☼", "serif"],
-  theatre: ["#24152f", "#fff6f1", "#f7d79d", "#2a142c", "#ffe1b1", 12, "✦", "serif"],
-  lasttrain: ["#142331", "#f1f5f9", "#ffcf8a", "#16232e", "#ffc57c", 5, "»", "mono"],
-  aurora: ["#11243a", "#effffb", "#94f8d6", "#13243a", "#b2ffe4", 20, "✴", "sans"],
-  glasshouse: ["#16312c", "#effff4", "#b8ebce", "#132f29", "#cef6d9", 14, "❀", "serif"],
-  japan: ["#381d1e", "#fff5e6", "#ffb99c", "#371c1b", "#ffd6a6", 6, "❖", "serif"],
-  school: ["#f3f7ff", "#203960", "#a62b57", "#172c54", "#ffcedd", 15, "✿", "serif"]
-};
-var fonts = {
-  serif: '"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif',
-  sans: 'system-ui,"Noto Sans SC",sans-serif',
-  mono: 'ui-monospace,"SFMono-Regular","Noto Sans SC",monospace'
-};
-function themeFinish(id) {
-  const [shade, ink, accent, poster, foil, radius, mark, type] = finishes[id] || finishes.archive;
-  const light = id === "school" || id === "paper";
-  return {
-    shade,
-    ink,
-    accent,
-    poster,
-    foil,
-    radius,
-    mark,
-    font: fonts[type],
-    light,
-    field: id === "ancient" ? "#fffaf0" : light ? "#ffffff" : poster,
-    fieldInk: id === "ancient" ? "#153b34" : ink,
-    fieldAccent: id === "ancient" ? "#913a2d" : accent
-  };
-}
-function applyDialogFinish(dialog, computed) {
-  const t = themeFinish(dialog.dataset.theme);
-  dialog.style.setProperty("--finish-radius", computed.getPropertyValue("--finish-radius") || t.radius + "px");
-  dialog.style.setProperty("--finish-font", computed.getPropertyValue("--finish-face") || t.font);
-  if (computed.getPropertyValue("--field-scheme") === "light" && dialog.dataset.theme === "ancient") {
-    dialog.style.setProperty("color-scheme", "light");
-  }
-}
-var FINISH_CSS = THEME_IDS.map((id) => {
-  const t = themeFinish(id);
-  return `:is(.uos,.uos-sheet,.uos-user-panel)[data-theme="${id}"]{
-    --shade:${t.shade};--cover-ink:${t.ink};--cover-base:${t.accent};
-    --photo-base:${t.poster};--photo-accent:${t.foil};
-    --finish-radius:${t.radius}px;--finish-mark:"${t.mark}";--finish-font:${t.font};
-    --field-bg:${t.field};--field-ink:${t.fieldInk};--field-accent:${t.fieldAccent};
-    --field-scheme:${t.light || id === "ancient" ? "light" : "dark"};
-    --focus-fill:${id === "school" ? "#396ab0" : t.accent};
-    --focus-ink:${id === "school" ? "#ffffff" : t.shade};
-    --cover-shadow:${t.light ? "#ffffffb8" : "#0009"};
-  }`;
-}).join("\n") + `
-:is(.uos,.uos-sheet,.uos-user-panel)[data-theme]{
-  --finish-emphasis:var(--uos-cover-custom,var(--cover-base));
-  --finish-face:var(--uos-font-custom,var(--finish-font));
-  --finish-corner:var(--uos-radius-custom,var(--finish-radius));
-  --photo-detail:var(--uos-cover-custom,var(--photo-accent));
-  --field-line:color-mix(in srgb,var(--field-ink) 23%,var(--field-bg));
-}
-/* Number plates work on both uploaded art and default covers. */
-:is(.uos,.uos-sheet)[data-theme] :is(.uos-card-shell,.uos-card-preview) .uos-cover.has-image .uos-number{
-  background:var(--plate-bg,var(--photo-base));color:var(--plate-ink,var(--photo-accent));
-  font-family:var(--finish-face);border-radius:min(9px,var(--finish-radius));
-  border:1px solid color-mix(in srgb,currentColor 32%,transparent);
-}
-.uos[data-theme] .uos-card-shell.uos-poster-shell{border-radius:var(--finish-corner)}
-.uos[data-theme] .uos-cover-id{color:white;text-shadow:0 1px 4px #000,0 0 12px #000a}
-.uos[data-theme] .uos-cover-bar{background:linear-gradient(#0004,transparent)}
-.uos[data-theme] .uos-opening-count b{font-family:var(--finish-face)}
-.uos[data-theme] .uos-results{display:flex;align-items:center;gap:12px}
-.uos[data-theme] .uos-results:not(:empty)::after{
-  content:"";height:1px;flex:1;background:var(--line);pointer-events:none;
-}
-.uos[data-theme] .uos-blind-trigger .uos-blind-trigger-title{font-family:var(--finish-face)!important}
-:is(.uos,.uos-sheet)[data-theme] [data-auto-title=true] .uos-title-run[data-fx~=spark]::after{content:var(--auto-mark,"✦")}
-/* Only automatic accents change shape. Explicit arcs and stars stay literal. */
-:is(.uos,.uos-sheet):is([data-theme=noir],[data-theme=wasteland],[data-theme=neon],[data-theme=lasttrain],[data-theme=archive]) [data-auto-title=true] .uos-title-run[data-fx~=arc]{
- background:linear-gradient(currentColor,currentColor) left bottom/100% .035em no-repeat;
-}
-[data-theme=archive]:is(.uos,.uos-sheet){--auto-mark:"";--plate-bg:#e2c58e;--plate-ink:#392311}
-.uos[data-theme=archive] .uos-card-shell{border-style:dashed}
-.uos[data-theme=archive] .uos-kicker{border-left:3px double currentColor;padding-left:10px}
-.uos[data-theme=neon] .uos-kicker,.uos[data-theme=neon] .uos-opening-count b{filter:drop-shadow(0 0 5px #34d8ff80)}
-.uos[data-theme=neon] .uos-poster-shell{border-color:#766bb8;box-shadow:0 0 12px #756df32b}
-:is(.uos,.uos-sheet)[data-theme=paper]{--auto-mark:"";--plate-bg:#f6ecd7;--plate-ink:#792f22}
-.uos[data-theme=paper] .uos-masthead .uos-kicker:before,.uos[data-theme=ancient] .uos-masthead .uos-kicker:before{
- width:23px;line-height:23px;text-align:center;font:600 15px/23px var(--finish-font);background:#963325;color:#ffedce;border-radius:2px;
-}
-:is(.uos,.uos-sheet)[data-theme=noir]{--auto-mark:"";--sprockets:repeating-linear-gradient(90deg,#eae7de 0 7px,transparent 7px 14px)}
-.uos[data-theme=noir] .uos-masthead-copy{text-align:center}
-.uos[data-theme=noir] .uos-intro{margin-inline:auto}
-.uos[data-theme=noir] .uos-masthead .uos-kicker{justify-content:center}
-.uos[data-theme=noir] .uos-masthead .uos-kicker:before,.uos[data-theme=noir] .uos-masthead .uos-kicker:after{
- content:"";display:block;flex:1;height:1px;background:linear-gradient(currentColor,currentColor);opacity:.6;
-}
-.uos[data-theme=noir] .uos-results:not(:empty)::after{height:4px;background:var(--sprockets);opacity:.64}
-:is(.uos,.uos-sheet)[data-theme=noir] [data-cover-style=poster]>.uos-cover:after{
- content:"";position:absolute;inset:0 0 auto;height:11px;background:#111 var(--sprockets) 3px center/100% 4px no-repeat;pointer-events:none;
-}
-:is(.uos,.uos-sheet)[data-theme=noir] .uos-cover.has-image .uos-number{margin-top:7px}
-:is(.uos,.uos-sheet)[data-theme=meadow]{--auto-mark:"❧"}
-.uos[data-theme=meadow] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,24px 5px 24px 5px)}
-:is(.uos,.uos-sheet)[data-theme=ancient]{--auto-mark:"";--plate-bg:#903323;--plate-ink:#fff0cc}
-.uos[data-theme=ancient]{--bg:#f4efdf;--panel:#fffaf0;--surface:#fff9ed;--line:#c5b791;--text:#183932;--muted:#495d51;--accent:#913a2d;color-scheme:light}
-.uos[data-theme=ancient] .uos-masthead::after{background:linear-gradient(var(--shade),var(--bg) 78%,transparent)}
-.uos[data-theme=ancient] .uos-masthead{border-bottom:2px solid #cbab70}
-:is(.uos,.uos-sheet)[data-theme=ancient] .uos-cover.has-image .uos-number{
- align-self:flex-start;padding-bottom:12px;clip-path:polygon(0 0,100% 0,100% 100%,50% 83%,0 100%);
-}
-.uos[data-theme=ancient] .uos-poster-shell .uos-card-actions{background:var(--photo-base);padding-top:5px}
-.uos[data-theme=ancient] .uos-poster-shell .uos-card-actions :is(.uos-card-preview-button,.uos-opening-favorite:not([aria-pressed=true])){
- border-color:#bda466!important;background:#1b413e!important;color:#f5d095!important;
-}
-:is(.uos,.uos-sheet)[data-theme=starmap]{--auto-mark:"✧"}
-.uos[data-theme=starmap] .uos-masthead .uos-kicker:before{background:radial-gradient(circle,currentColor 1px,transparent 2px) right center/7px 6px repeat-x}
-.uos[data-theme=starmap] .uos-poster-shell{outline:1px solid #7dd7ff55;outline-offset:-4px}
-:is(.uos,.uos-sheet)[data-theme=rose]{--auto-mark:"❦";--plate-bg:#581927;--plate-ink:#f7d5bf}
-.uos[data-theme=rose] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,28px 28px 6px 6px)}
-.uos[data-theme=rose] .uos-top{border-top:3px double #ffd9ca5c}
-:is(.uos,.uos-sheet)[data-theme=wasteland]{--auto-mark:"";--plate-bg:#ffc54d;--plate-ink:#171818;--hazard:repeating-linear-gradient(115deg,currentColor 0 5px,transparent 5px 9px)}
-.uos[data-theme=wasteland] .uos-masthead .uos-kicker:before{content:"";background:var(--hazard);height:10px;width:36px}
-.uos[data-theme=wasteland] .uos-masthead .uos-kicker:after{display:block;content:"";margin-left:auto;width:58px;height:14px;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 8px)}
-.uos[data-theme=wasteland] .uos-results:not(:empty)::after{flex:0 0 44px;height:8px;margin-left:auto;background:var(--hazard);color:var(--cover-base)}
-.uos[data-theme=wasteland] .uos-card-shell.uos-poster-shell{clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)}
-:is(.uos,.uos-sheet)[data-theme=wasteland] .uos-cover.has-image .uos-number{font-weight:900;padding-right:16px;clip-path:polygon(0 0,100% 0,75% 100%,0 100%)}
-:is(.uos,.uos-sheet)[data-theme=deepsea]{--auto-mark:"∘"}
-.uos[data-theme=deepsea] .uos-masthead .uos-top{border-top:2px dotted #64e2e590}
-.uos[data-theme=deepsea] .uos-poster-shell{box-shadow:0 3px 14px #65f4fc29}
-:is(.uos,.uos-sheet)[data-theme=amber]{--auto-mark:"☼";--plate-bg:#f6cd85;--plate-ink:#4a2719}
-.uos[data-theme=amber] .uos-display-mode{border-radius:30px}
-.uos[data-theme=amber] .uos-masthead .uos-kicker{letter-spacing:.33em}
-.uos[data-theme=theatre] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,42px 42px 5px 5px);outline:1px solid #c4985c;outline-offset:-5px}
-.uos[data-theme=theatre] .uos-masthead .uos-top{border-top:3px double #f7d79d73}
-:is(.uos,.uos-sheet)[data-theme=lasttrain]{--auto-mark:"";--plate-bg:#ffcf8a;--plate-ink:#142331}
-.uos[data-theme=lasttrain] .uos-poster-shell .uos-card-actions{border-top:1px dashed #ffcf8a85;padding-top:6px}
-.uos[data-theme=lasttrain] .uos-masthead .uos-kicker{font-family:ui-monospace,monospace}
-:is(.uos,.uos-sheet)[data-theme=aurora]{--auto-mark:"✧"}
-.uos[data-theme=aurora] .uos-masthead .uos-kicker:before{background:linear-gradient(100deg,#78dbff,#7ff1c1,#d7afff) right center/29px 3px no-repeat}
-.uos[data-theme=aurora] .uos-poster-shell{border-color:#96f2dd88;box-shadow:0 0 14px #8bfde51a}
-:is(.uos,.uos-sheet)[data-theme=glasshouse]{--auto-mark:"❀"}
-.uos[data-theme=glasshouse] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,55px 55px 10px 10px);outline:1px solid #98e5c850;outline-offset:-5px}
-:is(.uos,.uos-sheet)[data-theme=japan]{--auto-mark:"❖";--plate-bg:#8e2a21;--plate-ink:#ffefdb}
-.uos[data-theme=japan] .uos-masthead .uos-kicker{border-bottom:1px solid #efaa8c66;width:fit-content;padding-bottom:5px}
-:is(.uos,.uos-sheet)[data-theme=school]{--auto-mark:"✿";--plate-bg:white;--plate-ink:#305788}
-.uos[data-theme=school] .uos-masthead .uos-kicker:before{font-size:21px}
-.uos[data-theme=school] .uos-poster-shell .uos-card-actions .uos-card-preview-button{background:#eaf2ff!important;color:#365c91!important}
-.uos[data-theme=school] .uos-poster-shell .uos-card-actions .uos-opening-favorite[aria-pressed=false]{background:#ffeff4!important;color:#ac3159!important}
-`;
-
 // src/cover-colors.js
 var fields = [
   ["coverShade", "底衬色", "--shade"],
@@ -1896,7 +2668,6 @@ function readThemePalette(root) {
 function addPagePalette({ el, design, refresh, palette, parent }) {
   const controls = [];
   const sample = el("div", "uos-palette-sample");
-  sample.append(el("strong", "", "开场卡片"), el("span", "", "标题、简介与强调色示意"));
   const note = el("p", "uos-help", "这里调整页面和普通卡片。封面默认沿用页面强调色，也可在「封面与标题」单独改色。");
   const status = el("div", "uos-color-status");
   status.setAttribute("role", "status");
@@ -1918,7 +2689,7 @@ function addPagePalette({ el, design, refresh, palette, parent }) {
     reset.disabled = controls.every((row) => row.clear.disabled);
     status.textContent = message;
   }
-  parent.append(note, sample);
+  parent.append(sample, note);
   for (const [key, title] of Object.entries(colors)) {
     const line = el("div", "uos-color-line"), color2 = el("input"), clear = el("button"), code = el("code");
     color2.type = "color";
@@ -2039,12 +2810,12 @@ function createDesignEditor({ el, design, fileField, refresh, palette = {} }) {
 var MODULE_HELP = {
   authorMenu: { title: "开场白选择器入口", purpose: "从酒馆左下角菜单打开作者设置，按确认结果准备角色卡。", steps: ["先选择一张单人角色卡，再打开左下角扩展菜单（附加文件、生成图片所在菜单）中的「开场白选择器入口」。", "已有标记时直接打开；没有标记时先确认是否自动添加并迁移原主开场。", "编辑后保存到角色卡，再导出分享。"], options: [["自动添加并迁移", "原主开场完整移至备用开场第一条，其他顺序顺延；空主开场不新增空条目。"]], buttons: [["取消", "关闭提示，不修改角色卡。"]], notes: ["这是手动入口，加载脚本不会自动迁移任何卡。", "已经开始的聊天保持原样；新建聊天使用选择页。"] },
   order: { title: "开场顺序", purpose: "在插件内调整备用开场顺序，确认保存后生效。", steps: ["拖动左侧手柄把开场移到想要的位置；手机上从手柄拖动，其他位置可正常滚动。", "也可点击上下箭头，或聚焦手柄后按键盘上下方向键微调。", "通过整页实时预览检查新顺序，最后点击「保存到角色卡」。"], options: [["编号与配置", "保存后重新编号，正文、封面、人物、标签和世界书预设保持对应。"]], buttons: [["恢复原顺序", "恢复本次打开设置时的顺序，保留其他编辑。"], ["保存到角色卡", "将开场顺序与当前作者设置一起保存。"]], notes: ["拖动只调整草稿；放弃修改不会改变角色卡。", "主开场的选择器标记固定在第一条，不参与排序；已开始的其他聊天不会被改写。"] },
-  playerSettings: { title: "玩家设置", purpose: "按需要调整显示与识别结果，保留作者默认配置。", steps: ["展开需要修改的分区。", "显示信息与识别规则使用分区内的保存按钮；外观选择会立即记住。", "关闭时如有未保存修改，可保存、放弃或返回继续编辑。"], options: [["开场显示", "修正标题、人物或显示标注。"], ["界面外观", "调整悬浮入口、看板娘 Logo 与插件大标题。"], ["功能开关", "启用或关闭盲盒抽卡；立即生效，按角色保存在本机，重新开启保留卡池。"], ["识别规则／插件", "修正标签提取和别名，或检查更新。"]], buttons: [["仅保存到本机／保存到角色卡", "前者只影响本机；后者将允许分享的修正写入角色配置。"]], notes: ["人物列表有独立保存按钮，两版按角色共用本机名单。", "此页不会替换开场正文；生成新开场请使用主界面的创建入口。"] },
+  playerSettings: { title: "玩家设置", purpose: "按需要调整显示与识别结果，保留作者默认配置。", steps: ["从玩家设置调整主题和版式，或打开修正开场显示，按开场修改标题、人物与标签。", "显示信息与识别规则使用分区内的保存按钮；外观选择会立即记住。", "关闭时如有未保存修改，可保存、放弃或返回继续编辑。"], options: [["开场显示", "修正标题、人物或显示标注。"], ["界面外观", "调整悬浮入口、看板娘 Logo 与插件大标题。"], ["功能开关", "启用或关闭盲盒抽卡；立即生效，按角色保存在本机，重新开启保留卡池。"], ["识别规则／插件", "修正标签提取和别名，或检查更新。"]], buttons: [["仅保存到本机／保存到角色卡", "默认保存到本机。作者操作可写入全部标题和人物修正，标签始终只存本机。"]], notes: ["人物列表有独立保存按钮，两版按角色共用本机名单。", "此页不会替换开场正文；生成新开场请使用主界面的创建入口。"] },
   titleRules: { title: "标题提取规则", purpose: "避免状态栏或辅助标签被误当作开场标题。", steps: ["查看自动标题，找出需要跳过的标签。", "填写标签名称，用逗号分隔；不用填写整段正文。", "保存后检查卡片标题和简介。"], options: [["排除标题中的 <字段>", "例如填写 SceneInfo，会在提取标题和简介时跳过该标签。"]], buttons: [["仅保存到本机／保存到角色卡", "保存玩家本机修正或作者默认规则。"]], notes: ["此设置不修改正文，也不排除人物识别中的这些标签。", "手工填写的标题优先于自动提取。"] },
   openings: { title: "开场浏览与选择", purpose: "找到想玩的故事起点，阅读后再决定是否进入。", steps: ["用搜索和人物、分组、标签筛选缩小范围。", "点击「预览完整正文」查看内容；也可通过命运盲盒随机挑选。", "确认后点击进入开场。仅浏览、收藏和抽卡不会自动切换。"], options: [["搜索与筛选", "搜索标题、人物和正文；多个筛选条件同时生效。分组折叠只隐藏列表。"], ["收藏", "点击 ☆ 收藏或取消收藏；「只看收藏」与其他筛选组合使用。"]], buttons: [["人物列表", "整理统一人物名单，影响识别、人物筛选及生成器。"], ["创建／生成开场白", "使用当前主 API 生成草稿，编辑确认后追加备用开场。"], ["预览完整正文／进入开场", "预览只阅读；进入才执行开场切换及已分配的世界书预设。"], ["主题／设置", "主题调整外观，设置修改显示、识别与作者配置。"]], notes: ["人物是全文提及匹配，回忆、标签和状态栏里的姓名也可能命中。", "收藏、抽卡偏好按角色保存在本机；作者配置需保存到角色卡。"] },
-  authorSettings: { title: "作者设置", purpose: "设计选择页，并把可分享的配置保存到角色卡。", steps: ["可直接查找设置，也可从开场白、世界书、BGM、制卡检查或更新进入。", "编辑时可查看卡片和整页实时预览。", "完成后点击底部「保存到角色卡」，再从酒馆导出。"], options: [["开场白", "分为页面与外观、调整顺序、编辑开场和故事图谱。"], ["世界书／BGM", "为开场分配世界书预设；上传音乐及歌词。"], ["制卡检查／更新", "检查当前角色数据；查看版本与更新说明。"]], buttons: [["保存到角色卡", "写入并复核作者配置；只关掉设置不会自动保存。"], ["关闭时的保存／放弃／继续编辑", "保存写入卡片；放弃撤销本次草稿；继续编辑返回设置。"]], notes: ["世界书编辑需要先「保存预设」，再「保存到角色卡」。", "人物列表、收藏与抽卡设置有各自的本机保存方式，不随这颗保存按钮写入卡片。"] },
+  authorSettings: { title: "作者设置", purpose: "设计选择页，并把可分享的配置保存到角色卡。", steps: ["从目录打开页面外观、开场与剧情、配套内容与工具，也可搜索具体设置。", "编辑时可查看卡片和整页实时预览。", "完成后点击底部「保存到角色卡」，再从酒馆导出。"], options: [["开场白", "分为页面与外观、调整顺序、编辑开场和故事图谱。"], ["世界书／BGM", "为开场分配世界书预设；上传音乐及歌词。"], ["制卡检查／更新", "检查当前角色数据；查看版本与更新说明。"]], buttons: [["保存到角色卡", "写入并复核作者配置；只关掉设置不会自动保存。"], ["关闭时的保存／放弃／继续编辑", "保存写入卡片；放弃撤销本次草稿；继续编辑返回设置。"]], notes: ["世界书编辑需要先「保存预设」，再「保存到角色卡」。", "人物列表、收藏与抽卡设置有各自的本机保存方式，不随这颗保存按钮写入卡片。"] },
   page: { title: "页面信息与版式", purpose: "让选择页符合角色卡的风格和信息层级。", steps: ["填写页面标题和导语。", "封面与标题调整页首。配色与字体调整页面和普通卡片，随主题会清除该项自定义颜色。布局与卡片可选手机版式，页眉与动效可设置看板娘和抽卡。", "通过整页实时预览查看效果，再保存到角色卡。"], options: [["页面标题／导语", "展示在选择页顶部，说明这张卡的故事入口。"], ["看板娘 Logo／插件大标题", "两个开关独立；底部来源信息始终保留。"], ["页面版式", "改变卡片排列和信息呈现，可与任意主题搭配。"], ["启用盲盒抽卡", "立即生效，按角色保存在本机，不随角色卡导出；关闭隐藏盲盒与卡池入口，重新开启保留原卡池。"]], buttons: [["整页实时预览", "查看当前草稿的完整页面，预览内不会真正选择故事。"], ["保存到角色卡", "保存上述作者配置，导出后可分享。"]], notes: ["玩家可在本机覆盖部分界面偏好，不会改写作者默认值。"] },
-  cards: { title: "开场卡片与封面", purpose: "调整各条开场的展示信息，保留原始开场正文。", steps: ["在「编辑开场」下拉选择要修改的一条，查看原文及实时卡片预览。", "填写标题、简介、人物、分组和标签，调整封面。", "保存到角色卡；阅读正文使用「预览完整正文」。"], options: [["标题／简介／标注", "用于选择器展示；不会替换原始开场正文。"], ["登场人物", "留空并保存恢复自动识别；输入「无」隐藏人物。启用人物名单后，最终显示还需遵守名单。"], ["分组／筛选标签", "同名分组合并，标签供组合筛选使用。"], ["默认封面／自定义图片", "自定义图片优先；默认封面编号可固定，也可使用自动分配。"], ["取景位置", "调整图片横纵位置；只改变显示裁切，不改变原图片。"]], buttons: [["查看原开场正文", "只读查看正文，便于核对卡片信息。"], ["重新随机／居中显示", "重新选择默认封面或将显示位置恢复居中。"], ["采纳候选", "把候选填入人物字段；名单管理启用时还需在人物列表中确认。"]], notes: ["更改默认封面会清除当前自定义封面。", "折叠开场只隐藏编辑项；最终使用底部保存按钮写入角色卡。"] },
+  cards: { title: "开场卡片与封面", purpose: "调整各条开场的展示信息，保留原始开场正文。", steps: ["在「编辑开场」点当前标题，按编号、标题或人物查找一条，查看原文及实时卡片预览。", "填写标题、简介、人物、分组和标签，调整封面。", "保存到角色卡；阅读正文使用「预览完整正文」。"], options: [["标题／简介／标注", "用于选择器展示；不会替换原始开场正文。"], ["登场人物", "留空并保存恢复自动识别；输入「无」隐藏人物。启用人物名单后，最终显示还需遵守名单。"], ["分组／筛选标签", "同名分组合并，标签供组合筛选使用。"], ["默认封面／自定义图片", "自定义图片优先；默认封面编号可固定，也可使用自动分配。"], ["取景位置", "调整图片横纵位置；只改变显示裁切，不改变原图片。"]], buttons: [["查看原开场正文", "只读查看正文，便于核对卡片信息。"], ["重新随机／居中显示", "重新选择默认封面或将显示位置恢复居中。"], ["采纳候选", "把候选填入人物字段；名单管理启用时还需在人物列表中确认。"]], notes: ["更改默认封面会清除当前自定义封面。", "折叠开场只隐藏编辑项；最终使用底部保存按钮写入角色卡。"] },
   people: { title: "人物列表", purpose: "整理实际使用的人物词表，让识别和生成共用同一份名单。", steps: ["搜索姓名或来源，必要时勾选「只看待确认」。", "勾选要保留的人物，确认身份或删除不需要的行。", "点击「保存并重新识别」立即应用；关闭或取消则放弃本次修改。"], options: [["人物勾选", "决定是否纳入名单；取消勾选仍显示该行。勾选并保存即正式确认。"], ["待确认", "身份证据不足的候选；确认后去掉括号标记，保存后正式参与识别。"], ["补充人物", "用顿号、逗号或换行添加、修改遗漏的姓名。"]], buttons: [["全选／取消全选", "只改变勾选状态，不删除人物行。"], ["确认／确认已勾选人物", "单人确认会勾选此人；批量确认只处理已勾选项，不会勾回未选人物。"], ["取消勾选待确认", "取消候选的勾选，人物行仍在。"], ["删除未勾选／删除待确认", "立即移除对应人物行；保存后重新读取或重新打开也不自动恢复。"], ["重新读取人物", "刷新绑定世界书和候选来源，保留当前取舍与删除。"], ["恢复读取名单", "恢复当前读取到的行并全选，清空补充；保存前仍可取消。"], ["恢复自动识别", "准备清除本机名单限制，点击保存后恢复传统自动识别。"]], notes: ["搜索和只看待确认只改变显示；批量操作仍作用于整份列表。", "按角色保存在本机，作者和玩家共用；不修改世界书或角色卡。保存后名单外姓名仅作候选，明确删除／排除项不会重新加入。"] },
   generation: { title: "开场白生成", purpose: "使用已配置的主 API 创作独立新开场，检查后追加备用开场。", steps: ["选择登场人物，填写故事种子、场景和核心事件。", "按需要展开更多创作选项，再点击生成。", "编辑生成正文，核对标题、人物和状态栏；确认后加入备用开场。"], options: [["人物／故事种子", "名单来自人物管理及角色资料；人物可直接修改增补。故事种子只提供创作方向。"], ["氛围／场景／关系／核心事件", "描述文风、时间地点、玩家身份及想看到的情节；留空项交由模型构思。"], ["视角／篇幅／语言", "指定叙述方式、目标长度和输出语言；实际长度受模型回复上限影响。"], ["当前预设／独立创作提示", "都调用主 API；当前预设沿用酒馆预设，独立提示减少预设对格式的干扰。"], ["结构参考／正文格式", "选已有开场并编辑参考；选择沿用结构、纯叙事或自定义格式。参考不代表此次剧情已经发生。"], ["内容限制／世界书资料", "填写必须遵守或避免的内容；世界书选项控制额外补充的有效人物资料。"]], buttons: [["生成开场白／取消生成", "生成草稿；取消只针对本次请求，等待结束前不叠加生成。"], ["草稿版本", "恢复最近五份草稿；改写会保留旧版本。"], ["按修改方向生成新版本", "先填写修改方向，再用当前正文继续调整。"], ["加入新建备用开场白", "保存正文、标题和人物；保存前检查冲突，完成后不会自动进入故事。"]], notes: ["不读取当前聊天作为剧情起点，调用使用当前主 API 配置并产生正常 API 消耗。", "选项与最近五份草稿按角色、作者／玩家模式保存在本机；新增备用开场写入角色卡，导出后可分享。"] },
   pagePreview: { title: "整页实时预览", purpose: "保存前检查当前作者草稿在电脑和手机上的完整效果。", steps: ["展开预览，切换手机或桌面宽度。", "继续编辑上方配置，预览会自动同步。", "检查后点击设置底部「保存到角色卡」。"], options: [["手机 · 390px／桌面 · 900px", "模拟两种页面宽度；窄窗口会缩放预览以容纳完整页面。"]], buttons: [["展开预览／收起预览", "打开或收起检查区域，不清除草稿。"], ["保存到角色卡", "只有保存才写入卡片；预览里的按钮不会切换故事。"]], notes: ["预览不发送消息、不应用世界书开关；不会修改当前聊天。"] },
@@ -2909,157 +3680,6 @@ var BLIND_BOX_DIALOG_CSS = `
 @media(prefers-reduced-motion:reduce){.uos-blind-box *{animation:none!important;transition:none!important}}
 `;
 
-// src/default-covers.js
-var temporaryCoverSeed;
-function defaultCoverSlot(identity, index, host) {
-  let seed;
-  try {
-    const storage = host?.localStorage;
-    seed = storage?.getItem("uos_default_cover_seed_v1");
-    if (!seed) {
-      seed = storage ? String(Math.random()) : temporaryCoverSeed || (temporaryCoverSeed = String(Math.random()));
-      storage?.setItem("uos_default_cover_seed_v1", seed);
-    }
-  } catch {
-    seed = temporaryCoverSeed || (temporaryCoverSeed = seed || String(Math.random()));
-  }
-  seed || (seed = temporaryCoverSeed || (temporaryCoverSeed = String(Math.random())));
-  let hash = 2166136261;
-  for (const character of `${seed}|${identity}|${index}`) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  return (hash >>> 0) % 5 + 1;
-}
-function defaultCoverStyles(selector) {
-  return THEME_IDS.map((theme) => `${selector}[data-theme="${theme}"]{${Array.from({ length: 5 }, (_, i) => `--uos-default-cover-${i + 1}:url("${themeAssetCandidates(`assets/default-covers/${theme}-${i + 1}.webp`)[0]}")`).join(";")}}`).join("\n");
-}
-
-// src/opening-presentation.js
-var OPENING_LAYOUTS = [["classic", "原有卡片"], ["gallery", "画廊"], ["catalog", "故事目录"], ["dossier", "档案"]];
-var COVER_SIZES = [["", "跟随版式"], ["wide", "横幅 · 16:9"], ["landscape", "横图 · 4:3"], ["square", "方图 · 1:1"], ["portrait", "竖图 · 3:4"], ["custom", "自定义高度"]];
-var COVER_HEIGHT = Object.freeze({ min: 80, max: 540, default: 240 });
-var POSTER_STYLE_DEFAULTS = Object.freeze({
-  titleSize: 24,
-  bodySize: 13,
-  metaSize: 11,
-  titleWeight: 700,
-  fontFamily: "theme",
-  textAlign: "left",
-  lineHeight: 1.65,
-  letterSpacing: 0,
-  overlayOpacity: 78
-});
-var coverRatios = { wide: "16 / 9", landscape: "4 / 3", square: "1 / 1", portrait: "3 / 4" };
-var posterColorKeys = ["titleColor", "bodyColor", "metaColor", "accentColor", "overlayColor"];
-var posterWeights = [400, 500, 600, 700, 800];
-var posterFonts = ["sans", "serif", "mono"];
-var posterAlignments = ["left", "center", "right"];
-function posterNumber(value, min, max, step, digits = 0) {
-  if (value === void 0 || value === null || value === "") return void 0;
-  const number = Number(value);
-  if (!Number.isFinite(number)) return void 0;
-  const clamped = Math.max(min, Math.min(max, number));
-  return Number((Math.round(clamped / step) * step).toFixed(digits));
-}
-function normalizePosterStyle(value) {
-  const source = value && typeof value === "object" && !Array.isArray(value) ? value : {}, result = {};
-  for (const key of posterColorKeys) {
-    const color2 = typeof source[key] === "string" ? source[key].trim() : "";
-    if (/^#[0-9a-f]{6}$/i.test(color2)) result[key] = color2.toLowerCase();
-  }
-  for (const [key, min, max, step, digits] of [
-    ["titleSize", 16, 36, 1, 0],
-    ["bodySize", 11, 20, 1, 0],
-    ["metaSize", 9, 16, 1, 0],
-    ["lineHeight", 1.2, 2, 0.1, 1],
-    ["letterSpacing", -0.05, 0.15, 0.01, 2],
-    ["overlayOpacity", 0, 95, 1, 0]
-  ]) {
-    const next = posterNumber(source[key], min, max, step, digits);
-    if (next !== void 0) result[key] = next;
-  }
-  const weight = Number(source.titleWeight);
-  if (posterWeights.includes(weight)) result.titleWeight = weight;
-  if (posterFonts.includes(source.fontFamily)) result.fontFamily = source.fontFamily;
-  if (posterAlignments.includes(source.textAlign)) result.textAlign = source.textAlign;
-  return result;
-}
-function openingLayout(value) {
-  return OPENING_LAYOUTS.some(([id]) => id === value) ? value : "classic";
-}
-function coverPresentation(entry = {}) {
-  entry = entry && typeof entry === "object" ? entry : {};
-  const point = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
-  const coverSize = COVER_SIZES.some(([id]) => id === entry.coverSize) ? entry.coverSize : "";
-  const posterStyle = normalizePosterStyle(entry.posterStyle);
-  return {
-    coverSlot: Number.isInteger(entry.coverSlot) && entry.coverSlot >= 1 && entry.coverSlot <= 5 ? entry.coverSlot : 0,
-    ...Number.isInteger(entry.coverSeedIndex) && entry.coverSeedIndex >= 0 ? { coverSeedIndex: entry.coverSeedIndex } : {},
-    coverFocus: { x: point(entry.coverFocus?.x), y: point(entry.coverFocus?.y) },
-    ...entry.coverFit === "contain" ? { coverFit: "contain" } : {},
-    ...entry.coverStyle === "poster" ? { coverStyle: "poster" } : {},
-    ...Object.keys(posterStyle).length ? { posterStyle } : {},
-    ...coverSize ? { coverSize } : {},
-    ...coverSize === "custom" ? { coverHeight: Number.isFinite(entry.coverHeight) ? Math.max(COVER_HEIGHT.min, Math.min(COVER_HEIGHT.max, Math.round(entry.coverHeight))) : COVER_HEIGHT.default } : {}
-  };
-}
-function applyOpeningCover(cover, entry, identity, index, host, { shade = false } = {}) {
-  const { coverSlot, coverFocus, coverSeedIndex, coverFit } = coverPresentation(entry);
-  const custom = /^(data:image\/(?:png|jpeg|webp|gif);base64,|https?:\/\/)/i.test(entry?.image || "");
-  const image2 = custom ? 'url("' + entry.image.replace(/["\\\r\n]/g, "") + '")' : "var(--uos-default-cover-" + (coverSlot || defaultCoverSlot(identity, coverSeedIndex ?? index, host)) + ")";
-  cover.classList.add("has-image");
-  cover.style.backgroundImage = (shade ? "linear-gradient(0deg,#0005,transparent)," : "") + image2;
-  cover.style.backgroundPosition = coverFocus.x + "% " + coverFocus.y + "%";
-  const fullImage = coverFit === "contain";
-  cover.style.backgroundSize = fullImage ? shade ? "100% 100%, contain" : "contain" : "";
-  cover.style.backgroundRepeat = fullImage ? "no-repeat" : "";
-  cover.style.backgroundColor = fullImage ? "var(--surface,var(--panel,var(--bg)))" : "";
-}
-function applyPosterStyle(card, value) {
-  const style = normalizePosterStyle(value), alignment = style.textAlign || "left";
-  const families = { sans: 'system-ui,"Noto Sans SC",sans-serif', serif: '"Noto Serif SC","Songti SC",serif', mono: "ui-monospace,SFMono-Regular,Consolas,monospace" };
-  const variables = {
-    "--uos-poster-title-color": style.titleColor,
-    "--uos-poster-body-color": style.bodyColor,
-    "--uos-poster-meta-color": style.metaColor,
-    "--uos-poster-accent-color": style.accentColor,
-    "--uos-poster-overlay-color": style.overlayColor,
-    "--uos-poster-title-size": style.titleSize === void 0 ? "" : style.titleSize + "px",
-    "--uos-poster-body-size": style.bodySize === void 0 ? "" : style.bodySize + "px",
-    "--uos-poster-meta-size": style.metaSize === void 0 ? "" : style.metaSize + "px",
-    "--uos-poster-title-weight": style.titleWeight === void 0 ? "" : String(style.titleWeight),
-    "--uos-poster-font-family": families[style.fontFamily] || "",
-    "--uos-poster-text-align": alignment,
-    "--uos-poster-align-items": alignment === "center" ? "center" : alignment === "right" ? "flex-end" : "flex-start",
-    "--uos-poster-justify-content": alignment === "center" ? "center" : alignment === "right" ? "flex-end" : "flex-start",
-    "--uos-poster-line-height": style.lineHeight === void 0 ? "" : String(style.lineHeight),
-    "--uos-poster-letter-spacing": style.letterSpacing === void 0 ? "" : style.letterSpacing + "em",
-    "--uos-poster-overlay-opacity": style.overlayOpacity === void 0 ? "" : style.overlayOpacity + "%"
-  };
-  for (const [name2, next] of Object.entries(variables)) {
-    if (typeof card.style?.setProperty === "function") card.style.setProperty(name2, next || "");
-    else if (next) card.style[name2] = next;
-    else if (card.style) delete card.style[name2];
-  }
-}
-function applyCoverGeometry(cover, size, height) {
-  cover.style.height = size === "custom" ? height + "px" : size ? "auto" : "";
-  cover.style.aspectRatio = coverRatios[size] || "";
-  cover.style.minHeight = size ? "0" : "";
-  cover.style.alignSelf = size ? "start" : "";
-}
-function applyOpeningCardCover(card, cover, entry, identity, index, host, { shade = false } = {}) {
-  const { coverStyle, coverSize, coverHeight, posterStyle } = coverPresentation(entry);
-  const poster = coverStyle === "poster";
-  if (poster) card.dataset.coverStyle = "poster";
-  else delete card.dataset.coverStyle;
-  applyPosterStyle(card, posterStyle);
-  applyOpeningCover(cover, entry, identity, index, host, { shade: shade && !poster });
-  applyCoverGeometry(cover, poster ? "" : coverSize, coverHeight);
-  if (poster) cover.style.backgroundColor = "transparent";
-  card.style.aspectRatio = poster && coverSize && coverSize !== "custom" ? coverRatios[coverSize] || "" : "";
-  card.style.minHeight = poster ? coverSize === "custom" ? coverHeight + "px" : coverSize ? "" : "clamp(220px,55vw,280px)" : "";
-  return poster;
-}
-
 // src/blind-box-art.js
 function createBlindBoxArt(el, kind, theme) {
   const image2 = el("img", "uos-blind-art"), sources = blindBoxAssetCandidates(kind, theme);
@@ -3582,10 +4202,10 @@ function openingBlindBoxButton(el, onOpen, theme = "archive") {
   art.append(symbol);
   const copy = el("span", "uos-blind-trigger-copy");
   copy.append(el("strong", "uos-blind-trigger-title", "命运盲盒"), el("small", "uos-blind-trigger-hint", "让命运，为你挑一个故事"));
-  const action = el("span", "uos-blind-trigger-action"), count = el("span", "uos-blind-trigger-count", "开始抽取"), arrow = el("span", "uos-blind-trigger-arrow", "↗");
+  const action2 = el("span", "uos-blind-trigger-action"), count = el("span", "uos-blind-trigger-count", "开始抽取"), arrow = el("span", "uos-blind-trigger-arrow", "↗");
   arrow.setAttribute("aria-hidden", "true");
-  action.append(count, arrow);
-  button.append(art, copy, action);
+  action2.append(count, arrow);
+  button.append(art, copy, action2);
   button.__uosBlindCount = count;
   button.__uosBlindTheme = { el, art, title: copy.children[0], hint: copy.children[1] };
   setBlindBoxTheme(button, theme);
@@ -3923,10 +4543,10 @@ function createOpeningBlindBox({ doc, host = doc.defaultView, getItems, getAllIt
 
 // src/opening-favorites-ui.js
 function openingFavoriteButton(el, { key, title, selected = false, onToggle }) {
-  const button = el("button", "uos-opening-favorite"), icon2 = el("span", "", selected ? "★" : "☆");
+  const button = el("button", "uos-opening-favorite"), icon3 = el("span", "", selected ? "★" : "☆");
   button.type = "button";
-  icon2.setAttribute("aria-hidden", "true");
-  button.append(icon2);
+  icon3.setAttribute("aria-hidden", "true");
+  button.append(icon3);
   const label2 = (selected ? "取消收藏：" : "收藏：") + title;
   button.setAttribute("aria-label", label2);
   button.setAttribute("title", label2);
@@ -4449,18 +5069,18 @@ function createPlayerDraftGuard({
   const current = () => !closed && isActive();
   async function confirm() {
     if (prompting || !current()) return false;
-    const groups = getGroups();
-    if (!groups.length) return true;
+    const groups2 = getGroups();
+    if (!groups2.length) return true;
     prompting = true;
     try {
-      const canSaveToCard = groups.some((group) => ["exclusion", "people", "edits"].includes(group));
-      const choice = await prompt(groups, canSaveToCard, controller.signal);
+      const canSaveToCard = groups2.some((group) => ["exclusion", "people", "edits"].includes(group));
+      const choice = await prompt(groups2, canSaveToCard, controller.signal);
       if (!current() || choice === "stay") return false;
       if (choice === "discard") {
         restore();
         return true;
       }
-      const saved = choice === "card" ? await saveCard(groups) : choice === "local" ? await saveLocal(groups) : false;
+      const saved = choice === "card" ? await saveCard(groups2) : choice === "local" ? await saveLocal(groups2) : false;
       return current() && !!saved;
     } catch (error) {
       if (current()) status(`未保存内容处理失败：${error?.message || error}`);
@@ -4475,7 +5095,7 @@ function createPlayerDraftGuard({
     controller.abort();
   } };
 }
-function showPlayerUnsavedPrompt(doc, dialog, panel, groups, canSaveToCard, { signal } = {}) {
+function showPlayerUnsavedPrompt(doc, dialog, panel, groups2, canSaveToCard, { signal } = {}) {
   return new Promise((resolve2) => {
     if (signal?.aborted) {
       resolve2("stay");
@@ -4498,7 +5118,7 @@ function showPlayerUnsavedPrompt(doc, dialog, panel, groups, canSaveToCard, { si
     title.style.cssText = "margin:0 0 8px;font-size:18px";
     const names = { exclusion: "排除字段", people: "人物规则", edits: "开场修正", labels: "开场标签" };
     const message = doc.createElement("p");
-    message.textContent = "未保存：" + groups.map((group) => names[group] || group).join("、");
+    message.textContent = "未保存：" + groups2.map((group) => names[group] || group).join("、");
     message.style.cssText = "margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5";
     const actions = doc.createElement("div");
     actions.style.cssText = "display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px";
@@ -4730,14 +5350,14 @@ function extractPersonIdentities(value, { title = "", descriptions = true } = {}
   return identities.sort((a, b) => a.index - b.index);
 }
 function wbBookEvidence(records, found, diagnostics) {
-  const groups = /* @__PURE__ */ new Map();
+  const groups2 = /* @__PURE__ */ new Map();
   for (const record of records) {
-    if (!groups.has(record.bookSource)) groups.set(record.bookSource, { records: [], tags: /* @__PURE__ */ new Set(), strong: /* @__PURE__ */ new Set() });
-    const group = groups.get(record.bookSource);
+    if (!groups2.has(record.bookSource)) groups2.set(record.bookSource, { records: [], tags: /* @__PURE__ */ new Set(), strong: /* @__PURE__ */ new Set() });
+    const group = groups2.get(record.bookSource);
     group.records.push(record);
     for (const name2 of record.accepted) if (found.get(name2)?.trusted) group.strong.add(name2);
   }
-  for (const group of groups.values()) {
+  for (const group of groups2.values()) {
     const patterns = /* @__PURE__ */ new Map();
     for (const record of group.records) {
       if (record.overview || record.nonPerson) continue;
@@ -5449,13 +6069,13 @@ function matchesOpening(row, { query = "", person = "", group = null, tag = "" }
 }
 function partitionOpenings(rows, groupOrder = []) {
   if (!rows.some((row) => row.group)) return [{ group: null, rows }];
-  const groups = /* @__PURE__ */ new Map();
+  const groups2 = /* @__PURE__ */ new Map();
   for (const row of rows) {
     const group = row.group || "";
-    if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push(row);
+    if (!groups2.has(group)) groups2.set(group, []);
+    groups2.get(group).push(row);
   }
-  const result = [...groups].map(([group, entries]) => ({ group, rows: entries }));
+  const result = [...groups2].map(([group, entries]) => ({ group, rows: entries }));
   if (groupOrder.length) {
     const position = (group) => {
       const index = groupOrder.indexOf(group);
@@ -5836,9 +6456,9 @@ function createOpeningCategoryFilters({ el, onChange }) {
 function createOpeningGroupRenderer({ el, gridClass }) {
   const collapsed = /* @__PURE__ */ new Map();
   return { render(rows, container, appendCard, allRows = rows) {
-    const groups = partitionOpenings(rows, openingFacets(allRows).groups);
-    container.dataset.grouped = String(groups.some((group) => group.group !== null));
-    for (const { group, rows: entries } of groups) {
+    const groups2 = partitionOpenings(rows, openingFacets(allRows).groups);
+    container.dataset.grouped = String(groups2.some((group) => group.group !== null));
+    for (const { group, rows: entries } of groups2) {
       if (group === null) {
         entries.forEach((row) => appendCard(row, container));
         continue;
@@ -5910,10 +6530,10 @@ var OPENING_ACTION_CSS = `
 @media(prefers-reduced-motion:reduce){:is(.uos-card-details .uos-card-preview-button,.uos-user-panel .uos-user-card .uos-user-preview-button){transition:none}}
 `;
 function decorateOpeningPreviewButton(button, el) {
-  const icon2 = el("span", "uos-reading-icon"), arrow = el("span", "uos-reading-arrow", "→");
-  icon2.setAttribute("aria-hidden", "true");
+  const icon3 = el("span", "uos-reading-icon"), arrow = el("span", "uos-reading-arrow", "→");
+  icon3.setAttribute("aria-hidden", "true");
   arrow.setAttribute("aria-hidden", "true");
-  button.replaceChildren(icon2, el("span", "uos-reading-label", "预览完整正文"), arrow);
+  button.replaceChildren(icon3, el("span", "uos-reading-label", "预览完整正文"), arrow);
 }
 
 // src/update-control.js
@@ -7118,7 +7738,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
   });
   const style = doc.createElement("style");
   style.dataset.uosUserStyle = "";
-  style.textContent = CSS5 + DISPLAY_MODE_CSS + BRAND_CSS + PLAYER_BRAND_SETTINGS_CSS + defaultCoverStyles(".uos-user-panel") + OPENING_LAYOUT_CSS + OPENING_CATEGORY_CSS + OPENING_ACTION_CSS + OPENING_FAVORITES_CSS + BLIND_BOX_CONTROL_CSS + "\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}";
+  style.textContent = CSS5 + DISPLAY_MODE_CSS + BRAND_CSS + PLAYER_BRAND_SETTINGS_CSS + defaultCoverStyles(".uos-user-panel") + OPENING_LAYOUT_CSS + OPENING_CATEGORY_CSS + OPENING_ACTION_CSS + OPENING_FAVORITES_CSS + BLIND_BOX_CONTROL_CSS + "\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}" + SETTINGS_CSS;
   (doc.head || doc.documentElement).append(style);
   let trigger = null, triggerDrag = null, stopTriggerBrand = () => {
   }, triggerCount = null, panelSession = null, updating = false;
@@ -7625,18 +8245,18 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
         return false;
       }
     };
-    const saveLocalDraft = (groups) => {
-      for (const group of groups) if (!persistPlayerGroup(group)) return false;
+    const saveLocalDraft = (groups2) => {
+      for (const group of groups2) if (!persistPlayerGroup(group)) return false;
       return true;
     };
     let cardSaving = false;
-    const saveCardDraft = async (groups) => {
+    const saveCardDraft = async (groups2) => {
       if (cardSaving) return false;
       cardSaving = true;
       const controls = [...panel.querySelectorAll("input,textarea,select,button")], disabled = controls.map((control) => control.disabled);
       controls.forEach((control) => control.disabled = true);
       try {
-        const cardGroups = groups.filter((group) => ["exclusion", "people", "edits"].includes(group));
+        const cardGroups = groups2.filter((group) => ["exclusion", "people", "edits"].includes(group));
         if (cardGroups.length) {
           try {
             const changes = {};
@@ -7679,7 +8299,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
             return false;
           }
         }
-        if (groups.includes("labels") && !persistPlayerGroup("labels")) return false;
+        if (groups2.includes("labels") && !persistPlayerGroup("labels")) return false;
         return true;
       } finally {
         cardSaving = false;
@@ -7716,9 +8336,9 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
         button.type = "button";
         button.dataset.mode = mode;
         button.setAttribute("aria-pressed", String(displayMode === mode));
-        const icon2 = el("span", "uos-display-mode-icon", glyph);
-        icon2.setAttribute("aria-hidden", "true");
-        button.append(icon2, doc.createTextNode(label2));
+        const icon3 = el("span", "uos-display-mode-icon", glyph);
+        icon3.setAttribute("aria-hidden", "true");
+        button.append(icon3, doc.createTextNode(label2));
         button.onclick = () => setDisplayMode(mode);
         return button;
       };
@@ -7929,7 +8549,7 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
     };
     const playerDraftGuard = createPlayerDraftGuard({
       getGroups: () => unsavedPlayerGroups(playerBaseline, readPlayerDraft()),
-      prompt: (groups, canSave, signal) => showPlayerUnsavedPrompt(doc, active, panel, groups, canSave, { signal }),
+      prompt: (groups2, canSave, signal) => showPlayerUnsavedPrompt(doc, active, panel, groups2, canSave, { signal }),
       restore: restorePlayerDraft,
       saveCard: saveCardDraft,
       saveLocal: saveLocalDraft,
@@ -7948,6 +8568,35 @@ function mountPlayerSelector(startDocument = document, helperApi, { backgroundSe
       return await generator.prepareForUpdate() && playerDraftGuard.confirm();
     }, close: () => playerDraftGuard.close() });
     const confirmPlayerChanges = () => playerDraftGuard.confirm();
+    installPlayerDesk({
+      el,
+      panel,
+      session,
+      settings,
+      button: settingsButton,
+      themeSelect: select,
+      layoutSelect,
+      floatingStyleSelect,
+      blindBox,
+      blindToggle: settings.querySelector(".uos-blind-preference"),
+      brandVisibility,
+      exclusion,
+      personSettings,
+      edits,
+      updateSettings,
+      status,
+      editFields,
+      labelInputs,
+      saveCardEdits,
+      saveEdits,
+      saveLocalDraft,
+      authorEntries,
+      version: VERSION,
+      cardTitle: authorConfig.title || cardCharacter?.data?.name || "选择故事的起点",
+      changes: () => unsavedPlayerGroups(playerBaseline, readPlayerDraft()),
+      confirmClose: () => !cardSaving && confirmPlayerChanges(),
+      resolve: (entry) => resolveDisplayEntry(entry, authorEntries[entry.index], collectEdits()[entry.index], [...authorExcluded, ...localExcluded], readPeopleRoster(host, snapshot.avatar))
+    });
     const worldbookRequests = createLatestRequest();
     session.own(() => worldbookRequests.invalidate());
     async function refreshWorldbook(refresh = false) {
@@ -8182,8 +8831,8 @@ var paths = {
   cards: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   map: "M14.8 5.3a2.8 2.8 0 1 1-5.6 0 2.8 2.8 0 1 1 5.6 0M8 18a2.8 2.8 0 1 1-5.6 0 2.8 2.8 0 1 1 5.6 0M21.6 18a2.8 2.8 0 1 1-5.6 0 2.8 2.8 0 1 1 5.6 0M12 8v4H5.2v3.2M12 12h6.8v3.2"
 };
-var icon = (name2) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="${name2 === "more" ? 3 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name2]}"/></svg>`;
-var tool = (name2, attr, label2) => `<button type="button" data-${attr} aria-label="${label2}" title="${label2}">${icon(name2)}</button>`;
+var icon2 = (name2) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="${name2 === "more" ? 3 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name2]}"/></svg>`;
+var tool = (name2, attr, label2) => `<button type="button" data-${attr} aria-label="${label2}" title="${label2}">${icon2(name2)}</button>`;
 function authorCoverMarkup() {
   return `<header class="uos-masthead">
   <div class="uos-background-art" aria-hidden="true"></div>
@@ -8194,7 +8843,7 @@ function authorCoverMarkup() {
       <div class="uos-motion-slot"></div>
       ${tool("settings", "settings-button", "作者设置")}
       <details class="uos-more">
-        <summary title="更多 · 生成开场白与帮助" aria-label="更多 · 生成开场白与帮助">${icon("more")}</summary>
+        <summary title="更多 · 生成开场白与帮助" aria-label="更多 · 生成开场白与帮助">${icon2("more")}</summary>
         <div class="uos-more-panel">
           <button type="button" data-generate-opening>＋ 生成开场白</button>
           <div class="uos-cover-help"><small class="uos-version-badge"></small></div>
@@ -8211,8 +8860,8 @@ function authorCoverMarkup() {
     <div class="uos-top">
       <p class="uos-opening-count" data-opening-count><b data-count-value></b> 个开场</p>
       <div class="uos-display-mode" data-mode="cards" role="group" aria-label="开场白展示模式" hidden>
-        <button type="button" class="uos-display-mode-option" data-mode="cards" aria-pressed="true">${icon("cards")}卡片模式</button>
-        <button type="button" class="uos-display-mode-option" data-mode="map" aria-pressed="false">${icon("map")}图谱模式</button>
+        <button type="button" class="uos-display-mode-option" data-mode="cards" aria-pressed="true">${icon2("cards")}卡片模式</button>
+        <button type="button" class="uos-display-mode-option" data-mode="map" aria-pressed="false">${icon2("map")}图谱模式</button>
       </div>
     </div>
     <p class="uos-status uos-top-status" data-top-status role="status"></p>
@@ -8567,25 +9216,13 @@ function createOpeningOrderEditor({ el, doc, getOrder, getItems, onChange, isDis
 
 // src/author-settings-layout.js
 function createSettingsViews({ el, fields: fields2, views, initial }) {
-  const nav = el("nav", "uos-settings-views");
-  nav.setAttribute("aria-label", "开场白设置分区");
-  const buttons = /* @__PURE__ */ new Map();
   function select(id) {
     for (const view of views) {
       const active = view.id === id;
-      if (active) view.onShow?.();
       for (const node of view.nodes) node.hidden = !active;
-      buttons.get(view.id).setAttribute("aria-pressed", String(active));
+      if (active) view.onShow?.();
     }
   }
-  for (const view of views) {
-    const button = el("button", "uos-icon", view.label);
-    button.type = "button";
-    button.onclick = () => select(view.id);
-    buttons.set(view.id, button);
-    nav.append(button);
-  }
-  fields2.prepend(nav);
   select(initial || views[0].id);
   return { select };
 }
@@ -8597,7 +9234,7 @@ function createOpeningPicker({ el, container, rows, getEntries }) {
   next.setAttribute("aria-label", "编辑下一条开场");
   field.append(caption, select);
   tools.append(field, previous, next);
-  let current = 0;
+  let current = 0, notify;
   const options = rows.map((_, i) => {
     const option = el("option");
     option.value = String(i);
@@ -8614,6 +9251,7 @@ function createOpeningPicker({ el, container, rows, getEntries }) {
       row.hidden = i !== current;
       row.open = i === current;
     });
+    notify?.();
   }
   select.onchange = () => {
     current = Number(select.value);
@@ -8634,7 +9272,14 @@ function createOpeningPicker({ el, container, rows, getEntries }) {
   if (rows.length) container.prepend(tools);
   else container.append(el("p", "uos-help", "还没有备用开场，可返回首页生成第一条，或在酒馆角色编辑器中添加。"));
   refresh();
-  return { refresh };
+  return { refresh, onRefresh(fn) {
+    notify = fn;
+  }, get current() {
+    return current;
+  }, pick(index) {
+    current = index;
+    refresh();
+  } };
 }
 function pinAuthorPreviews(sheet) {
   const view = sheet.ownerDocument.defaultView, head = sheet.querySelector(".uos-sheet-head");
@@ -8643,13 +9288,14 @@ function pinAuthorPreviews(sheet) {
   const previews = sheet.querySelectorAll(".uos-preview-dock > .uos-studio-art,.uos-preview-dock > .uos-card-preview");
   function fit(node) {
     if (!node.offsetHeight) return;
-    const max = Math.max(70, Math.min(sheet.clientHeight * 0.34, sheet.clientHeight - head.offsetHeight - 180));
+    const side = node.closest(".sw-card-side") && view.innerWidth >= 980;
+    const max = Math.max(70, Math.min(sheet.clientHeight * (side ? 0.62 : 0.3), sheet.clientHeight - head.offsetHeight - 200));
     const scale = Math.min(1, max / node.offsetHeight);
     node.style.transform = "scale(" + scale + ")";
     node.parentElement.style.height = Math.ceil(node.offsetHeight * scale) + "px";
   }
   function resize() {
-    sheet.style.setProperty("--preview-top", head.offsetHeight + parseFloat(view.getComputedStyle(head).top) + "px");
+    sheet.style.setProperty("--preview-top", "0px");
     previews.forEach(fit);
   }
   const observer = new view.ResizeObserver((entries) => {
@@ -8665,39 +9311,20 @@ function pinAuthorPreviews(sheet) {
 function organizePageSettings({ el, page, studio, layout, header, design }) {
   const group = (id) => design.querySelector('[data-design-group="' + id + '"]');
   const art = group("art"), motion = group("motion"), colors2 = group("colors"), cards = group("cards");
-  const cover = el("section"), sections = [
-    ["cover", "封面与标题", "标题特效、背景图", cover],
-    ["colors", "配色与字体", "页面颜色、字体", colors2],
-    ["layout", "布局与卡片", "手机布局、尺寸", layout],
-    ["header", "页眉与动效", "标识、抽卡、动效", header]
-  ];
-  const menu = el("nav", "uos-page-menu");
-  menu.setAttribute("aria-label", "页面与外观分区");
-  function select(key) {
-    for (const [id, , , panel] of sections) {
-      panel.hidden = id !== key;
-      menu.querySelector('[data-page-part="' + id + '"]').setAttribute("aria-pressed", String(id === key));
-    }
-  }
+  const cover = el("section"), sections = { cover, colors: colors2, layout, header };
   studio.querySelector(".uos-preview-dock").after(art);
   for (const child of [...page.children]) if (!child.matches("h3")) cover.append(child);
   layout.append(cards);
   header.append(motion);
   colors2.open = cards.open = motion.open = true;
-  for (const [id, name2, caption, panel] of sections) {
-    const button = el("button");
-    button.type = "button";
-    button.dataset.pagePart = id;
-    button.append(el("strong", "", name2), el("small", "", caption));
-    button.onclick = () => select(id);
-    menu.append(button);
-    panel.dataset.pageSection = id;
+  for (const [key, panel] of Object.entries(sections)) {
+    panel.dataset.pageSection = key;
     panel.classList.add("uos-page-section");
     page.append(panel);
   }
-  page.querySelector("h3").after(menu);
-  select("cover");
-  return select;
+  return (key) => {
+    for (const [id, panel] of Object.entries(sections)) panel.hidden = id !== key;
+  };
 }
 var destinations = [
   ["页面标题与导语", "封面 标题 文案 简介", "page", "cover", ".uos-field"],
@@ -8712,85 +9339,78 @@ var destinations = [
   ["页眉显示", "看板娘 logo 红豆粉 大标题", "page", "header", ".uos-branding-options"],
   ["卡池与抽卡", "盲盒 抽卡", "page", "header", ".uos-blind-toggle"],
   ["前景动效", "花瓣 萤火虫 密度 速度", "page", "header", "[data-design-group=motion]"],
-  ["整页预览", "手机 电脑 实时预览", "page", "cover", ".uos-page-preview"],
+  ["整页预览", "手机 电脑 实时预览", "preview"],
   ["标题、简介与登场人物", "卡片标注 人物 开场白", "edit", "", ".uos-entry-info"],
   ["封面尺寸、图片与取景", "图片 上传封面 裁切 整图卡片 自定义高度", "edit", "", ".uos-cover-settings"],
   ["整图文字与排版", "配色 颜色 字体 字号 字重 衬底 透明度", "edit", "", ".uos-poster-style-settings"],
   ["分组与筛选标签", "分类 过滤 标签", "edit", "", ".uos-entry-tags"],
-  ["人物识别", "高级 世界书 识别 别名 排除", "edit", "", "details.uos-settings-group"],
+  ["标题与人物识别", "高级 世界书 识别 别名 排除", "people"],
   ["调整顺序", "排序 拖动 开场顺序", "order"],
-  ["故事图谱", "关系图 节点 连线", "map"],
+  ["故事图谱", "关系图 节点 连线 颜色 配色", "map"],
   ["世界书预设", "关联 条目", "worldbooks"],
   ["背景音乐与歌词", "音乐 bgm lrc 歌词", "bgm"],
   ["制卡检查", "检查 诊断", "diagnostics"],
   ["检查更新", "版本 自动更新", "updates"]
 ];
-function addSettingsFinder({ el, sheet, views, selectPage, hasEntries }) {
-  const area = el("div", "uos-settings-finder"), input = el("input"), results = el("div", "uos-find-results");
-  input.type = "search";
-  input.placeholder = "查找设置，如字号、透明度、抽卡";
-  input.setAttribute("aria-label", "查找设置");
-  input.autocomplete = "off";
-  area.append(input, results);
+function addSettingsFinder({ el, side, go, picker, rows, design }) {
+  const area = el("div", "uos-settings-finder"), { wrap, input } = searchBox(el, "查找设置，如字号、颜色", "查找设置");
+  const results = el("div", "uos-find-results");
+  area.append(wrap, results);
+  side.prepend(area);
   results.hidden = true;
-  const welcome = sheet.querySelector(":scope > .uos-mascot-note .uos-mascot-note-copy");
-  if (welcome) welcome.replaceChildren(area);
-  else sheet.querySelector(".uos-tabs").before(area);
   function clear() {
     input.value = "";
     results.replaceChildren();
     results.hidden = true;
+    side.removeAttribute("data-searching");
   }
-  function jump(view, part, selector) {
-    clear();
-    input.blur();
-    const tab = ["page", "edit", "map", "order"].includes(view) ? "openings" : view;
-    sheet.querySelector('[data-tab="' + tab + '"]').click();
-    if (tab === "openings") views.select(view);
-    if (part) selectPage(part);
-    const panel = sheet.querySelector('[data-tab-panel="' + tab + '"]');
-    const scope = view === "edit" && selector !== "details.uos-settings-group" ? panel.querySelector(".uos-settings-entry:not([hidden])") : panel;
-    const target = selector ? scope?.querySelector(selector) : view === "order" || view === "map" ? panel.querySelector(".uos-openings-settings > :not(nav):not([hidden])") : null;
-    const node = target || panel;
-    for (let p = node; p && p !== panel; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
-    const focus = node.tagName === "DETAILS" ? node.querySelector("summary") : node;
-    if (!focus.hasAttribute("tabindex") && !focus.matches("button,input,summary,select")) focus.tabIndex = -1;
-    focus.focus({ preventScroll: true });
-    const sticky = node.closest(".uos-settings-entry,.uos-studio")?.querySelector(".uos-preview-dock");
-    const top = sheet.querySelector(".uos-sheet-head").offsetHeight + (sticky?.offsetHeight || 0) + 16;
-    sheet.scrollTop += focus.getBoundingClientRect().top - sheet.getBoundingClientRect().top - top;
-    if (!sheet.ownerDocument.defaultView.matchMedia("(prefers-reduced-motion:reduce)").matches)
-      focus.animate?.([{ outline: "2px solid var(--accent)" }, { outline: "2px solid transparent" }], { duration: 1400 });
-  }
-  input.oninput = () => {
+  function find() {
     const words = input.value.toLowerCase().trim().split(/\s+/);
+    if (!words[0]) return clear();
     results.replaceChildren();
-    results.hidden = !words[0];
-    if (results.hidden) return;
+    results.hidden = false;
+    side.dataset.searching = "";
     for (const [title, tags, view, part, selector] of destinations) {
-      if (view === "edit" && !hasEntries && selector !== "details.uos-settings-group") continue;
-      const scope = view === "page" ? "页面与外观" : view === "edit" ? "编辑开场" : "作者设置";
-      if (!words.every((word) => (scope + title + " " + tags).toLowerCase().includes(word))) continue;
-      const button = el("button");
-      button.type = "button";
-      button.append(el("span", "", title), el("small", "", scope));
-      button.onclick = () => jump(view, part, selector);
-      results.append(button);
+      if (view === "edit" && !rows.length) continue;
+      const scope = view === "edit" ? "开场 " + String(picker.current + 1).padStart(2, "0") : part === "colors" ? "页面" : part === "cover" ? "页首" : view === "map" ? "图谱" : view === "page" ? "页面与外观" : "作者设置";
+      if (!words.every((word) => (scope + " " + title + " " + tags).toLowerCase().includes(word))) continue;
+      const name2 = view === "map" && /颜色|配色/.test(input.value) ? "节点与连线颜色" : title;
+      const b = action(el, name2, "", () => {
+        clear();
+        go(part || view, selector);
+      }, "sw-result");
+      b.append(el("small", "", scope), icon(el, "go"));
+      if (part === "colors" || selector === ".uos-cover-colors" || selector === ".uos-poster-style-settings") {
+        const dots = el("div", "sw-dots");
+        const keys2 = part === "colors" ? ["accent", "text", "surface"] : selector === ".uos-cover-colors" ? ["coverShade", "coverInk", "coverAccent"] : [];
+        const swatches = part === "colors" ? side.closest(".uos-sheet").querySelectorAll(".uos-color-line input") : keys2.length ? side.closest(".uos-sheet").querySelectorAll(".uos-cover-color input[type=color]") : rows[picker.current].querySelectorAll(".uos-poster-color-field input[type=color]:enabled");
+        for (const sw of swatches) {
+          const dot = el("i");
+          dot.style.backgroundColor = sw.value;
+          dots.append(dot);
+        }
+        const n = keys2.length ? keys2.filter((k) => design[k]).length : swatches.length;
+        dots.append(el("span", "", n ? n + " 项自定义" : "随主题"));
+        b.append(dots);
+      }
+      results.append(b);
     }
     if (!results.children.length) results.append(el("p", "uos-help", "没有找到，试试「配色」「封面」或「人物」。"));
-  };
-  input.onkeydown = (event) => {
-    if (event.isComposing) return;
-    if (event.key === "Escape" && input.value) {
-      event.stopPropagation();
-      event.preventDefault();
+  }
+  input.oninput = find;
+  input.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Escape" && input.value) {
+      e.preventDefault();
+      e.stopPropagation();
       clear();
     }
-    if (event.key === "Enter") {
-      event.preventDefault();
+    if (e.key === "Enter") {
+      e.preventDefault();
       results.querySelector("button")?.click();
     }
   };
+  return clear;
 }
 
 // src/worldbook-preset-editor.js
@@ -9872,27 +10492,6 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-settings-group h3,.uos-settings-entries h3{font-size:16px;margin:0 0 8px;color:var(--text)}
 .uos-settings-group>summary,.uos-settings-entry>summary{cursor:pointer;color:var(--accent);font-weight:650;line-height:1.6;overflow-wrap:anywhere}
 .uos-settings-group .uos-field{margin:14px 0}.uos-settings-group .uos-help{margin:8px 0}
-/* Settings are portaled into their own iframe, outside [data-settings-dialog]. */
-.uos-sheet:has(.uos-settings-finder)>.uos-mascot-note{margin:0 0 12px;padding:8px 10px;gap:8px}
-.uos-sheet:has(.uos-settings-finder)>.uos-mascot-note .uos-mascot-note-avatar{width:44px;height:42px}
-.uos-sheet>.uos-mascot-note .uos-mascot-note-copy{flex:1;min-width:0}
-.uos-settings-finder input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:14px system-ui;background:var(--bg);color:var(--text)}
-.uos-settings-finder input::placeholder{color:var(--muted)}
-.uos-find-results{max-height:34vh;overflow:auto;overscroll-behavior:contain;margin-top:5px}
-.uos-find-results button{display:flex;align-items:center;text-align:left;width:100%;min-height:44px;gap:6px;padding:6px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);font:inherit}
-.uos-find-results button:hover,.uos-find-results button:focus-visible{background:var(--bg)}
-.uos-find-results small{color:var(--muted);margin-left:auto;white-space:nowrap}
-.uos-sheet .uos-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-.uos-sheet .uos-tabs button{padding:7px 2px;white-space:normal;flex-direction:column;line-height:1.4;min-width:0}
-.uos-sheet .uos-tab-art{width:26px;height:26px}
-.uos-settings-views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.uos-settings-views button{min-width:0;min-height:44px;white-space:normal;padding:6px 4px!important}
-.uos-page-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
-.uos-page-menu button{display:grid;gap:3px;min-width:0;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:11px 12px;border-radius:11px;min-height:54px;line-height:1.4}
-.uos-page-menu strong{font-size:14px}
-.uos-page-menu small{font-size:12px;color:var(--muted)}
-.uos-page-menu button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 11%,var(--panel));border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
-.uos-page-menu button[aria-pressed=true] strong{color:var(--accent)}
 .uos-page-section{min-width:0}
 .uos-page-section>.uos-layout-field{margin:0 0 16px}
 .uos-page-section>.uos-blind-preference{padding:10px 0}
@@ -9916,19 +10515,14 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-palette-sample{display:grid;gap:3px;margin:8px 0;padding:13px;border:1px solid var(--line);border-left:5px solid var(--sample-accent);border-radius:var(--finish-corner);background:var(--sample-surface);color:var(--sample-text);font-size:13px}
 .uos-palette-sample strong{color:var(--sample-accent);font-size:17px}
 .uos-entry-tags .uos-field{margin:0}
-.uos-sheet :is(.uos-page-menu,.uos-settings-finder,[data-design-group]) :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media(min-width:660px){.uos-page-menu{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:480px){
- .uos-settings-views{grid-template-columns:repeat(2,minmax(0,1fr))}
- .uos-page-menu button{padding:9px 8px}
- .uos-sheet .uos-tabs button{font-size:12px}
- .uos-settings-finder input,.uos-openings-settings [data-design-group] select{font-size:16px}
+ .uos-openings-settings [data-design-group] select{font-size:16px}
  .uos-color-line{grid-template-columns:44px minmax(0,1fr) 78px;gap:2px 9px;padding:7px 0}
  .uos-color-line input{grid-row:1/3;grid-column:1}
  .uos-color-line :is(span,code){grid-column:2}
  .uos-color-line button{grid-column:3;grid-row:1/3}
 }
-.uos-settings-views button[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+
 .uos-openings-settings>.uos-settings-group{border:0;border-radius:0;background:transparent;padding:4px 0;margin:8px 0}
 .uos-openings-settings .uos-settings-entry{border:0;border-radius:0;background:transparent;margin:0;padding:0}
 .uos-openings-settings .uos-settings-entry>summary{display:none}
@@ -10809,7 +11403,7 @@ function buildAuthorHtml(config, greetingCount) {
 }
 
 // src/author-page-preview.js
-function renderAuthorPagePreview({ doc, model, host, groups }) {
+function renderAuthorPagePreview({ doc, model, host, groups: groups2 }) {
   const el = (tag, cls = "", text2) => {
     const node = doc.createElement(tag);
     if (cls) node.className = cls;
@@ -10867,7 +11461,7 @@ function renderAuthorPagePreview({ doc, model, host, groups }) {
   result.textContent = `${model.items.length} 个开场 · 点击卡片进入`;
   const grid = root.querySelector("[data-grid]");
   grid.replaceChildren();
-  groups.render(model.items, grid, (entry, target) => target.append(createAuthorOpeningCard({ el, entry, index: entry.id, body: entry.body, host })));
+  groups2.render(model.items, grid, (entry, target) => target.append(createAuthorOpeningCard({ el, entry, index: entry.id, body: entry.body, host })));
   if (!model.items.length) grid.append(createMascotNote(el, "search", "暂无开场，请先在角色卡中添加备用开场。", "uos-search-empty").element);
   const music = model.music || {};
   root.querySelector("[data-player]").hidden = !music.enabled;
@@ -10900,10 +11494,10 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     return node;
   };
   const element = el("details", "uos-page-preview"), summary = el("summary"), tools = el("div", "uos-page-preview-tools"), phone = el("button", "uos-icon", "手机 · 390px"), desktop = el("button", "uos-icon", "桌面 · 900px");
-  const icon2 = el("span", "uos-page-preview-icon", "▣"), copy = el("span", "uos-page-preview-copy"), action = el("span", "uos-page-preview-action", "展开预览");
-  icon2.setAttribute("aria-hidden", "true");
+  const icon3 = el("span", "uos-page-preview-icon", "▣"), copy = el("span", "uos-page-preview-copy"), action2 = el("span", "uos-page-preview-action", "展开预览");
+  icon3.setAttribute("aria-hidden", "true");
   copy.append(el("strong", "", "点击预览整个选择页"), el("small", "", "查看手机／电脑效果，修改后实时更新"));
-  summary.append(icon2, copy, action);
+  summary.append(icon3, copy, action2);
   phone.type = desktop.type = "button";
   tools.setAttribute("role", "group");
   tools.setAttribute("aria-label", "整页预览宽度");
@@ -10911,7 +11505,7 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
   const stage = el("div", "uos-page-preview-stage");
   element.append(summary, el("p", "uos-help", "编辑时自动同步；预览只用于查看，点击保存后写入角色卡。"), tools, stage);
   let clearDesign;
-  let width = 390, frame = null, background = null, groups = null, timer = null, observer = null, disposed = false, stopMascot = () => {
+  let width = 390, frame = null, background = null, groups2 = null, timer = null, observer = null, disposed = false, stopMascot = () => {
   };
   const controls = () => {
     phone.setAttribute("aria-pressed", String(width === 390));
@@ -10944,7 +11538,7 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     const root = previewDoc.querySelector("[data-uos]");
     root.inert = true;
     stopMascot = bindBrandImages(root);
-    groups = createOpeningGroupRenderer({ el: (tag, cls = "", text2) => {
+    groups2 = createOpeningGroupRenderer({ el: (tag, cls = "", text2) => {
       const node = previewDoc.createElement(tag);
       if (cls) node.className = cls;
       if (text2 != null) node.textContent = String(text2);
@@ -10967,7 +11561,7 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     clearDesign?.();
     const root = frame.contentDocument.querySelector("[data-uos]");
     clearDesign = applyDesign(root, model.design);
-    renderAuthorPagePreview({ doc: frame.contentDocument, model, host, groups });
+    renderAuthorPagePreview({ doc: frame.contentDocument, model, host, groups: groups2 });
     void background.setTheme(model.theme);
     fit();
   }
@@ -10977,7 +11571,7 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
   }
   const onToggle = () => {
     if (disposed) return;
-    action.textContent = element.open ? "收起预览" : "展开预览";
+    action2.textContent = element.open ? "收起预览" : "展开预览";
     if (element.open) refresh();
     else clearDesign?.();
   };
@@ -11011,6 +11605,258 @@ function createAuthorPagePreview({ doc, readModel, host, backgroundService, watc
     frame?.remove();
     element.remove();
   } };
+}
+
+// src/author-desk.js
+var groups = [
+  ["页面外观", ["cover", "封面与标题", "cover"], ["colors", "配色与字体", "palette"], ["layout", "布局与卡片", "grid"], ["header", "页眉与动效", "spark"]],
+  ["开场与剧情", ["edit", "编辑开场", "edit"], ["order", "调整顺序", "sort"], ["map", "故事图谱", "map"], ["people", "标题与人物识别", "person"]],
+  ["配套内容与工具", ["worldbooks", "世界书预设", "book"], ["bgm", "音乐与歌词", "music"], ["diagnostics", "制卡检查", "report"], ["updates", "插件更新", "update"]]
+];
+function organizeEntry(el, row) {
+  const dock = row.querySelector(".uos-preview-dock"), source = row.querySelector(".uos-source");
+  const grid = el("div", "sw-editor"), side = el("aside", "sw-card-side"), form = el("div", "sw-card-form");
+  const tabs = el("nav", "sw-segments sw-entry-tabs"), basic = el("div", "sw-basic");
+  const parts = [basic, ...[".uos-cover-settings", ".uos-poster-style-settings", ".uos-entry-tags"].map((s) => row.querySelector(s))];
+  const partsNames = ["基本信息", "封面取景", "文字排版", "分组标签"];
+  function choose(index) {
+    parts.forEach((node, i) => {
+      node.hidden = i !== index;
+      if (i > 0) node.open = i === index;
+      tabs.children[i].setAttribute("aria-pressed", String(i === index));
+    });
+  }
+  for (const child of [...row.children]) {
+    if (child === dock || child.matches("summary") || parts.includes(child)) continue;
+    if (child.matches(".uos-help")) child.remove();
+    else basic.append(child);
+  }
+  if (source) basic.append(source);
+  partsNames.forEach((name2, i) => tabs.append(action(el, name2, "", () => choose(i))));
+  const title = el("strong", "sw-caption", "实时预览");
+  title.prepend(icon(el, "pin"));
+  const adjust = action(el, "调整封面取景", "arrow", () => {
+    choose(1);
+    tabs.scrollIntoView({ block: "nearest" });
+  }, "sw-link");
+  side.append(title, dock, adjust);
+  form.append(tabs, ...parts);
+  grid.append(side, form);
+  row.append(grid);
+  choose(0);
+  return (selector) => {
+    const i = parts.findIndex((node) => node.matches(selector) || node.querySelector(selector));
+    choose(Math.max(0, i));
+  };
+}
+function openingMenu(el, list2, picker, rows, draft, main) {
+  if (!rows.length) return;
+  const tools = list2.querySelector(".uos-opening-picker"), chooser = tools.querySelector("label");
+  const menu = el("div", "sw-picker"), { wrap, input } = searchBox(el, "搜索编号、标题或人物", "查找开场");
+  const fingerprint = ({ image: image2, ...fields2 }) => JSON.stringify(fields2);
+  const initial = draft.entries.map((entry) => ({ image: entry.image, text: fingerprint(entry) }));
+  const options = el("div", "sw-options");
+  const pop = action(el, "", "", () => {
+    input.value = "";
+    toggle(menu.hidden);
+  }, "sw-pop");
+  pop.setAttribute("aria-label", "切换开场");
+  chooser.hidden = true;
+  tools.prepend(pop);
+  const heading = el("div", "sw-caption", "切换时保留草稿");
+  heading.append(action(el, "返回编辑", "back", () => toggle(false), "sw-link"));
+  menu.append(wrap, heading, options);
+  tools.after(menu);
+  function caption() {
+    const i = picker.current, entry = draft.entries[i];
+    pop.replaceChildren(el("b", "", String(i + 1).padStart(2, "0")), el("span", "", entry.title || "未命名开场"), icon(el, "down"));
+  }
+  function render() {
+    const term = input.value.trim().toLowerCase();
+    options.replaceChildren();
+    rows.forEach((row, i) => {
+      const entry = draft.entries[i], num = String(i + 1).padStart(2, "0");
+      if (term && ![num, entry.title, entry.names].join(" ").toLowerCase().includes(term)) return;
+      const b = action(el, "", "", () => {
+        picker.pick(i);
+        main.scrollTop = 0;
+      }, "sw-pick");
+      b.setAttribute("aria-pressed", String(picker.current === i));
+      const thumb = el("span", "sw-thumb"), copy = el("span", "sw-copy");
+      const cover = row.querySelector(".uos-card-preview .uos-cover");
+      thumb.style.backgroundImage = cover.style.backgroundImage || "var(--uos-default-cover-1)";
+      thumb.style.backgroundPosition = cover.style.backgroundPosition || "center";
+      copy.append(el("strong", "", entry.title || "未命名开场"), el("small", "", entry.names || "未指定人物"));
+      b.append(el("small", "", num), thumb, copy);
+      if (initial[i].image !== entry.image || initial[i].text !== fingerprint(entry)) b.append(el("small", "sw-badge", "已修改"));
+      b.append(icon(el, picker.current === i ? "check" : "go"));
+      options.append(b);
+    });
+    if (!options.children.length) options.append(el("p", "uos-help", "没有匹配的开场"));
+  }
+  function toggle(open) {
+    menu.hidden = !open;
+    list2.dataset.picking = String(open);
+    pop.setAttribute("aria-expanded", String(open));
+    if (open) {
+      render();
+      input.focus();
+    } else pop.focus({ preventScroll: true });
+  }
+  input.oninput = render;
+  menu.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      toggle(false);
+    }
+  };
+  menu.hidden = true;
+  caption();
+  picker.onRefresh(() => {
+    caption();
+    if (!menu.hidden) toggle(false);
+  });
+  return () => {
+    if (!menu.hidden) toggle(false);
+  };
+}
+function createAuthorDesk({ el, sheet, views, selectPage, rows, list: list2, picker, draft, preview, recognition, dirty }) {
+  const doc = sheet.ownerDocument, view = doc.defaultView;
+  const style = el("style", "", SETTINGS_CSS);
+  doc.head.append(style);
+  sheet.classList.add("sw-work", "sw-author");
+  paintSettings(sheet, sheet.dataset.theme);
+  const nav = el("nav", "sw-nav"), main = el("div", "sw-main"), title = el("h3", "sw-title");
+  const head = sheet.querySelector(".uos-sheet-head"), heading = head.querySelector("h2");
+  const close = head.querySelector("[data-close]"), save = sheet.querySelector(".uos-settings-savebar");
+  const panels = [...sheet.querySelectorAll("[data-tab-panel]")], tabs = sheet.querySelector(".uos-tabs");
+  const back = action(el, "", "back", () => go("home"), "sw-back");
+  back.setAttribute("aria-label", "返回设置目录");
+  head.prepend(back);
+  close.setAttribute("aria-label", "关闭");
+  close.replaceChildren(icon(el, "close"));
+  const card = el("span", "sw-doc-title", draft.title), theme = THEMES.find(([id]) => id === sheet.dataset.theme)?.[1];
+  heading.after(card);
+  const pages = /* @__PURE__ */ new Map(), buttons = /* @__PURE__ */ new Map();
+  const hero = banner(el, () => go("preview"));
+  nav.append(hero);
+  nav.setAttribute("aria-label", "作者设置目录");
+  const sample = sheet.querySelector(".uos-palette-sample"), mini = el("div", "sw-mini");
+  const art = el("div", "sw-mini-art"), sampleTitle = el("strong"), description = el("span"), names = el("span", "sw-cast");
+  sample.replaceChildren(art, sampleTitle, description, names);
+  const full = action(el, "整页预览", "eye", () => go("preview"), "sw-link");
+  const sampleHead = el("div", "sw-caption", "实时预览");
+  sampleHead.append(full);
+  sample.before(mini);
+  mini.append(sampleHead, sample);
+  const colors2 = sheet.querySelector("[data-design-group=colors]");
+  colors2.append(action(el, "封面配色单独设置", "cover", () => go("cover", ".uos-cover-colors"), "sw-link"));
+  for (const [i, [group, ...items]] of groups.entries()) {
+    const label2 = el("h4", "sw-caption", group), block = el("div", "sw-group sw-group-" + i);
+    if (i === 0) label2.append(el("span", "", theme));
+    for (const [key, name2, symbol] of items) {
+      pages.set(key, name2);
+      const b = action(el, name2, symbol, () => go(key), "sw-row");
+      buttons.set(key, b);
+      if (!i) b.dataset.pagePart = key;
+      b.dataset.route = key;
+      b.setAttribute("aria-label", name2);
+      if (key === "edit") b.append(el("small", "", rows.length + " 条"));
+      b.append(icon(el, "go"));
+      block.append(b);
+    }
+    nav.append(label2, block);
+  }
+  pages.set("preview", "整页预览");
+  const editTabs = rows.map((row) => organizeEntry(el, row)), dismiss = openingMenu(el, list2, picker, rows, draft, main);
+  const previewButton = action(el, "整页预览", "eye", () => go("preview"), "sw-preview-button");
+  const state = el("span", "sw-state");
+  save.prepend(state, previewButton);
+  const message = save.querySelector("[data-save-state]");
+  message.textContent = "";
+  main.append(title, ...panels);
+  save.before(nav, main);
+  const clear = addSettingsFinder({ el, side: nav, go, picker, rows, design: draft.design });
+  const media = view.matchMedia("(min-width:880px)");
+  let current = "", last = rows.length ? "edit" : "cover", timer;
+  function refresh() {
+    card.textContent = draft.title;
+    setBanner(hero, sheet.dataset.theme, "整页预览   /   " + rows.length + " 个开场", draft.title || "选择故事的起点");
+    const changed = dirty();
+    state.textContent = changed ? "有未保存的修改" : "已同步";
+    state.dataset.dirty = String(changed);
+    const entry = draft.entries[picker.current];
+    sampleTitle.textContent = entry?.title || "开场标题";
+    description.textContent = entry?.description || "开场简介与文字效果";
+    names.textContent = entry?.names ? "登场人物 · " + entry.names : "页面强调色示例";
+    art.style.backgroundImage = rows[picker.current]?.querySelector(".uos-card-preview .uos-cover")?.style.backgroundImage || "var(--sw-image)";
+    art.style.setProperty("--sw-image", hero.style.getPropertyValue("--sw-image"));
+  }
+  function schedule(e) {
+    if (e.target.closest(".uos-settings-finder,.sw-picker")) return;
+    view.clearTimeout(timer);
+    timer = view.setTimeout(refresh, 140);
+  }
+  const events = ["input", "change", "click"];
+  for (const name2 of events) sheet.addEventListener(name2, schedule);
+  function go(key, selector) {
+    clear();
+    dismiss?.();
+    if (key === "home" && media.matches) key = last;
+    if (key !== "home") last = key;
+    current = key;
+    sheet.dataset.route = key;
+    const name2 = pages.get(key) || "作者设置";
+    heading.textContent = media.matches ? "作者设置" : name2;
+    title.textContent = name2;
+    buttons.forEach((b, id) => b.setAttribute("aria-pressed", String(key === id)));
+    if (key === "home") {
+      nav.scrollTop = 0;
+      refresh();
+      return;
+    }
+    const part = ["cover", "colors", "layout", "header"].includes(key);
+    const tab = ["worldbooks", "bgm", "diagnostics", "updates"].includes(key) ? key : "openings";
+    tabs.querySelector('[data-tab="' + tab + '"]').click();
+    if (tab === "openings") views.select(part ? "page" : key);
+    if (part) selectPage(key);
+    if (key === "people") recognition.open = true;
+    if (key === "preview") {
+      preview.open = true;
+      refresh();
+    } else if (preview.open) preview.open = false;
+    if (key === "colors") refresh();
+    main.scrollTop = 0;
+    if (!selector) return;
+    if (key === "edit") editTabs[picker.current]?.(selector);
+    const scope = key === "edit" ? rows[picker.current] : main;
+    const target = scope?.querySelector(selector);
+    if (!target) return;
+    for (let node = target; node && node !== main; node = node.parentElement) if (node.tagName === "DETAILS") node.open = true;
+    view.requestAnimationFrame(() => {
+      if (key !== current || !sheet.isConnected || !target.offsetHeight) return;
+      const pinned = target.closest(".uos-studio,.uos-settings-entry")?.querySelector(".uos-preview-dock");
+      const offset = pinned && (!pinned.closest(".sw-card-side") || view.innerWidth < 980) ? pinned.offsetHeight : 0;
+      main.scrollTop += target.getBoundingClientRect().top - main.getBoundingClientRect().top - offset - 55;
+      if (!view.matchMedia("(prefers-reduced-motion:reduce)").matches)
+        target.animate?.([{ outline: "2px solid var(--sw-key)" }, { outline: "2px solid transparent" }], { duration: 1400 });
+    });
+  }
+  const resize = () => go(current);
+  media.addEventListener("change", resize);
+  go(media.matches ? last : "home");
+  refresh();
+  const unpin = pinAuthorPreviews(sheet);
+  return () => {
+    view.clearTimeout(timer);
+    unpin();
+    media.removeEventListener("change", resize);
+    for (const name2 of events) sheet.removeEventListener(name2, schedule);
+    save.before(...panels);
+    [nav, main, card, back, state, previewButton, style].forEach((n) => n.remove());
+    sheet.classList.remove("sw-work", "sw-author");
+    heading.textContent = "作者设置";
+  };
 }
 
 // src/cover-settings.js
@@ -11292,7 +12138,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     themePreviewControllers.forEach((controller) => controller.close());
     themePreviewControllers = [];
   }
-  let unpinPreviews, mediaPlayer, settingsFields, worldbookEditor, openingPreview, pagePreview, favoriteUI, blindBox, generator, peopleEditor, moduleHelp;
+  let disposeDesk, mediaPlayer, settingsFields, worldbookEditor, openingPreview, pagePreview, favoriteUI, blindBox, generator, peopleEditor, moduleHelp;
   let disposed = false, activePopup = null, cancelSettingsPrompt = () => {
   }, cancelPresetDelete = () => {
   };
@@ -11820,9 +12666,9 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     frame.setAttribute("data-uos-frame", "");
     const kind = selector.includes("theme") ? "theme" : "settings";
     const viewport = hostDoc.defaultView;
-    const width = Math.min(kind === "theme" ? 460 : 780, Math.max(260, viewport.innerWidth - 24));
-    const height = Math.min(kind === "theme" ? 520 : 740, Math.max(260, viewport.innerHeight - 24));
-    frame.style.cssText = `position:fixed!important;left:${Math.max(12, (viewport.innerWidth - width) / 2)}px!important;top:${Math.max(12, (viewport.innerHeight - height) / 2)}px!important;width:${width}px!important;height:${height}px!important;border:0!important;margin:0!important;padding:0!important;z-index:99990!important;background:transparent!important;border-radius:16px!important;clip-path:inset(0 round 16px)!important;color-scheme:normal!important;display:block!important;pointer-events:auto!important`;
+    const width = Math.min(kind === "theme" ? 460 : 1160, Math.max(260, viewport.innerWidth - 24));
+    const height = Math.min(kind === "theme" ? 520 : 840, Math.max(260, viewport.innerHeight - 24));
+    frame.style.cssText = `position:fixed!important;left:${Math.max(12, (viewport.innerWidth - width) / 2)}px!important;top:${Math.max(12, (viewport.innerHeight - height) / 2)}px!important;width:${width}px!important;height:${height}px!important;max-width:calc(100vw - 12px)!important;max-height:calc(100dvh - 12px)!important;border:0!important;margin:0!important;padding:0!important;z-index:99990!important;background:transparent!important;border-radius:16px!important;clip-path:inset(0 round 16px)!important;color-scheme:normal!important;display:block!important;pointer-events:auto!important`;
     try {
       (hostDoc.body || hostDoc.documentElement).append(frame);
       const frameDoc = frame.contentDocument;
@@ -11865,8 +12711,8 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
             orderEditor?.dispose();
             orderEditor = null;
             draftOpeningOrder = null;
-            unpinPreviews?.();
-            unpinPreviews = null;
+            disposeDesk?.();
+            disposeDesk = null;
             pagePreview?.dispose();
             pagePreview = null;
             const hadDraft = Boolean(draft);
@@ -12086,9 +12932,9 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       swatch.dataset.theme = id;
       swatch.setAttribute("aria-hidden", "true");
       swatch.append(el("span", "uos-theme-swatch-cover", "01"), el("span", "uos-theme-swatch-lines", "Aa · 故事开场"));
-      const icon2 = el("span", "uos-theme-swatch-art");
-      icon2.dataset.theme = id;
-      swatch.append(icon2);
+      const icon3 = el("span", "uos-theme-swatch-art");
+      icon3.dataset.theme = id;
+      swatch.append(icon3);
       const preview = createThemeBackgroundController(swatch, "--uos-theme-preview-bg", doc.defaultView, { service: backgroundService });
       themePreviewControllers.push(preview);
       void preview.setTheme(id);
@@ -12149,7 +12995,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       const panel = dlg.querySelector(`[data-tab-panel="${tab}"]`);
       if (panel && !panel.querySelector(`[data-module-help-heading="${topic}"]`)) moduleHelp.heading(panel, topic, title);
     }
-    unpinPreviews?.();
+    disposeDesk?.();
     draft || (draft = normalize2(config));
     pagePreview?.dispose();
     orderEditor?.dispose();
@@ -12432,9 +13278,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     } });
     const selectPage = organizePageSettings({ el, page: pageFields, studio: studio.element, layout, header, design });
     fields2.append(graph);
-    const views = createSettingsViews({ el, fields: fields2, views: [{ id: "page", label: "页面与外观", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2, recognition] }, { id: "map", label: "故事图谱", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
-    addSettingsFinder({ el, sheet: dlg, views, selectPage, hasEntries: editorRows.length > 0 });
-    unpinPreviews = pinAuthorPreviews(dlg);
+    const views = createSettingsViews({ el, fields: fields2, views: [{ id: "page", label: "页面与外观", nodes: [pageFields] }, { id: "preview", nodes: [pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2] }, { id: "people", nodes: [recognition] }, { id: "map", label: "故事图谱", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
     renderMusicSettings({
       root: dlg,
       settings: draft,
@@ -12456,6 +13300,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       dlg.querySelectorAll("[data-tab-panel]").forEach((panel) => panel.hidden = panel.dataset.tabPanel !== button.dataset.tab);
     });
     settingsDraftBaseline = JSON.stringify(normalize2({ ...draft, theme: displayTheme }));
+    disposeDesk = createAuthorDesk({ el, sheet: dlg, views, selectPage, rows: editorRows, list: list2, picker: openingPicker, draft, preview: pagePreview.element, recognition, dirty: hasUnsavedSettings });
     saveSettingsToCard = async ({ closeOnSuccess = true, commitPresetDraft = false } = {}) => {
       if (settingsSaving || disposed || !draft) return false;
       if (pendingSettingsTasks > 0 || graph.isUploading()) {
@@ -12804,9 +13649,9 @@ function createAuthorMenu({ doc, host, helper, getContext, authorHtml: authorHtm
       item.setAttribute("role", "button");
       item.tabIndex = 0;
       item.style.cursor = "pointer";
-      const icon2 = el("i");
-      icon2.className = "fa-lg fa-solid fa-book-open";
-      item.append(icon2, el("span", "开场白选择器入口"));
+      const icon3 = el("i");
+      icon3.className = "fa-lg fa-solid fa-book-open";
+      item.append(icon3, el("span", "开场白选择器入口"));
       item.onclick = open;
       item.onkeydown = (event) => {
         if (event.key === "Enter" || event.key === " ") {
