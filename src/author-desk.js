@@ -58,7 +58,7 @@ function openingMenu(el,list,picker,rows,draft,main){
     rows.forEach((row,i)=>{
       const entry=draft.entries[i],num=String(i+1).padStart(2,'0');
       if(term&&![num,entry.title,entry.names].join(' ').toLowerCase().includes(term))return;
-      const b=action(el,'','',()=>{picker.pick(i);toggle(false);main.scrollTop=0},'sw-pick');
+      const b=action(el,'','',()=>{picker.pick(i);main.scrollTop=0},'sw-pick');
       b.setAttribute('aria-pressed',String(picker.current===i));
       const thumb=el('span','sw-thumb'),copy=el('span','sw-copy');
       const cover=row.querySelector('.uos-card-preview .uos-cover');
@@ -78,9 +78,7 @@ function openingMenu(el,list,picker,rows,draft,main){
   input.oninput=render;
   menu.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();toggle(false)}};
   menu.hidden=true;caption();
-  const refresh=picker.refresh;
-  picker.refresh=()=>{refresh();caption()};
-  for(const b of tools.querySelectorAll('button:not(.sw-pop)'))b.addEventListener('click',()=>{caption();if(!menu.hidden)toggle(false)});
+  picker.onRefresh(()=>{caption();if(!menu.hidden)toggle(false)});
   return ()=>{if(!menu.hidden)toggle(false)};
 }
 
