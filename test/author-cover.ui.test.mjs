@@ -127,6 +127,14 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     sheet.style.setProperty('width',Math.min(w-24,780)+'px','important');
     const panel=sheet.contentDocument;
     panel.querySelector('.uos-settings-views button').click();
+    const titleSwitch=panel.querySelector('.uos-branding-options input[aria-label*="大标题"]');
+    const centerY=s=>rect(s).top+rect(s).height/2;
+    titleSwitch.click();
+    check(!rect('.uos-cover-id .uos-brand-copy').height&&rect('[data-card-name]').height>0,'hide brand title '+w);
+    check(Math.abs(centerY('[data-card-name]')-centerY('.uos-cover-id .uos-brand-avatar'))<1,'center name beside mascot '+w);
+    check(Math.abs(centerY('[data-card-name]')-centerY('.uos-cover-bar .uos-actions'))<1,'center name beside actions '+w);
+    titleSwitch.click();
+    check(rect('[data-card-name]').bottom<=rect('.uos-cover-id .uos-brand-copy').top&&rect('.uos-cover-id .uos-brand-copy').height>0,'restore two lines '+w);
     const wide=panel.querySelector('[data-phone=wide]'),two=panel.querySelector('[data-phone=two]');
     check(two.getAttribute('aria-pressed')==='true','default layout '+w);
     wide.click();
