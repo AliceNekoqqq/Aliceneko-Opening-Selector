@@ -121,10 +121,14 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
       check(Math.abs(rect('h1').top-oldHeight-delta)<1&&Math.abs(rect('[data-subtitle]').top-introTop-delta)<1,'copy offset '+w);
     }
     root.style.removeProperty('--uos-cover-reveal');
-    find('[data-settings-button]').click();
-    const sheet=document.querySelector('iframe[data-uos-frame]');
+    // Size the host BEFORE mounting: this determines the initial route in the popup.
+    const viewport=document.createElement('iframe');
+    viewport.width=w;viewport.height=900;document.body.append(viewport);
+    root.__uosHostDocument=viewport.contentDocument;
+    find('[data-settings-button]').onclick();
+    const sheet=viewport.contentDocument.querySelector('iframe[data-uos-frame]');
     check(sheet,'settings popup '+w);
-    sheet.style.setProperty('width',Math.min(w-24,1160)+'px','important');
+    check(sheet.offsetWidth<=w,'popup width '+w);
     const panel=sheet.contentDocument;
     function checkPinned(selector){
       const dock=panel.querySelector(selector),scroll=panel.querySelector('.sw-main');
@@ -132,12 +136,12 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
       scroll.scrollTop+=dock.getBoundingClientRect().top-scroll.getBoundingClientRect().top+20;
       const first=dock.getBoundingClientRect().top,start=scroll.scrollTop;
       scroll.scrollTop+=80;
-      check(scroll.scrollTop>start+50&&Math.abs(dock.getBoundingClientRect().top-first)<1&&first>=0,'pinned '+selector+' '+w);
+      check(scroll.scrollTop>start+50&&Math.abs(dock.getBoundingClientRect().top-first)<1&&first>=0,'pinned '+selector+' '+w+' '+[start,scroll.scrollTop,first,dock.getBoundingClientRect().top,scroll.clientHeight,scroll.scrollHeight]);
       scroll.scrollTop=0;
     }
     const desk=panel.querySelector('.sw-author'),route=id=>panel.querySelector('button[data-route="'+id+'"]').click();
     const desktop=panel.defaultView.innerWidth>=880;
-    check(desk?.dataset.route===(desktop?'edit':'home'),'settings directory '+w);
+    check(desk?.dataset.route===(desktop?'edit':'home'),'settings directory '+w+' '+desk?.dataset.route+' '+panel.defaultView.innerWidth);
     if(!desktop)route('edit');
     const pop=panel.querySelector('.sw-pop');pop.click();
     const filter=panel.querySelector('.sw-picker input');
@@ -212,7 +216,7 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     command('偏下');command('恢复默认');
     check(inside('.uos-studio-range').value==='100'&&!preview.querySelector('.uos-title-ink'),'restore default '+w);
     check(find('[data-title]').textContent===model.title,'draft isolation '+w);
-    root.__uosDispose();
+    root.__uosDispose();viewport.remove();
     model.storyMap=null;model.title='<img src=x>测试标题'.repeat(8);
     model.subtitle='长导语'.repeat(85);model.design={mobileLayout:'wide',coverReveal:10,titleEffects:[['arc','spark','tint','glow','gradient','outline']],mastheadOpacity:35,text:'#030303',accent:'#111111'};
     card.data.alternate_greetings=[];
