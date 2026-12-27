@@ -133,7 +133,9 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     function checkPinned(selector){
       const dock=panel.querySelector(selector),scroll=panel.querySelector('.sw-main');
       check(dock?.offsetHeight>0,'visible preview '+selector+' '+w);
-      scroll.scrollTop+=dock.getBoundingClientRect().top-scroll.getBoundingClientRect().top+20;
+      // On desktop the sticky element includes a caption above the image.
+      const anchor=dock.closest('.sw-card-side')||dock;
+      scroll.scrollTop+=anchor.getBoundingClientRect().top-scroll.getBoundingClientRect().top+10;
       const first=dock.getBoundingClientRect().top,start=scroll.scrollTop;
       scroll.scrollTop+=80;
       check(scroll.scrollTop>start+50&&Math.abs(dock.getBoundingClientRect().top-first)<1&&first>=0,'pinned '+selector+' '+w+' '+[start,scroll.scrollTop,first,dock.getBoundingClientRect().top,scroll.clientHeight,scroll.scrollHeight]);
