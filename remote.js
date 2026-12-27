@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.14" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.15" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -1293,6 +1293,272 @@ function mapEntry({ el, className = "", map, items, preview, presentation = "tog
   return wrap;
 }
 
+// src/theme-finishes.js
+var finishes = {
+  archive: ["#30251e", "#fff2d8", "#ecbd7c", "#2e2119", "#f4cf93", 4, "№", "serif"],
+  neon: ["#11132e", "#f2f6ff", "#82f4ff", "#171437", "#efadff", 6, "//", "sans"],
+  paper: ["#f7f2e7", "#312c27", "#873926", "#302e2a", "#efd6ae", 3, "墨", "serif"],
+  noir: ["#111111", "#f7f4eb", "#f1eee3", "#101010", "#f5f2ea", 2, "◆", "serif"],
+  meadow: ["#172e24", "#f4fae9", "#cde99c", "#1a342a", "#e0f9a6", 19, "❧", "serif"],
+  ancient: ["#102e2b", "#fff5df", "#f4ce8a", "#0c302d", "#f5d095", 4, "序", "serif"],
+  starmap: ["#0b1b33", "#eef7ff", "#97dbff", "#10203a", "#b8e5ff", 8, "✧", "mono"],
+  rose: ["#38141f", "#fff1e7", "#f4b7aa", "#37101b", "#ffd1a2", 18, "❦", "serif"],
+  wasteland: ["#181b1c", "#fff9e9", "#ffc54d", "#151817", "#ffc54d", 1, "///", "sans"],
+  deepsea: ["#052532", "#eafcff", "#70efed", "#022735", "#88f2f6", 18, "≈", "sans"],
+  amber: ["#392217", "#fff5db", "#ffcc74", "#392014", "#ffdb97", 10, "☼", "serif"],
+  theatre: ["#24152f", "#fff6f1", "#f7d79d", "#2a142c", "#ffe1b1", 12, "✦", "serif"],
+  lasttrain: ["#142331", "#f1f5f9", "#ffcf8a", "#16232e", "#ffc57c", 5, "»", "mono"],
+  aurora: ["#11243a", "#effffb", "#94f8d6", "#13243a", "#b2ffe4", 20, "✴", "sans"],
+  glasshouse: ["#16312c", "#effff4", "#b8ebce", "#132f29", "#cef6d9", 14, "❀", "serif"],
+  japan: ["#381d1e", "#fff5e6", "#ffb99c", "#371c1b", "#ffd6a6", 6, "❖", "serif"],
+  school: ["#f3f7ff", "#203960", "#a62b57", "#172c54", "#ffcedd", 15, "✿", "serif"]
+};
+var fonts = {
+  serif: '"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif',
+  sans: 'system-ui,"Noto Sans SC",sans-serif',
+  mono: 'ui-monospace,"SFMono-Regular","Noto Sans SC",monospace'
+};
+function themeFinish(id) {
+  const [shade, ink, accent, poster, foil, radius, mark, type] = finishes[id] || finishes.archive;
+  const light = id === "school" || id === "paper";
+  return {
+    shade,
+    ink,
+    accent,
+    poster,
+    foil,
+    radius,
+    mark,
+    font: fonts[type],
+    light,
+    field: id === "ancient" ? "#fffaf0" : light ? "#ffffff" : poster,
+    fieldInk: id === "ancient" ? "#153b34" : ink,
+    fieldAccent: id === "ancient" ? "#913a2d" : accent
+  };
+}
+function applyDialogFinish(dialog, computed) {
+  const t = themeFinish(dialog.dataset.theme);
+  dialog.style.setProperty("--finish-radius", computed.getPropertyValue("--finish-radius") || t.radius + "px");
+  dialog.style.setProperty("--finish-font", computed.getPropertyValue("--finish-face") || t.font);
+  if (computed.getPropertyValue("--field-scheme") === "light" && dialog.dataset.theme === "ancient") {
+    dialog.style.setProperty("color-scheme", "light");
+  }
+}
+var FINISH_CSS = THEME_IDS.map((id) => {
+  const t = themeFinish(id);
+  return `:is(.uos,.uos-sheet,.uos-user-panel)[data-theme="${id}"]{
+    --shade:${t.shade};--cover-ink:${t.ink};--cover-base:${t.accent};
+    --photo-base:${t.poster};--photo-accent:${t.foil};
+    --finish-radius:${t.radius}px;--finish-mark:"${t.mark}";--finish-font:${t.font};
+    --field-bg:${t.field};--field-ink:${t.fieldInk};--field-accent:${t.fieldAccent};
+    --field-scheme:${t.light || id === "ancient" ? "light" : "dark"};
+    --focus-fill:${id === "school" ? "#396ab0" : t.accent};
+    --focus-ink:${id === "school" ? "#ffffff" : t.shade};
+    --cover-shadow:${t.light ? "#ffffffb8" : "#0009"};
+  }`;
+}).join("\n") + `
+:is(.uos,.uos-sheet,.uos-user-panel)[data-theme]{
+  --finish-emphasis:var(--uos-cover-custom,var(--cover-base));
+  --finish-face:var(--uos-font-custom,var(--finish-font));
+  --finish-corner:var(--uos-radius-custom,var(--finish-radius));
+  --photo-detail:var(--uos-cover-custom,var(--photo-accent));
+  --field-line:color-mix(in srgb,var(--field-ink) 23%,var(--field-bg));
+}
+/* Number plates work on both uploaded art and default covers. */
+:is(.uos,.uos-sheet)[data-theme] :is(.uos-card-shell,.uos-card-preview) .uos-cover.has-image .uos-number{
+  background:var(--plate-bg,var(--photo-base));color:var(--plate-ink,var(--photo-accent));
+  font-family:var(--finish-face);border-radius:min(9px,var(--finish-radius));
+  border:1px solid color-mix(in srgb,currentColor 32%,transparent);
+}
+.uos[data-theme] .uos-card-shell.uos-poster-shell{border-radius:var(--finish-corner)}
+.uos[data-theme] .uos-cover-id{color:white;text-shadow:0 1px 4px #000,0 0 12px #000a}
+.uos[data-theme] .uos-cover-bar{background:linear-gradient(#0004,transparent)}
+.uos[data-theme] .uos-opening-count b{font-family:var(--finish-face)}
+.uos[data-theme] .uos-results{display:flex;align-items:center;gap:12px}
+.uos[data-theme] .uos-results:not(:empty)::after{
+  content:"";height:1px;flex:1;background:var(--line);pointer-events:none;
+}
+.uos[data-theme] .uos-blind-trigger .uos-blind-trigger-title{font-family:var(--finish-face)!important}
+:is(.uos,.uos-sheet)[data-theme] [data-auto-title=true] .uos-title-run[data-fx~=spark]::after{content:var(--auto-mark,"✦")}
+/* Only automatic accents change shape. Explicit arcs and stars stay literal. */
+:is(.uos,.uos-sheet):is([data-theme=noir],[data-theme=wasteland],[data-theme=neon],[data-theme=lasttrain],[data-theme=archive]) [data-auto-title=true] .uos-title-run[data-fx~=arc]{
+ background:linear-gradient(currentColor,currentColor) left bottom/100% .035em no-repeat;
+}
+[data-theme=archive]:is(.uos,.uos-sheet){--auto-mark:"";--plate-bg:#e2c58e;--plate-ink:#392311}
+.uos[data-theme=archive] .uos-card-shell{border-style:dashed}
+.uos[data-theme=archive] .uos-kicker{border-left:3px double currentColor;padding-left:10px}
+.uos[data-theme=neon] .uos-kicker,.uos[data-theme=neon] .uos-opening-count b{filter:drop-shadow(0 0 5px #34d8ff80)}
+.uos[data-theme=neon] .uos-poster-shell{border-color:#766bb8;box-shadow:0 0 12px #756df32b}
+:is(.uos,.uos-sheet)[data-theme=paper]{--auto-mark:"";--plate-bg:#f6ecd7;--plate-ink:#792f22}
+.uos[data-theme=paper] .uos-masthead .uos-kicker:before,.uos[data-theme=ancient] .uos-masthead .uos-kicker:before{
+ width:23px;line-height:23px;text-align:center;font:600 15px/23px var(--finish-font);background:#963325;color:#ffedce;border-radius:2px;
+}
+:is(.uos,.uos-sheet)[data-theme=noir]{--auto-mark:"";--sprockets:repeating-linear-gradient(90deg,#eae7de 0 7px,transparent 7px 14px)}
+.uos[data-theme=noir] .uos-masthead-copy{text-align:center}
+.uos[data-theme=noir] .uos-intro{margin-inline:auto}
+.uos[data-theme=noir] .uos-masthead .uos-kicker{justify-content:center}
+.uos[data-theme=noir] .uos-masthead .uos-kicker:before,.uos[data-theme=noir] .uos-masthead .uos-kicker:after{
+ content:"";display:block;flex:1;height:1px;background:linear-gradient(currentColor,currentColor);opacity:.6;
+}
+.uos[data-theme=noir] .uos-results:not(:empty)::after{height:4px;background:var(--sprockets);opacity:.64}
+:is(.uos,.uos-sheet)[data-theme=noir] [data-cover-style=poster]>.uos-cover:after{
+ content:"";position:absolute;inset:0 0 auto;height:11px;background:#111 var(--sprockets) 3px center/100% 4px no-repeat;pointer-events:none;
+}
+:is(.uos,.uos-sheet)[data-theme=noir] .uos-cover.has-image .uos-number{margin-top:7px}
+:is(.uos,.uos-sheet)[data-theme=meadow]{--auto-mark:"❧"}
+.uos[data-theme=meadow] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,24px 5px 24px 5px)}
+:is(.uos,.uos-sheet)[data-theme=ancient]{--auto-mark:"";--plate-bg:#903323;--plate-ink:#fff0cc}
+.uos[data-theme=ancient]{--bg:#f4efdf;--panel:#fffaf0;--surface:#fff9ed;--line:#c5b791;--text:#183932;--muted:#495d51;--accent:#913a2d;color-scheme:light}
+.uos[data-theme=ancient] .uos-masthead::after{background:linear-gradient(var(--shade),var(--bg) 78%,transparent)}
+.uos[data-theme=ancient] .uos-masthead{border-bottom:2px solid #cbab70}
+:is(.uos,.uos-sheet)[data-theme=ancient] .uos-cover.has-image .uos-number{
+ align-self:flex-start;padding-bottom:12px;clip-path:polygon(0 0,100% 0,100% 100%,50% 83%,0 100%);
+}
+.uos[data-theme=ancient] .uos-poster-shell .uos-card-actions{background:var(--photo-base);padding-top:5px}
+.uos[data-theme=ancient] .uos-poster-shell .uos-card-actions :is(.uos-card-preview-button,.uos-opening-favorite:not([aria-pressed=true])){
+ border-color:#bda466!important;background:#1b413e!important;color:#f5d095!important;
+}
+:is(.uos,.uos-sheet)[data-theme=starmap]{--auto-mark:"✧"}
+.uos[data-theme=starmap] .uos-masthead .uos-kicker:before{background:radial-gradient(circle,currentColor 1px,transparent 2px) right center/7px 6px repeat-x}
+.uos[data-theme=starmap] .uos-poster-shell{outline:1px solid #7dd7ff55;outline-offset:-4px}
+:is(.uos,.uos-sheet)[data-theme=rose]{--auto-mark:"❦";--plate-bg:#581927;--plate-ink:#f7d5bf}
+.uos[data-theme=rose] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,28px 28px 6px 6px)}
+.uos[data-theme=rose] .uos-top{border-top:3px double #ffd9ca5c}
+:is(.uos,.uos-sheet)[data-theme=wasteland]{--auto-mark:"";--plate-bg:#ffc54d;--plate-ink:#171818;--hazard:repeating-linear-gradient(115deg,currentColor 0 5px,transparent 5px 9px)}
+.uos[data-theme=wasteland] .uos-masthead .uos-kicker:before{content:"";background:var(--hazard);height:10px;width:36px}
+.uos[data-theme=wasteland] .uos-masthead .uos-kicker:after{display:block;content:"";margin-left:auto;width:58px;height:14px;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 8px)}
+.uos[data-theme=wasteland] .uos-results:not(:empty)::after{flex:0 0 44px;height:8px;margin-left:auto;background:var(--hazard);color:var(--cover-base)}
+.uos[data-theme=wasteland] .uos-card-shell.uos-poster-shell{clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)}
+:is(.uos,.uos-sheet)[data-theme=wasteland] .uos-cover.has-image .uos-number{font-weight:900;padding-right:16px;clip-path:polygon(0 0,100% 0,75% 100%,0 100%)}
+:is(.uos,.uos-sheet)[data-theme=deepsea]{--auto-mark:"∘"}
+.uos[data-theme=deepsea] .uos-masthead .uos-top{border-top:2px dotted #64e2e590}
+.uos[data-theme=deepsea] .uos-poster-shell{box-shadow:0 3px 14px #65f4fc29}
+:is(.uos,.uos-sheet)[data-theme=amber]{--auto-mark:"☼";--plate-bg:#f6cd85;--plate-ink:#4a2719}
+.uos[data-theme=amber] .uos-display-mode{border-radius:30px}
+.uos[data-theme=amber] .uos-masthead .uos-kicker{letter-spacing:.33em}
+.uos[data-theme=theatre] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,42px 42px 5px 5px);outline:1px solid #c4985c;outline-offset:-5px}
+.uos[data-theme=theatre] .uos-masthead .uos-top{border-top:3px double #f7d79d73}
+:is(.uos,.uos-sheet)[data-theme=lasttrain]{--auto-mark:"";--plate-bg:#ffcf8a;--plate-ink:#142331}
+.uos[data-theme=lasttrain] .uos-poster-shell .uos-card-actions{border-top:1px dashed #ffcf8a85;padding-top:6px}
+.uos[data-theme=lasttrain] .uos-masthead .uos-kicker{font-family:ui-monospace,monospace}
+:is(.uos,.uos-sheet)[data-theme=aurora]{--auto-mark:"✧"}
+.uos[data-theme=aurora] .uos-masthead .uos-kicker:before{background:linear-gradient(100deg,#78dbff,#7ff1c1,#d7afff) right center/29px 3px no-repeat}
+.uos[data-theme=aurora] .uos-poster-shell{border-color:#96f2dd88;box-shadow:0 0 14px #8bfde51a}
+:is(.uos,.uos-sheet)[data-theme=glasshouse]{--auto-mark:"❀"}
+.uos[data-theme=glasshouse] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,55px 55px 10px 10px);outline:1px solid #98e5c850;outline-offset:-5px}
+:is(.uos,.uos-sheet)[data-theme=japan]{--auto-mark:"❖";--plate-bg:#8e2a21;--plate-ink:#ffefdb}
+.uos[data-theme=japan] .uos-masthead .uos-kicker{border-bottom:1px solid #efaa8c66;width:fit-content;padding-bottom:5px}
+:is(.uos,.uos-sheet)[data-theme=school]{--auto-mark:"✿";--plate-bg:white;--plate-ink:#305788}
+.uos[data-theme=school] .uos-masthead .uos-kicker:before{font-size:21px}
+.uos[data-theme=school] .uos-poster-shell .uos-card-actions .uos-card-preview-button{background:#eaf2ff!important;color:#365c91!important}
+.uos[data-theme=school] .uos-poster-shell .uos-card-actions .uos-opening-favorite[aria-pressed=false]{background:#ffeff4!important;color:#ac3159!important}
+`;
+
+// src/cover-colors.js
+var fields = [
+  ["coverShade", "底衬色", "--shade"],
+  ["coverInk", "文字色", "--cover-ink"],
+  ["coverAccent", "强调色", "--finish-emphasis"]
+];
+var valid = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+function normalizeCoverColors(source) {
+  return Object.fromEntries(fields.filter(([key]) => valid(source?.[key])).map(([key]) => [key, source[key].toLowerCase()]));
+}
+function lightness(hex) {
+  const [r, g, b] = hex.slice(1).match(/../g).map((pair) => {
+    const v = parseInt(pair, 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return r * 0.2126 + g * 0.7152 + b * 0.0722;
+}
+function contrast(a, b) {
+  const x = lightness(a) + 0.05, y = lightness(b) + 0.05;
+  return Math.max(x / y, y / x);
+}
+function resolveCoverColors(design, theme) {
+  const t = themeFinish(theme), custom = normalizeCoverColors(design);
+  const shade = custom.coverShade || t.shade, accent = valid(design.accent) ? design.accent : t.accent;
+  const light = lightness(shade) > 0.18;
+  const ink = custom.coverInk || (custom.coverShade && contrast(shade, t.ink) < 4.5 ? light ? "#101010" : "#ffffff" : t.ink);
+  const highlight = custom.coverAccent || (!design.accent && custom.coverShade && contrast(shade, accent) < 3 ? ink : accent);
+  return { coverShade: shade, coverInk: ink, coverAccent: highlight };
+}
+function createCoverColors({ el, design, root, art, refresh }) {
+  const group = el("div", "uos-cover-colors"), controls = [];
+  const row = el("div", "uos-studio-row"), restore = el("button", "uos-studio-link", "全部随主题");
+  restore.type = "button";
+  row.append(el("strong", "", "封面配色"), restore);
+  group.append(row);
+  function change(key, value) {
+    if (valid(value)) design[key] = value.toLowerCase();
+    else delete design[key];
+    refresh();
+  }
+  for (const [key, label2, variable] of fields) {
+    const line = el("div", "uos-cover-color"), picker = el("input"), hex = el("input"), clear = el("button", "", "随主题");
+    picker.type = "color";
+    picker.setAttribute("aria-label", label2);
+    hex.type = "text";
+    hex.maxLength = 7;
+    hex.spellcheck = false;
+    hex.setAttribute("aria-label", label2 + "代码");
+    hex.setAttribute("autocomplete", "off");
+    picker.oninput = () => change(key, picker.value);
+    hex.oninput = () => {
+      const value = hex.value.trim().replace(/^#?/, "#");
+      if (valid(value)) change(key, value);
+    };
+    hex.onblur = () => sync();
+    hex.onkeydown = (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        hex.blur();
+      }
+    };
+    clear.type = "button";
+    clear.setAttribute("aria-label", label2 + "随主题");
+    clear.onclick = () => change(key, null);
+    line.append(el("span", "", label2), picker, hex, clear);
+    group.append(line);
+    controls.push({ key, variable, picker, hex, clear });
+  }
+  const warning = el("p", "uos-studio-hint", "当前文字与底衬颜色接近，建议拉开明暗差距。");
+  warning.setAttribute("role", "status");
+  group.append(warning);
+  restore.onclick = () => {
+    for (const [key] of fields) delete design[key];
+    refresh();
+  };
+  function sync() {
+    const values = resolveCoverColors(design, root.dataset.theme || "archive");
+    for (const { key, variable, picker, hex, clear } of controls) {
+      const color2 = values[key];
+      art.style.setProperty(variable, color2);
+      picker.value = color2;
+      hex.value = color2;
+      clear.disabled = !valid(design[key]);
+    }
+    art.style.setProperty("--cover-shadow", lightness(values.coverShade) > 0.18 ? "#ffffffb8" : "#0009");
+    restore.disabled = controls.every((item) => item.clear.disabled);
+    warning.hidden = contrast(values.coverShade, values.coverInk) >= 4.5 && contrast(values.coverShade, values.coverAccent) >= 3;
+  }
+  return { group, sync };
+}
+function addCoverColors(set, design, themeIds) {
+  if (!design.coverShade) {
+    set("", "--cover-ink", design.coverInk);
+    set("", "--finish-emphasis", design.coverAccent);
+    return;
+  }
+  set("", "--shade", design.coverShade);
+  set("", "--cover-shadow", lightness(design.coverShade) > 0.18 ? "#ffffffb8" : "#0009");
+  for (const id of themeIds) {
+    const values = resolveCoverColors(design, id);
+    set('[data-theme="' + id + '"]', "--cover-ink", values.coverInk);
+    set('[data-theme="' + id + '"]', "--finish-emphasis", values.coverAccent);
+  }
+}
+
 // src/title-effects.js
 var TITLE_EFFECTS = Object.freeze({
   tint: "主题色",
@@ -1501,8 +1767,8 @@ async function optimizeCoverData(source, file, doc = document) {
 }
 
 // src/card-design.js
-var fonts = { system: "system-ui,sans-serif", song: '"Songti SC",SimSun,serif', kai: "KaiTi,STKaiti,serif", mono: "monospace" };
-var designFont = (key) => Object.hasOwn(fonts, key) ? fonts[key] : "";
+var fonts2 = { system: "system-ui,sans-serif", song: '"Songti SC",SimSun,serif', kai: "KaiTi,STKaiti,serif", mono: "monospace" };
+var designFont = (key) => Object.hasOwn(fonts2, key) ? fonts2[key] : "";
 var shapes = { square: "2px", round: "16px", glass: "14px" };
 var cardWidths = {
   narrow: "repeat(auto-fill,minmax(min(100%,170px),1fr))",
@@ -1520,12 +1786,13 @@ function normalizeDesign(raw = {}) {
   const result = {
     image: validImage(raw.image) ? raw.image : "",
     ...raw.mobileLayout === "wide" ? { mobileLayout: "wide" } : {},
+    ...normalizeCoverColors(raw),
     coverReveal: Math.round(bounded(raw.coverReveal, 0, 100, DEFAULT_REVEAL)),
     ...Array.isArray(raw.titleEffects) ? { titleEffects: normalizeTitleEffects(raw.titleEffects) } : {},
     focus: bounded(raw.focus, 0, 100, 50),
     opacity: bounded(raw.opacity, 0, 100, 100),
     mastheadOpacity: bounded(raw.mastheadOpacity, mastheadOpacity.min, mastheadOpacity.max, mastheadOpacity.default),
-    font: known(fonts, raw.font) ? raw.font : "",
+    font: known(fonts2, raw.font) ? raw.font : "",
     shape: known(shapes, raw.shape) ? raw.shape : "",
     ...known(cardWidths, raw.cardWidth) ? { cardWidth: raw.cardWidth } : {},
     amount: bounded(raw.amount, 0.3, 2, 1),
@@ -1576,6 +1843,7 @@ function applyDesign(root, raw, animate = true) {
   const set = (selector, prop, value) => {
     if (value) rules.push(scope + selector + "{" + prop + ":" + value + "!important}");
   };
+  addCoverColors(set, design, THEME_IDS);
   set("", "--uos-cover-reveal", String(design.coverReveal));
   set("", "--uos-masthead-opacity", design.mastheadOpacity + "%");
   for (const key of ["text", "accent"]) set("", "--" + key, design[key]);
@@ -1583,7 +1851,7 @@ function applyDesign(root, raw, animate = true) {
   set("", "--uos-cover-custom", design.accent);
   set("", "--uos-radius-custom", shapes[design.shape]);
   set("", "--uos-font-custom", designFont(design.font));
-  if (design.font) set(" :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)", "font-family", fonts[design.font]);
+  if (design.font) set(" :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)", "font-family", fonts2[design.font]);
   const cards = " :is(.uos-card,.uos-user-card)";
   if (design.cardWidth) set(":not([data-layout=catalog]) :is(.uos-grid,.uos-user-list)", "grid-template-columns", cardWidths[design.cardWidth]);
   if (design.shape) set(cards, "border-radius", shapes[design.shape]);
@@ -2483,167 +2751,6 @@ function createOpeningPeopleEditor({ doc, host, getContext, readWorldbook, getKn
   }, close: () => session?.close() };
 }
 
-// src/theme-finishes.js
-var finishes = {
-  archive: ["#30251e", "#fff2d8", "#ecbd7c", "#2e2119", "#f4cf93", 4, "№", "serif"],
-  neon: ["#11132e", "#f2f6ff", "#82f4ff", "#171437", "#efadff", 6, "//", "sans"],
-  paper: ["#f7f2e7", "#312c27", "#873926", "#302e2a", "#efd6ae", 3, "墨", "serif"],
-  noir: ["#111111", "#f7f4eb", "#f1eee3", "#101010", "#f5f2ea", 2, "◆", "serif"],
-  meadow: ["#172e24", "#f4fae9", "#cde99c", "#1a342a", "#e0f9a6", 19, "❧", "serif"],
-  ancient: ["#102e2b", "#fff5df", "#f4ce8a", "#0c302d", "#f5d095", 4, "序", "serif"],
-  starmap: ["#0b1b33", "#eef7ff", "#97dbff", "#10203a", "#b8e5ff", 8, "✧", "mono"],
-  rose: ["#38141f", "#fff1e7", "#f4b7aa", "#37101b", "#ffd1a2", 18, "❦", "serif"],
-  wasteland: ["#181b1c", "#fff9e9", "#ffc54d", "#151817", "#ffc54d", 1, "///", "sans"],
-  deepsea: ["#052532", "#eafcff", "#70efed", "#022735", "#88f2f6", 18, "≈", "sans"],
-  amber: ["#392217", "#fff5db", "#ffcc74", "#392014", "#ffdb97", 10, "☼", "serif"],
-  theatre: ["#24152f", "#fff6f1", "#f7d79d", "#2a142c", "#ffe1b1", 12, "✦", "serif"],
-  lasttrain: ["#142331", "#f1f5f9", "#ffcf8a", "#16232e", "#ffc57c", 5, "»", "mono"],
-  aurora: ["#11243a", "#effffb", "#94f8d6", "#13243a", "#b2ffe4", 20, "✴", "sans"],
-  glasshouse: ["#16312c", "#effff4", "#b8ebce", "#132f29", "#cef6d9", 14, "❀", "serif"],
-  japan: ["#381d1e", "#fff5e6", "#ffb99c", "#371c1b", "#ffd6a6", 6, "❖", "serif"],
-  school: ["#f3f7ff", "#203960", "#a62b57", "#172c54", "#ffcedd", 15, "✿", "serif"]
-};
-var fonts2 = {
-  serif: '"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif',
-  sans: 'system-ui,"Noto Sans SC",sans-serif',
-  mono: 'ui-monospace,"SFMono-Regular","Noto Sans SC",monospace'
-};
-function themeFinish(id) {
-  const [shade, ink, accent, poster, foil, radius, mark, type] = finishes[id] || finishes.archive;
-  const light = id === "school" || id === "paper";
-  return {
-    shade,
-    ink,
-    accent,
-    poster,
-    foil,
-    radius,
-    mark,
-    font: fonts2[type],
-    light,
-    field: id === "ancient" ? "#fffaf0" : light ? "#ffffff" : poster,
-    fieldInk: id === "ancient" ? "#153b34" : ink,
-    fieldAccent: id === "ancient" ? "#913a2d" : accent
-  };
-}
-function applyDialogFinish(dialog, computed) {
-  const t = themeFinish(dialog.dataset.theme);
-  dialog.style.setProperty("--finish-radius", computed.getPropertyValue("--finish-radius") || t.radius + "px");
-  dialog.style.setProperty("--finish-font", computed.getPropertyValue("--finish-face") || t.font);
-  if (computed.getPropertyValue("--field-scheme") === "light" && dialog.dataset.theme === "ancient") {
-    dialog.style.setProperty("color-scheme", "light");
-  }
-}
-var FINISH_CSS = THEME_IDS.map((id) => {
-  const t = themeFinish(id);
-  return `:is(.uos,.uos-sheet,.uos-user-panel)[data-theme="${id}"]{
-    --shade:${t.shade};--cover-ink:${t.ink};--cover-base:${t.accent};
-    --photo-base:${t.poster};--photo-accent:${t.foil};
-    --finish-radius:${t.radius}px;--finish-mark:"${t.mark}";--finish-font:${t.font};
-    --field-bg:${t.field};--field-ink:${t.fieldInk};--field-accent:${t.fieldAccent};
-    --field-scheme:${t.light || id === "ancient" ? "light" : "dark"};
-    --focus-fill:${id === "school" ? "#396ab0" : t.accent};
-    --focus-ink:${id === "school" ? "#ffffff" : t.shade};
-    --cover-shadow:${t.light ? "#ffffffb8" : "#0009"};
-  }`;
-}).join("\n") + `
-:is(.uos,.uos-sheet,.uos-user-panel)[data-theme]{
-  --finish-emphasis:var(--uos-cover-custom,var(--cover-base));
-  --finish-face:var(--uos-font-custom,var(--finish-font));
-  --finish-corner:var(--uos-radius-custom,var(--finish-radius));
-  --photo-detail:var(--uos-cover-custom,var(--photo-accent));
-  --field-line:color-mix(in srgb,var(--field-ink) 23%,var(--field-bg));
-}
-/* Number plates work on both uploaded art and default covers. */
-:is(.uos,.uos-sheet)[data-theme] :is(.uos-card-shell,.uos-card-preview) .uos-cover.has-image .uos-number{
-  background:var(--plate-bg,var(--photo-base));color:var(--plate-ink,var(--photo-accent));
-  font-family:var(--finish-face);border-radius:min(9px,var(--finish-radius));
-  border:1px solid color-mix(in srgb,currentColor 32%,transparent);
-}
-.uos[data-theme] .uos-card-shell.uos-poster-shell{border-radius:var(--finish-corner)}
-.uos[data-theme] .uos-cover-id{color:white;text-shadow:0 1px 4px #000,0 0 12px #000a}
-.uos[data-theme] .uos-cover-bar{background:linear-gradient(#0004,transparent)}
-.uos[data-theme] .uos-opening-count b{font-family:var(--finish-face)}
-.uos[data-theme] .uos-results{display:flex;align-items:center;gap:12px}
-.uos[data-theme] .uos-results:not(:empty)::after{
-  content:"";height:1px;flex:1;background:var(--line);pointer-events:none;
-}
-.uos[data-theme] .uos-blind-trigger .uos-blind-trigger-title{font-family:var(--finish-face)!important}
-:is(.uos,.uos-sheet)[data-theme] [data-auto-title=true] .uos-title-run[data-fx~=spark]::after{content:var(--auto-mark,"✦")}
-/* Only automatic accents change shape. Explicit arcs and stars stay literal. */
-:is(.uos,.uos-sheet):is([data-theme=noir],[data-theme=wasteland],[data-theme=neon],[data-theme=lasttrain],[data-theme=archive]) [data-auto-title=true] .uos-title-run[data-fx~=arc]{
- background:linear-gradient(currentColor,currentColor) left bottom/100% .035em no-repeat;
-}
-[data-theme=archive]:is(.uos,.uos-sheet){--auto-mark:"";--plate-bg:#e2c58e;--plate-ink:#392311}
-.uos[data-theme=archive] .uos-card-shell{border-style:dashed}
-.uos[data-theme=archive] .uos-kicker{border-left:3px double currentColor;padding-left:10px}
-.uos[data-theme=neon] .uos-kicker,.uos[data-theme=neon] .uos-opening-count b{filter:drop-shadow(0 0 5px #34d8ff80)}
-.uos[data-theme=neon] .uos-poster-shell{border-color:#766bb8;box-shadow:0 0 12px #756df32b}
-:is(.uos,.uos-sheet)[data-theme=paper]{--auto-mark:"";--plate-bg:#f6ecd7;--plate-ink:#792f22}
-.uos[data-theme=paper] .uos-masthead .uos-kicker:before,.uos[data-theme=ancient] .uos-masthead .uos-kicker:before{
- width:23px;line-height:23px;text-align:center;font:600 15px/23px var(--finish-font);background:#963325;color:#ffedce;border-radius:2px;
-}
-:is(.uos,.uos-sheet)[data-theme=noir]{--auto-mark:"";--sprockets:repeating-linear-gradient(90deg,#eae7de 0 7px,transparent 7px 14px)}
-.uos[data-theme=noir] .uos-masthead-copy{text-align:center}
-.uos[data-theme=noir] .uos-intro{margin-inline:auto}
-.uos[data-theme=noir] .uos-masthead .uos-kicker{justify-content:center}
-.uos[data-theme=noir] .uos-masthead .uos-kicker:before,.uos[data-theme=noir] .uos-masthead .uos-kicker:after{
- content:"";display:block;flex:1;height:1px;background:linear-gradient(currentColor,currentColor);opacity:.6;
-}
-.uos[data-theme=noir] .uos-results:not(:empty)::after{height:4px;background:var(--sprockets);opacity:.64}
-:is(.uos,.uos-sheet)[data-theme=noir] [data-cover-style=poster]>.uos-cover:after{
- content:"";position:absolute;inset:0 0 auto;height:11px;background:#111 var(--sprockets) 3px center/100% 4px no-repeat;pointer-events:none;
-}
-:is(.uos,.uos-sheet)[data-theme=noir] .uos-cover.has-image .uos-number{margin-top:7px}
-:is(.uos,.uos-sheet)[data-theme=meadow]{--auto-mark:"❧"}
-.uos[data-theme=meadow] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,24px 5px 24px 5px)}
-:is(.uos,.uos-sheet)[data-theme=ancient]{--auto-mark:"";--plate-bg:#903323;--plate-ink:#fff0cc}
-.uos[data-theme=ancient]{--bg:#f4efdf;--panel:#fffaf0;--surface:#fff9ed;--line:#c5b791;--text:#183932;--muted:#495d51;--accent:#913a2d;color-scheme:light}
-.uos[data-theme=ancient] .uos-masthead::after{background:linear-gradient(var(--shade),var(--bg) 78%,transparent)}
-.uos[data-theme=ancient] .uos-masthead{border-bottom:2px solid #cbab70}
-:is(.uos,.uos-sheet)[data-theme=ancient] .uos-cover.has-image .uos-number{
- align-self:flex-start;padding-bottom:12px;clip-path:polygon(0 0,100% 0,100% 100%,50% 83%,0 100%);
-}
-.uos[data-theme=ancient] .uos-poster-shell .uos-card-actions{background:var(--photo-base);padding-top:5px}
-.uos[data-theme=ancient] .uos-poster-shell .uos-card-actions :is(.uos-card-preview-button,.uos-opening-favorite:not([aria-pressed=true])){
- border-color:#bda466!important;background:#1b413e!important;color:#f5d095!important;
-}
-:is(.uos,.uos-sheet)[data-theme=starmap]{--auto-mark:"✧"}
-.uos[data-theme=starmap] .uos-masthead .uos-kicker:before{background:radial-gradient(circle,currentColor 1px,transparent 2px) right center/7px 6px repeat-x}
-.uos[data-theme=starmap] .uos-poster-shell{outline:1px solid #7dd7ff55;outline-offset:-4px}
-:is(.uos,.uos-sheet)[data-theme=rose]{--auto-mark:"❦";--plate-bg:#581927;--plate-ink:#f7d5bf}
-.uos[data-theme=rose] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,28px 28px 6px 6px)}
-.uos[data-theme=rose] .uos-top{border-top:3px double #ffd9ca5c}
-:is(.uos,.uos-sheet)[data-theme=wasteland]{--auto-mark:"";--plate-bg:#ffc54d;--plate-ink:#171818;--hazard:repeating-linear-gradient(115deg,currentColor 0 5px,transparent 5px 9px)}
-.uos[data-theme=wasteland] .uos-masthead .uos-kicker:before{content:"";background:var(--hazard);height:10px;width:36px}
-.uos[data-theme=wasteland] .uos-masthead .uos-kicker:after{display:block;content:"";margin-left:auto;width:58px;height:14px;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 8px)}
-.uos[data-theme=wasteland] .uos-results:not(:empty)::after{flex:0 0 44px;height:8px;margin-left:auto;background:var(--hazard);color:var(--cover-base)}
-.uos[data-theme=wasteland] .uos-card-shell.uos-poster-shell{clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)}
-:is(.uos,.uos-sheet)[data-theme=wasteland] .uos-cover.has-image .uos-number{font-weight:900;padding-right:16px;clip-path:polygon(0 0,100% 0,75% 100%,0 100%)}
-:is(.uos,.uos-sheet)[data-theme=deepsea]{--auto-mark:"∘"}
-.uos[data-theme=deepsea] .uos-masthead .uos-top{border-top:2px dotted #64e2e590}
-.uos[data-theme=deepsea] .uos-poster-shell{box-shadow:0 3px 14px #65f4fc29}
-:is(.uos,.uos-sheet)[data-theme=amber]{--auto-mark:"☼";--plate-bg:#f6cd85;--plate-ink:#4a2719}
-.uos[data-theme=amber] .uos-display-mode{border-radius:30px}
-.uos[data-theme=amber] .uos-masthead .uos-kicker{letter-spacing:.33em}
-.uos[data-theme=theatre] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,42px 42px 5px 5px);outline:1px solid #c4985c;outline-offset:-5px}
-.uos[data-theme=theatre] .uos-masthead .uos-top{border-top:3px double #f7d79d73}
-:is(.uos,.uos-sheet)[data-theme=lasttrain]{--auto-mark:"";--plate-bg:#ffcf8a;--plate-ink:#142331}
-.uos[data-theme=lasttrain] .uos-poster-shell .uos-card-actions{border-top:1px dashed #ffcf8a85;padding-top:6px}
-.uos[data-theme=lasttrain] .uos-masthead .uos-kicker{font-family:ui-monospace,monospace}
-:is(.uos,.uos-sheet)[data-theme=aurora]{--auto-mark:"✧"}
-.uos[data-theme=aurora] .uos-masthead .uos-kicker:before{background:linear-gradient(100deg,#78dbff,#7ff1c1,#d7afff) right center/29px 3px no-repeat}
-.uos[data-theme=aurora] .uos-poster-shell{border-color:#96f2dd88;box-shadow:0 0 14px #8bfde51a}
-:is(.uos,.uos-sheet)[data-theme=glasshouse]{--auto-mark:"❀"}
-.uos[data-theme=glasshouse] .uos-card-shell.uos-poster-shell{border-radius:var(--uos-radius-custom,55px 55px 10px 10px);outline:1px solid #98e5c850;outline-offset:-5px}
-:is(.uos,.uos-sheet)[data-theme=japan]{--auto-mark:"❖";--plate-bg:#8e2a21;--plate-ink:#ffefdb}
-.uos[data-theme=japan] .uos-masthead .uos-kicker{border-bottom:1px solid #efaa8c66;width:fit-content;padding-bottom:5px}
-:is(.uos,.uos-sheet)[data-theme=school]{--auto-mark:"✿";--plate-bg:white;--plate-ink:#305788}
-.uos[data-theme=school] .uos-masthead .uos-kicker:before{font-size:21px}
-.uos[data-theme=school] .uos-poster-shell .uos-card-actions .uos-card-preview-button{background:#eaf2ff!important;color:#365c91!important}
-.uos[data-theme=school] .uos-poster-shell .uos-card-actions .uos-opening-favorite[aria-pressed=false]{background:#ffeff4!important;color:#ac3159!important}
-`;
-
 // src/opening-blind-draw.js
 function blindBoxPool(items) {
   const seen = /* @__PURE__ */ new Set();
@@ -3096,7 +3203,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
     dialog.append(header, body);
     let checkboxes = [], renderVersion = 0;
     const session = { dialog, trigger, onKey: null };
-    function valid() {
+    function valid2() {
       if (disposed || active !== session) return false;
       if (!isActive()) {
         close();
@@ -3143,7 +3250,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       message.textContent = text2 + "；点击底部「应用抽卡设置」生效。";
     }
     poolSelect.onchange = () => {
-      if (!valid()) return;
+      if (!valid2()) return;
       editingId = poolSelect.value || null;
       const pool = pools.find((pool2) => pool2.id === editingId);
       if (pool) {
@@ -3155,7 +3262,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       render();
     };
     addPool.onclick = () => {
-      if (!valid() || addPool.disabled) return;
+      if (!valid2() || addPool.disabled) return;
       const value = validName();
       if (!value) return;
       let serial = 1;
@@ -3170,7 +3277,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       poolMessage("新卡池已暂存");
     };
     updatePool.onclick = () => {
-      if (!valid() || updatePool.disabled) return;
+      if (!valid2() || updatePool.disabled) return;
       const pool = pools.find((pool2) => pool2.id === editingId);
       if (!pool) return;
       keys2 = new Set(currentKeys());
@@ -3181,7 +3288,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       poolMessage("卡池内容已暂存");
     };
     renamePool.onclick = () => {
-      if (!valid() || renamePool.disabled) return;
+      if (!valid2() || renamePool.disabled) return;
       const value = validName(editingId), pool = pools.find((pool2) => pool2.id === editingId);
       if (!value || !pool) return;
       pool.name = value;
@@ -3190,7 +3297,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       poolMessage("新名称已暂存");
     };
     deletePool.onclick = () => {
-      if (!valid() || deletePool.disabled) return;
+      if (!valid2() || deletePool.disabled) return;
       pools = pools.filter((pool) => pool.id !== editingId);
       editingId = null;
       name2.value = "";
@@ -3212,7 +3319,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
         checkbox.setAttribute("aria-label", text2);
         row.append(checkbox, el("span", "", text2 + (item.isCurrent ? "（当前开场）" : !item.body ? "（正文为空）" : "")));
         checkbox.onchange = () => {
-          if (!valid() || version !== renderVersion || checkbox.disabled) return;
+          if (!valid2() || version !== renderVersion || checkbox.disabled) return;
           mode.value = "manual";
           if (checkbox.checked) keys2.add(item.drawKey);
           else keys2.delete(item.drawKey);
@@ -3225,13 +3332,13 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       updateCount();
     }
     mode.onchange = () => {
-      if (valid()) updateCount();
+      if (valid2()) updateCount();
     };
     search.oninput = () => {
-      if (valid()) render();
+      if (valid2()) render();
     };
     function select(next) {
-      if (!valid()) return;
+      if (!valid2()) return;
       mode.value = "manual";
       keys2 = new Set(next);
       render();
@@ -3243,7 +3350,7 @@ function createDrawRangePanel({ doc, el, store, getAllItems, getFilteredItems, g
       if (active === session) close();
     };
     save.onclick = () => {
-      if (!valid()) return;
+      if (!valid2()) return;
       const result = store.set({ ...store.read(), mode: mode.value, keys: [...keys2], handSize: hand.value, performances: show.value === "theme", pools, activePoolId: editingId });
       close();
       onApply(result);
@@ -3553,7 +3660,7 @@ function createOpeningBlindBox({ doc, host = doc.defaultView, getItems, getAllIt
     dialog.append(header, stage, result, status, footer);
     const session = { dialog, trigger, timers: /* @__PURE__ */ new Set(), onKey: null };
     let selected = null, busy = false, round = 0, cards = [];
-    function valid() {
+    function valid2() {
       if (disposed || active !== session) return false;
       if (!isActive()) {
         close();
@@ -3565,7 +3672,7 @@ function createOpeningBlindBox({ doc, host = doc.defaultView, getItems, getAllIt
     function later(fn, delay) {
       const token = round, timer = clock.setTimeout(() => {
         session.timers.delete(timer);
-        if (valid() && token === round) fn();
+        if (valid2() && token === round) fn();
       }, delay);
       session.timers.add(timer);
     }
@@ -3591,7 +3698,7 @@ function createOpeningBlindBox({ doc, host = doc.defaultView, getItems, getAllIt
       if (doc.activeElement === reroll || doc.activeElement === dialog || cards.includes(doc.activeElement)) preview.focus();
     }
     function pick(card, item, token) {
-      if (!valid() || token !== round || dialog.dataset.phase !== "ready" || card.disabled) return;
+      if (!valid2() || token !== round || dialog.dataset.phase !== "ready" || card.disabled) return;
       busy = true;
       dialog.dataset.phase = "flipping";
       deck.setAttribute("aria-hidden", "true");
@@ -3613,7 +3720,7 @@ function createOpeningBlindBox({ doc, host = doc.defaultView, getItems, getAllIt
       later(() => reveal(item), 1180);
     }
     function roll() {
-      if (!valid() || busy) return;
+      if (!valid2() || busy) return;
       round++;
       const token = round;
       busy = true;
@@ -3666,13 +3773,13 @@ function createOpeningBlindBox({ doc, host = doc.defaultView, getItems, getAllIt
       if (!reroll.disabled) roll();
     };
     preview.onclick = () => {
-      if (!valid() || busy || !selected || preview.disabled) return;
+      if (!valid2() || busy || !selected || preview.disabled) return;
       const item = selected;
       close();
       onPreview(item, trigger, pool);
     };
     choose.onclick = () => {
-      if (!valid() || busy || !selected || choose.disabled) return;
+      if (!valid2() || busy || !selected || choose.disabled) return;
       const item = selected;
       choosing = true;
       close();
@@ -4556,8 +4663,8 @@ function extractPersonIdentities(value, { title = "", descriptions = true } = {}
     const trusted = explicit || scope.person;
     for (const name2 of wbFieldNames(raw)) identities.push({ name: name2, trusted, kind: trusted ? kind : "通用名称字段，待确认", index });
   };
-  const fields = new RegExp(`(?:^|[\\n{,，|>])\\s*(?:[-*#]\\s*)*["']?(${WB_NAME_FIELD})["']?\\s*[:：=]\\s*["']?([^\\n<>。；;"'}|]{1,160})`, "gimu");
-  for (const match of text2.matchAll(fields)) emit(match[2], match[1], match.index + match[0].indexOf(match[1]), "姓名字段", !/^(?:name|名字)$/iu.test(match[1]));
+  const fields2 = new RegExp(`(?:^|[\\n{,，|>])\\s*(?:[-*#]\\s*)*["']?(${WB_NAME_FIELD})["']?\\s*[:：=]\\s*["']?([^\\n<>。；;"'}|]{1,160})`, "gimu");
+  for (const match of text2.matchAll(fields2)) emit(match[2], match[1], match.index + match[0].indexOf(match[1]), "姓名字段", !/^(?:name|名字)$/iu.test(match[1]));
   const tags = new RegExp(`<(${WB_NAME_FIELD.slice(3, -1)})(?:\\s[^<>]*)?>\\s*([^<>]{1,100})\\s*<\\/\\1>`, "giu");
   for (const match of text2.matchAll(tags)) emit(match[2], match[1], match.index, "姓名标签", !/^(?:name|名字)$/iu.test(match[1]));
   for (const match of text2.matchAll(/<(?:人物|角色|person|character|npc)(?=\s|>)[^<>]*?\s(?:name|姓名|名字)=["']([^"'<>]{1,100})["'][^<>]*>/giu)) emit(match[1], "姓名", match.index, "人物属性", true);
@@ -7900,14 +8007,21 @@ function createCoverStudio({ el, draft, root, refresh }) {
     refresh();
   }, "uos-studio-link uos-studio-reset");
   const hint = el("p", "uos-studio-hint", "可选不相邻的字，点亮多个特效。换一组字可单独搭配。");
+  const dock = el("div", "uos-preview-dock");
+  dock.append(art);
+  const colors2 = createCoverColors({ el, design, root, art, refresh: () => {
+    update();
+    refresh();
+  } });
   element.append(
     summary,
     reset,
-    art,
+    dock,
     head("文字位置", value),
     slider,
     sizes,
     el("p", "uos-studio-hint", "向右拖动，标题和导语一起下移，图片取景保持不变。"),
+    colors2.group,
     head("选择文字", counter),
     chars,
     shortcuts,
@@ -7983,7 +8097,8 @@ function createCoverStudio({ el, draft, root, refresh }) {
     const image2 = d.image ? 'url("' + d.image + '")' : computed.getPropertyValue("--uos-theme-bg-active");
     art.style.backgroundImage = image2 || "none";
     art.style.backgroundPosition = "center " + (d.image ? d.focus : 0) + "%";
-    element.style.setProperty("--finish-emphasis", d.accent || computed.getPropertyValue("--cover-base"));
+    colors2.sync();
+    element.style.setProperty("--finish-emphasis", d.coverAccent || d.accent || computed.getPropertyValue("--cover-base"));
     element.style.setProperty("--finish-face", designFont(d.font) || computed.getPropertyValue("--finish-font"));
     copy.style.setProperty("--uos-masthead-strength", d.mastheadOpacity + "%");
     title.style.fontFamily = designFont(d.font);
@@ -8394,7 +8509,7 @@ function createOpeningOrderEditor({ el, doc, getOrder, getItems, onChange, isDis
 }
 
 // src/author-settings-layout.js
-function createSettingsViews({ el, fields, views, initial }) {
+function createSettingsViews({ el, fields: fields2, views, initial }) {
   const nav = el("nav", "uos-settings-views");
   nav.setAttribute("aria-label", "开场白设置分区");
   const buttons = /* @__PURE__ */ new Map();
@@ -8413,7 +8528,7 @@ function createSettingsViews({ el, fields, views, initial }) {
     buttons.set(view.id, button);
     nav.append(button);
   }
-  fields.prepend(nav);
+  fields2.prepend(nav);
   select(initial || views[0].id);
   return { select };
 }
@@ -8463,6 +8578,32 @@ function createOpeningPicker({ el, container, rows, getEntries }) {
   else container.append(el("p", "uos-help", "还没有备用开场，可返回首页生成第一条，或在酒馆角色编辑器中添加。"));
   refresh();
   return { refresh };
+}
+function pinAuthorPreviews(sheet) {
+  const view = sheet.ownerDocument.defaultView, head = sheet.querySelector(".uos-sheet-head");
+  if (!view.ResizeObserver || !head) return () => {
+  };
+  const previews = sheet.querySelectorAll(".uos-preview-dock > .uos-studio-art,.uos-preview-dock > .uos-card-preview");
+  function fit(node) {
+    if (!node.offsetHeight) return;
+    const max = Math.max(70, Math.min(sheet.clientHeight * 0.34, sheet.clientHeight - head.offsetHeight - 180));
+    const scale = Math.min(1, max / node.offsetHeight);
+    node.style.transform = "scale(" + scale + ")";
+    node.parentElement.style.height = Math.ceil(node.offsetHeight * scale) + "px";
+  }
+  function resize() {
+    sheet.style.setProperty("--preview-top", head.offsetHeight + parseFloat(view.getComputedStyle(head).top) + "px");
+    previews.forEach(fit);
+  }
+  const observer = new view.ResizeObserver((entries) => {
+    if (entries.some(({ target }) => target === sheet || target === head)) resize();
+    else entries.forEach(({ target }) => fit(target));
+  });
+  observer.observe(sheet);
+  observer.observe(head);
+  previews.forEach((node) => observer.observe(node));
+  resize();
+  return () => observer.disconnect();
 }
 
 // src/worldbook-preset-editor.js
@@ -9071,7 +9212,7 @@ function createSettingsFields({ el, view = globalThis, getDraft, status, onPendi
 }
 
 // src/music-settings.js
-function renderMusicSettings({ root, settings, isCurrent, fields, renderMusic }) {
+function renderMusicSettings({ root, settings, isCurrent, fields: fields2, renderMusic }) {
   const doc = root.ownerDocument;
   const el = (tag, cls, text2) => {
     const node = doc.createElement(tag);
@@ -9079,7 +9220,7 @@ function renderMusicSettings({ root, settings, isCurrent, fields, renderMusic })
     if (text2 != null) node.textContent = text2;
     return node;
   };
-  const { field, toggleField, fileField } = fields;
+  const { field, toggleField, fileField } = fields2;
   const music = root.querySelector("[data-bgm-fields]"), empty = root.querySelector("[data-bgm-empty]");
   music.replaceChildren();
   if (empty) empty.hidden = Boolean(settings.music.audio);
@@ -9674,6 +9815,25 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
   font:14px/1.5 system-ui,"Noto Sans SC",sans-serif;container-type:inline-size;
 }
 .uos-studio[open]{padding-bottom:16px}
+.uos-settings-entry .uos-preview-dock{margin-bottom:14px}
+.uos-preview-dock{
+  position:sticky;top:var(--preview-top,54px);z-index:1;min-width:0;
+  overflow:hidden;background:var(--bg);isolation:isolate;
+  box-shadow:0 6px 0 var(--bg),0 10px 14px -8px #0005;
+}
+.uos-studio .uos-preview-dock{background:var(--studio-dark);box-shadow:0 6px 0 var(--studio-dark),0 10px 14px -8px #0005}
+.uos-preview-dock>.uos-studio-art,.uos-preview-dock>.uos-card-preview{transform-origin:top center;margin:0 auto}
+.uos-openings-settings :is(.uos-studio,.uos-settings-entry) :is(input,textarea,select,summary,button){scroll-margin-top:calc(34vh + 70px);scroll-margin-bottom:68px}
+.uos-cover-colors{margin-top:14px;padding-top:6px;border-top:1px solid var(--studio-line)}
+.uos-cover-color{display:grid;align-items:center;grid-template-columns:auto 42px minmax(72px,1fr) auto;gap:6px;margin:7px 0;font-size:13px}
+.uos-cover-color input{width:100%;min-width:0;height:42px;box-sizing:border-box;padding:5px;border:1px solid var(--studio-line);background:var(--studio-dark);color:var(--studio-ink);border-radius:8px;font:13px ui-monospace,monospace;text-align:center}
+.uos-cover-color input[type=color]{padding:3px;cursor:pointer}
+.uos-cover-color button{padding:5px 8px}
+@container(max-width:265px){
+  .uos-cover-color{grid-template-columns:auto 36px minmax(0,1fr) auto;gap:3px;font-size:12px}
+  .uos-cover-color input,.uos-cover-color button{padding:2px;font-size:12px}
+}
+
 .uos-studio>summary{display:flex;align-items:center;gap:9px;min-height:58px;list-style:none;font-size:17px;font-weight:700;cursor:pointer}
 .uos-studio>summary::-webkit-details-marker{display:none}
 .uos-studio>summary::before{content:var(--finish-mark);color:var(--studio-key);font-size:21px}
@@ -10891,7 +11051,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     themePreviewControllers.forEach((controller) => controller.close());
     themePreviewControllers = [];
   }
-  let mediaPlayer, settingsFields, worldbookEditor, openingPreview, pagePreview, favoriteUI, blindBox, generator, peopleEditor, moduleHelp;
+  let unpinPreviews, mediaPlayer, settingsFields, worldbookEditor, openingPreview, pagePreview, favoriteUI, blindBox, generator, peopleEditor, moduleHelp;
   let disposed = false, activePopup = null, cancelSettingsPrompt = () => {
   }, cancelPresetDelete = () => {
   };
@@ -11464,6 +11624,8 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
             orderEditor?.dispose();
             orderEditor = null;
             draftOpeningOrder = null;
+            unpinPreviews?.();
+            unpinPreviews = null;
             pagePreview?.dispose();
             pagePreview = null;
             const hadDraft = Boolean(draft);
@@ -11746,15 +11908,16 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       const panel = dlg.querySelector(`[data-tab-panel="${tab}"]`);
       if (panel && !panel.querySelector(`[data-module-help-heading="${topic}"]`)) moduleHelp.heading(panel, topic, title);
     }
+    unpinPreviews?.();
     draft || (draft = normalize2(config));
     pagePreview?.dispose();
     orderEditor?.dispose();
     const openingBaseline = openingStamp(character()), savedSettingsBaseline = structuredClone(character()?.data?.extensions?.[KEY3] ?? character()?.extensions?.[KEY3]);
     const settingsIdentity = { characterId: context()?.characterId, avatar: character()?.avatar, chatId: context()?.chatId };
     draftOpeningOrder = greetingList().map((_, i) => i);
-    const manuallyEditedNames = /* @__PURE__ */ new Set(), fields = $("[data-settings-fields]");
-    fields.replaceChildren();
-    fields.classList.add("uos-openings-settings");
+    const manuallyEditedNames = /* @__PURE__ */ new Set(), fields2 = $("[data-settings-fields]");
+    fields2.replaceChildren();
+    fields2.classList.add("uos-openings-settings");
     let openingPicker;
     const editorRows = [];
     const studio = createCoverStudio({ el, draft, root, refresh: () => pagePreview?.refresh() });
@@ -11762,7 +11925,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     pageTitle.querySelector("input").maxLength = 100;
     const pageFields = el("section", "uos-settings-group");
     pageFields.append(el("h3", "", "页面信息"), el("p", "uos-help", "先设置选择页的标题与导语，再编辑每条开场。"), pageTitle, field("页面导语", draft.subtitle, (v) => draft.subtitle = v, true), studio.element);
-    fields.append(pageFields);
+    fields2.append(pageFields);
     moduleHelp.attach(pageFields.querySelector("h3"), "page");
     const brandOptions = el("div", "uos-branding-options");
     brandOptions.append(el("strong", "uos-branding-title", "页眉显示"));
@@ -11794,7 +11957,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     layoutSelect.value = draft.layout;
     layoutSelect.onchange = () => {
       draft.layout = openingLayout(layoutSelect.value);
-      for (const preview of fields.querySelectorAll(".uos-layout-preview")) preview.dataset.layout = draft.layout;
+      for (const preview of fields2.querySelectorAll(".uos-layout-preview")) preview.dataset.layout = draft.layout;
     };
     pageFields.append(layoutField, el("p", "uos-help", "版式与主题可以自由搭配；原有卡片保留当前排列。"));
     const phone = el("div", "uos-phone-layout");
@@ -11839,11 +12002,11 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         return { ...settings, cardName: character()?.data?.name || character()?.name, blindBoxEnabled: blindBox.enabled(), items: entries(settings, greetings2).map((entry, i) => ({ ...entry, ...openingMetadata(entry), id: i, body: greetings2[i] || "", favoriteKey: favoriteKeys[i], favorite: savedFavorites.has(favoriteKeys[i]), names: String(entry.names || "").split(/[、，,\/]/).map((name2) => name2.trim()).filter(Boolean) })) };
       }
     });
-    fields.append(pagePreview.element);
+    fields2.append(pagePreview.element);
     moduleHelp.attach(pagePreview.element.querySelector("summary"), "pagePreview");
     const recognition = el("details", "uos-settings-group");
     recognition.append(el("summary", "", "高级 · 标题与人物识别"), field("标题中排除的 <字段>（逗号分隔）", draft.excludedTags, (v) => draft.excludedTags = v));
-    fields.append(recognition);
+    fields2.append(recognition);
     moduleHelp.attach(recognition.querySelector("summary"), "titleRules");
     const personRules = el("details", "uos-person-rules");
     personRules.append(el("summary", "", "人物识别规则"));
@@ -11870,7 +12033,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     }, true));
     const list2 = el("div", "uos-settings-entries");
     list2.append(el("h3", "", "编辑开场"), el("p", "uos-help", "选择一条开场编辑。切换不会丢失修改，完成后统一保存。"));
-    fields.append(list2);
+    fields2.append(list2);
     moduleHelp.attach(list2.querySelector("h3"), "cards");
     const greetings = greetingList();
     const items = entries();
@@ -11892,7 +12055,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         box.append(source);
       }
       box.append(el("p", "uos-help", "卡片实时预览 · 保存后才会写入角色卡"));
-      const previewWrap = el("div", "uos-layout-preview");
+      const previewWrap = el("div", "uos-layout-preview uos-preview-dock");
       previewWrap.dataset.layout = draft.layout;
       const preview = el("div", "uos-card uos-card-preview"), cover = el("div", "uos-cover"), body = el("div", "uos-card-body");
       cover.append(el("span", "uos-number", String(i + 1).padStart(2, "0")));
@@ -12020,8 +12183,9 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       pagePreview.refresh();
     } });
     pageFields.append(design);
-    fields.append(graph);
-    createSettingsViews({ el, fields, views: [{ id: "page", label: "页面与外观", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2, recognition] }, { id: "map", label: "故事图谱", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
+    fields2.append(graph);
+    createSettingsViews({ el, fields: fields2, views: [{ id: "page", label: "页面与外观", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2, recognition] }, { id: "map", label: "故事图谱", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
+    unpinPreviews = pinAuthorPreviews(dlg);
     renderMusicSettings({
       root: dlg,
       settings: draft,
