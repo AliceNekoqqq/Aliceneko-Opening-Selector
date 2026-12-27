@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.13" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.14" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -9605,6 +9605,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos .uos-cover-id .uos-brand{display:contents}
 .uos .uos-cover-id .uos-brand-avatar{grid-column:1;grid-row:1/3;width:38px;height:36px;margin-right:8px}
 .uos-cover-id [data-card-name]{grid-column:2;grid-row:1;font:700 clamp(14px,3.6vw,19px)/1.4 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uos[data-brand-title="false"] .uos-cover-id [data-card-name]{grid-row:1/3}
 .uos .uos-cover-id .uos-brand-copy{grid-column:2;grid-row:2;color:#fff}
 .uos .uos-cover-id .uos-brand-copy strong{font-size:11px;font-weight:500;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .uos .uos-cover-id .uos-brand-copy small,.uos-cover-id [data-card-name]:empty{display:none}
