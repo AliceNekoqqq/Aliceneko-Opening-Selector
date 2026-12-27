@@ -10,7 +10,7 @@ import {requestCharacterCard} from './character-card-request.js';
 import {openingStamp} from './opening-generation.js';
 import {saveOpeningOrder} from './opening-order.js';
 import {createOpeningOrderEditor} from './opening-order-editor.js';
-import {createSettingsViews,createOpeningPicker,pinAuthorPreviews,organizePageSettings,addSettingsFinder} from './author-settings-layout.js';
+import {createSettingsViews,createOpeningPicker,organizePageSettings} from './author-settings-layout.js';
 import {readPeopleRoster,applyPeopleRoster,filterRosterNames} from './opening-people.js';
 import {createOpeningPeopleEditor} from './opening-people-editor.js';
 import {createWorldbookPresetEditor} from './worldbook-preset-editor.js';
@@ -27,6 +27,7 @@ import {createOpeningFavoritesUI} from './opening-favorites-ui.js';
 import {createAuthorOpeningCard} from './author-opening-card.js';
 import {createAuthorPagePreview} from './author-page-preview.js';
 import {createThemeBackgroundController,createThemeBackgroundService} from './theme-backgrounds.js';
+import {createAuthorDesk} from './author-desk.js';
 import {THEMES} from './themes.js';
 import {defaultCoverStyles} from './default-covers.js';
 import {OPENING_LAYOUTS,openingLayout,coverPresentation,applyOpeningCardCover} from './opening-presentation.js';
@@ -66,7 +67,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   function closeThemePreviews(){
     themePreviewControllers.forEach(controller=>controller.close());themePreviewControllers=[];
   }
-  let unpinPreviews,mediaPlayer,settingsFields,worldbookEditor,openingPreview,pagePreview,favoriteUI,blindBox,generator,peopleEditor,moduleHelp;
+  let disposeDesk,mediaPlayer,settingsFields,worldbookEditor,openingPreview,pagePreview,favoriteUI,blindBox,generator,peopleEditor,moduleHelp;
   let disposed=false,activePopup=null,cancelSettingsPrompt=()=>{},cancelPresetDelete=()=>{};
   const worldbookRequests=createLatestRequest();
   let clearDesign, lastDesign, lastStoryMap, authorMapView=null, authorModeSwitch=null;
@@ -285,9 +286,9 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     frame.setAttribute('data-uos-frame','');
     const kind=selector.includes('theme')?'theme':'settings';
     const viewport=hostDoc.defaultView;
-    const width=Math.min(kind==='theme'?460:780,Math.max(260,viewport.innerWidth-24));
-    const height=Math.min(kind==='theme'?520:740,Math.max(260,viewport.innerHeight-24));
-    frame.style.cssText=`position:fixed!important;left:${Math.max(12,(viewport.innerWidth-width)/2)}px!important;top:${Math.max(12,(viewport.innerHeight-height)/2)}px!important;width:${width}px!important;height:${height}px!important;border:0!important;margin:0!important;padding:0!important;z-index:99990!important;background:transparent!important;border-radius:16px!important;clip-path:inset(0 round 16px)!important;color-scheme:normal!important;display:block!important;pointer-events:auto!important`;
+    const width=Math.min(kind==='theme'?460:1160,Math.max(260,viewport.innerWidth-24));
+    const height=Math.min(kind==='theme'?520:840,Math.max(260,viewport.innerHeight-24));
+    frame.style.cssText=`position:fixed!important;left:${Math.max(12,(viewport.innerWidth-width)/2)}px!important;top:${Math.max(12,(viewport.innerHeight-height)/2)}px!important;width:${width}px!important;height:${height}px!important;max-width:calc(100vw - 12px)!important;max-height:calc(100dvh - 12px)!important;border:0!important;margin:0!important;padding:0!important;z-index:99990!important;background:transparent!important;border-radius:16px!important;clip-path:inset(0 round 16px)!important;color-scheme:normal!important;display:block!important;pointer-events:auto!important`;
     try{
       (hostDoc.body||hostDoc.documentElement).append(frame);
       const frameDoc=frame.contentDocument;
@@ -310,7 +311,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
           moduleHelp.close();
           if(selector.includes('settings')){
             orderEditor?.dispose();orderEditor=null;draftOpeningOrder=null;
-            unpinPreviews?.();unpinPreviews=null;
+            disposeDesk?.();disposeDesk=null;
             pagePreview?.dispose();pagePreview=null;
             const hadDraft=Boolean(draft);draft=null;settingsDraftBaseline=null;
             applyBrandVisibility(root,config.branding);worldbookEditor.reset();renderMusic(config.music);
@@ -444,7 +445,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     ensureUpdateSettings(dlg);
     moduleHelp.attach(dlg.querySelector('.uos-sheet-head'),'authorSettings',{before:dlg.querySelector('[data-close]')});
     for(const [tab,topic,title] of [['openings','cards','开场白设置'],['worldbooks','worldbooks','世界书预设'],['bgm','music','BGM 与歌词'],['diagnostics','diagnostics','制卡检查'],['updates','updates','插件更新']]){const panel=dlg.querySelector(`[data-tab-panel="${tab}"]`);if(panel&&!panel.querySelector(`[data-module-help-heading="${topic}"]`))moduleHelp.heading(panel,topic,title)}
-    unpinPreviews?.();draft ||= normalize(config);pagePreview?.dispose();orderEditor?.dispose();
+    disposeDesk?.();draft ||= normalize(config);pagePreview?.dispose();orderEditor?.dispose();
     const openingBaseline=openingStamp(character()),savedSettingsBaseline=structuredClone(character()?.data?.extensions?.[KEY]??character()?.extensions?.[KEY]);
     const settingsIdentity={characterId:context()?.characterId,avatar:character()?.avatar,chatId:context()?.chatId};
     draftOpeningOrder=greetingList().map((_,i)=>i);
@@ -531,9 +532,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     const design=createDesignEditor({el,design:draft.design,fileField,palette,refresh:()=>{studio.refresh();pagePreview.refresh()}});
     const selectPage=organizePageSettings({el,page:pageFields,studio:studio.element,layout,header,design});
     fields.append(graph);
-    const views=createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]},{id:'map',label:'故事图谱',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});
-    addSettingsFinder({el,sheet:dlg,views,selectPage,hasEntries:editorRows.length>0});
-    unpinPreviews=pinAuthorPreviews(dlg);
+    const views=createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields]},{id:'preview',nodes:[pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list]},{id:'people',nodes:[recognition]},{id:'map',label:'故事图谱',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});
     renderMusicSettings({root:dlg,settings:draft,isCurrent:settingsFields.isCurrent,
       fields:settingsFields,renderMusic});
     const diag=$('[data-diagnostics]');diag.replaceChildren();for(const [key,value] of diagnostics()){const row=el('div','uos-diagnostic-row');row.append(el('span','',key),el('strong','',value));diag.append(row)}
@@ -543,6 +542,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
       dlg.querySelectorAll('[data-tab-panel]').forEach(panel=>panel.hidden=panel.dataset.tabPanel!==button.dataset.tab);
     });
     settingsDraftBaseline=JSON.stringify(normalize({...draft,theme:displayTheme}));
+    disposeDesk=createAuthorDesk({el,sheet:dlg,views,selectPage,rows:editorRows,list,picker:openingPicker,draft,preview:pagePreview.element,recognition,dirty:hasUnsavedSettings});
     saveSettingsToCard=async({closeOnSuccess=true,commitPresetDraft=false}={})=>{
       if(settingsSaving||disposed||!draft)return false;
       if(pendingSettingsTasks>0||graph.isUploading()){status('文件仍在处理，请稍候后再保存。');return false}

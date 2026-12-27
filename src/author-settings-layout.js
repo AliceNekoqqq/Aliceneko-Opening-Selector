@@ -1,9 +1,14 @@
+import {action,icon,searchBox} from './settings-ui.js';
 // Keep every editor mounted so changing views never clears pending fields.
 export function createSettingsViews({el,fields,views,initial}){
-  const nav=el('nav','uos-settings-views');nav.setAttribute('aria-label','开场白设置分区');const buttons=new Map();
-  function select(id){for(const view of views){const active=view.id===id;if(active)view.onShow?.();for(const node of view.nodes)node.hidden=!active;buttons.get(view.id).setAttribute('aria-pressed',String(active))}}
-  for(const view of views){const button=el('button','uos-icon',view.label);button.type='button';button.onclick=()=>select(view.id);buttons.set(view.id,button);nav.append(button)}
-  fields.prepend(nav);select(initial||views[0].id);return {select};
+  function select(id){
+    for(const view of views){
+      const active=view.id===id;
+      for(const node of view.nodes)node.hidden=!active;
+      if(active)view.onShow?.();
+    }
+  }
+  select(initial||views[0].id);return {select};
 }
 export function createOpeningPicker({el,container,rows,getEntries}){
   const tools=el('div','uos-opening-picker'),field=el('label'),caption=el('span','','正在编辑'),select=el('select'),previous=el('button','uos-icon','←'),next=el('button','uos-icon','→');
@@ -12,7 +17,7 @@ export function createOpeningPicker({el,container,rows,getEntries}){
   function refresh(){const entries=getEntries();options.forEach((option,i)=>option.textContent=`${String(i+1).padStart(2,'0')} · ${entries[i]?.title||'未命名开场'}`);select.value=String(current);previous.disabled=current===0;next.disabled=current===rows.length-1;rows.forEach((row,i)=>{row.hidden=i!==current;row.open=i===current})}
   select.onchange=()=>{current=Number(select.value);refresh()};previous.onclick=()=>{if(current>0){current--;refresh()}};next.onclick=()=>{if(current<rows.length-1){current++;refresh()}};
   if(rows.length)container.prepend(tools);else container.append(el('p','uos-help','还没有备用开场，可返回首页生成第一条，或在酒馆角色编辑器中添加。'));
-  refresh();return {refresh};
+  refresh();return {refresh,get current(){return current},pick(index){current=index;refresh()}};
 }
 
 // Keep the sheet as the only scroll surface. Fit each preview at its natural
@@ -23,13 +28,14 @@ export function pinAuthorPreviews(sheet){
   const previews=sheet.querySelectorAll('.uos-preview-dock > .uos-studio-art,.uos-preview-dock > .uos-card-preview');
   function fit(node){
     if(!node.offsetHeight)return;
-    const max=Math.max(70,Math.min(sheet.clientHeight*.34,sheet.clientHeight-head.offsetHeight-180));
+    const side=node.closest('.sw-card-side')&&view.innerWidth>=980;
+    const max=Math.max(70,Math.min(sheet.clientHeight*(side ? .62 : .3),sheet.clientHeight-head.offsetHeight-200));
     const scale=Math.min(1,max/node.offsetHeight);
     node.style.transform='scale('+scale+')';
     node.parentElement.style.height=Math.ceil(node.offsetHeight*scale)+'px';
   }
   function resize(){
-    sheet.style.setProperty('--preview-top',head.offsetHeight+parseFloat(view.getComputedStyle(head).top)+'px');
+    sheet.style.setProperty('--preview-top','0px');
     previews.forEach(fit);
   }
   const observer=new view.ResizeObserver(entries=>{
@@ -44,36 +50,16 @@ export function pinAuthorPreviews(sheet){
 export function organizePageSettings({el,page,studio,layout,header,design}){
   const group=id=>design.querySelector('[data-design-group="'+id+'"]');
   const art=group('art'),motion=group('motion'),colors=group('colors'),cards=group('cards');
-  const cover=el('section'),sections=[
-    ['cover','封面与标题','标题特效、背景图',cover],
-    ['colors','配色与字体','页面颜色、字体',colors],
-    ['layout','布局与卡片','手机布局、尺寸',layout],
-    ['header','页眉与动效','标识、抽卡、动效',header],
-  ];
-  const menu=el('nav','uos-page-menu');
-  menu.setAttribute('aria-label','页面与外观分区');
-  function select(key){
-    for(const [id,,,panel] of sections){
-      panel.hidden=id!==key;
-      menu.querySelector('[data-page-part="'+id+'"]').setAttribute('aria-pressed',String(id===key));
-    }
-  }
-  // Group the image controls with the fixed cover preview.
+  const cover=el('section'),sections={cover,colors,layout,header};
   studio.querySelector('.uos-preview-dock').after(art);
   for(const child of [...page.children])if(!child.matches('h3'))cover.append(child);
   layout.append(cards);header.append(motion);
   colors.open=cards.open=motion.open=true;
-  for(const [id,name,caption,panel] of sections){
-    const button=el('button');button.type='button';button.dataset.pagePart=id;
-    button.append(el('strong','',name),el('small','',caption));
-    button.onclick=()=>select(id);menu.append(button);
-    panel.dataset.pageSection=id;
-    panel.classList.add('uos-page-section');
-    page.append(panel);
+  for(const [key,panel] of Object.entries(sections)){
+    panel.dataset.pageSection=key;
+    panel.classList.add('uos-page-section');page.append(panel);
   }
-  page.querySelector('h3').after(menu);
-  select('cover');
-  return select;
+  return key=>{for(const [id,panel] of Object.entries(sections))panel.hidden=id!==key};
 }
 
 // Each search result names its scope. Index settings only, never the author's
@@ -91,64 +77,56 @@ const destinations=[
   ['页眉显示','看板娘 logo 红豆粉 大标题','page','header','.uos-branding-options'],
   ['卡池与抽卡','盲盒 抽卡','page','header','.uos-blind-toggle'],
   ['前景动效','花瓣 萤火虫 密度 速度','page','header','[data-design-group=motion]'],
-  ['整页预览','手机 电脑 实时预览','page','cover','.uos-page-preview'],
+  ['整页预览','手机 电脑 实时预览','preview'],
   ['标题、简介与登场人物','卡片标注 人物 开场白','edit','','.uos-entry-info'],
   ['封面尺寸、图片与取景','图片 上传封面 裁切 整图卡片 自定义高度','edit','','.uos-cover-settings'],
   ['整图文字与排版','配色 颜色 字体 字号 字重 衬底 透明度','edit','','.uos-poster-style-settings'],
   ['分组与筛选标签','分类 过滤 标签','edit','','.uos-entry-tags'],
-  ['人物识别','高级 世界书 识别 别名 排除','edit','','details.uos-settings-group'],
+  ['标题与人物识别','高级 世界书 识别 别名 排除','people'],
   ['调整顺序','排序 拖动 开场顺序','order'],
-  ['故事图谱','关系图 节点 连线','map'],
+  ['故事图谱','关系图 节点 连线 颜色 配色','map'],
   ['世界书预设','关联 条目','worldbooks'],
   ['背景音乐与歌词','音乐 bgm lrc 歌词','bgm'],
   ['制卡检查','检查 诊断','diagnostics'],
   ['检查更新','版本 自动更新','updates'],
 ];
-export function addSettingsFinder({el,sheet,views,selectPage,hasEntries}){
-  const area=el('div','uos-settings-finder'),input=el('input'),results=el('div','uos-find-results');
-  input.type='search';input.placeholder='查找设置，如字号、透明度、抽卡';
-  input.setAttribute('aria-label','查找设置');input.autocomplete='off';
-  area.append(input,results);results.hidden=true;
-  const welcome=sheet.querySelector(':scope > .uos-mascot-note .uos-mascot-note-copy');
-  if(welcome)welcome.replaceChildren(area);
-  else sheet.querySelector('.uos-tabs').before(area);
-  function clear(){input.value='';results.replaceChildren();results.hidden=true}
-  function jump(view,part,selector){
-    clear();input.blur();
-    const tab=['page','edit','map','order'].includes(view)?'openings':view;
-    sheet.querySelector('[data-tab="'+tab+'"]').click();
-    if(tab==='openings')views.select(view);
-    if(part)selectPage(part);
-    const panel=sheet.querySelector('[data-tab-panel="'+tab+'"]');
-    const scope=view==='edit'&&selector!=='details.uos-settings-group'?panel.querySelector('.uos-settings-entry:not([hidden])'):panel;
-    const target=selector?scope?.querySelector(selector):view==='order'||view==='map'?panel.querySelector('.uos-openings-settings > :not(nav):not([hidden])'):null;
-    const node=target||panel;
-    for(let p=node;p&&p!==panel;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
-    const focus=node.tagName==='DETAILS'?node.querySelector('summary'):node;
-    if(!focus.hasAttribute('tabindex')&&!focus.matches('button,input,summary,select'))focus.tabIndex=-1;
-    focus.focus({preventScroll:true});
-    const sticky=node.closest('.uos-settings-entry,.uos-studio')?.querySelector('.uos-preview-dock');
-    const top=sheet.querySelector('.uos-sheet-head').offsetHeight+(sticky?.offsetHeight||0)+16;
-    sheet.scrollTop+=focus.getBoundingClientRect().top-sheet.getBoundingClientRect().top-top;
-    if(!sheet.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion:reduce)').matches)
-      focus.animate?.([{outline:'2px solid var(--accent)'},{outline:'2px solid transparent'}],{duration:1400});
-  }
-  input.oninput=()=>{
+
+export function addSettingsFinder({el,side,go,picker,rows,design}){
+  const area=el('div','uos-settings-finder'),{wrap,input}=searchBox(el,'查找设置，如字号、颜色','查找设置');
+  const results=el('div','uos-find-results');
+  area.append(wrap,results);side.prepend(area);results.hidden=true;
+  function clear(){input.value='';results.replaceChildren();results.hidden=true;side.removeAttribute('data-searching')}
+  function find(){
     const words=input.value.toLowerCase().trim().split(/\s+/);
-    results.replaceChildren();results.hidden=!words[0];if(results.hidden)return;
+    if(!words[0])return clear();
+    results.replaceChildren();results.hidden=false;side.dataset.searching='';
     for(const [title,tags,view,part,selector] of destinations){
-      if(view==='edit'&&!hasEntries&&selector!=='details.uos-settings-group')continue;
-      const scope=view==='page'?'页面与外观':view==='edit'?'编辑开场':'作者设置';
-      if(!words.every(word=>(scope+title+' '+tags).toLowerCase().includes(word)))continue;
-      const button=el('button');button.type='button';
-      button.append(el('span','',title),el('small','',scope));
-      button.onclick=()=>jump(view,part,selector);results.append(button);
+      if(view==='edit'&&!rows.length)continue;
+      const scope=view==='edit'?'开场 '+String(picker.current+1).padStart(2,'0'):
+        part==='colors'?'页面':part==='cover'?'页首':view==='map'?'图谱':view==='page'?'页面与外观':'作者设置';
+      if(!words.every(word=>(scope+' '+title+' '+tags).toLowerCase().includes(word)))continue;
+      const name=view==='map'&&/颜色|配色/.test(input.value)?'节点与连线颜色':title;
+      const b=action(el,name,'',()=>{clear();go(part||view,selector)},'sw-result');
+      b.append(el('small','',scope),icon(el,'go'));
+      if(part==='colors'||selector==='.uos-cover-colors'||selector==='.uos-poster-style-settings'){
+        const dots=el('div','sw-dots');
+        const keys=part==='colors'?['accent','text','surface']:selector==='.uos-cover-colors'?['coverShade','coverInk','coverAccent']:[];
+        const swatches=part==='colors'?side.closest('.uos-sheet').querySelectorAll('.uos-color-line input'):
+          keys.length?side.closest('.uos-sheet').querySelectorAll('.uos-cover-color input[type=color]'):
+          rows[picker.current].querySelectorAll('.uos-poster-color-field input[type=color]:enabled');
+        for(const sw of swatches){const dot=el('i');dot.style.backgroundColor=sw.value;dots.append(dot)}
+        const n=keys.length?keys.filter(k=>design[k]).length:swatches.length;
+        dots.append(el('span','',n?n+' 项自定义':'随主题'));b.append(dots);
+      }
+      results.append(b);
     }
     if(!results.children.length)results.append(el('p','uos-help','没有找到，试试「配色」「封面」或「人物」。'));
+  }
+  input.oninput=find;
+  input.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==='Escape'&&input.value){e.preventDefault();e.stopPropagation();clear()}
+    if(e.key==='Enter'){e.preventDefault();results.querySelector('button')?.click()}
   };
-  input.onkeydown=event=>{
-    if(event.isComposing)return;
-    if(event.key==='Escape'&&input.value){event.stopPropagation();event.preventDefault();clear()}
-    if(event.key==='Enter'){event.preventDefault();results.querySelector('button')?.click()}
-  };
+  return clear;
 }

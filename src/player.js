@@ -1,3 +1,5 @@
+import {installPlayerDesk} from './player-desk.js';
+import {SETTINGS_CSS} from './settings-styles.js';
 import {normalizeMap,mapEntry} from './story-map.js';
 import {mountDesign} from './card-design.js';
 import {createModuleHelp} from './module-help.js';
@@ -329,7 +331,7 @@ export function mountPlayerSelector(startDocument=document,helperApi,{background
   const helper=helperApi||host.TavernHelper||host;
   const readWorldbookPeople=createWorldbookPeopleReader(()=>[helperApi,startDocument?.defaultView?.TavernHelper,startDocument?.defaultView,host.TavernHelper,host]);
   const worldbookPresetManager=createWorldbookPresetManager(()=>[helperApi,startDocument?.defaultView?.TavernHelper,startDocument?.defaultView,host.TavernHelper,host],()=>{const context=host.SillyTavern?.getContext?.();return context?.characters?.[context.characterId]});
-  const style=doc.createElement('style');style.dataset.uosUserStyle='';style.textContent=CSS+DISPLAY_MODE_CSS+BRAND_CSS+PLAYER_BRAND_SETTINGS_CSS+defaultCoverStyles('.uos-user-panel')+OPENING_LAYOUT_CSS+OPENING_CATEGORY_CSS+OPENING_ACTION_CSS+OPENING_FAVORITES_CSS+BLIND_BOX_CONTROL_CSS+'\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}';(doc.head||doc.documentElement).append(style);
+  const style=doc.createElement('style');style.dataset.uosUserStyle='';style.textContent=CSS+DISPLAY_MODE_CSS+BRAND_CSS+PLAYER_BRAND_SETTINGS_CSS+defaultCoverStyles('.uos-user-panel')+OPENING_LAYOUT_CSS+OPENING_CATEGORY_CSS+OPENING_ACTION_CSS+OPENING_FAVORITES_CSS+BLIND_BOX_CONTROL_CSS+'\n.uos-user-default-cover{height:120px;margin:0 0 12px;border-radius:10px;background-position:center;background-size:cover;background-color:var(--surface)}.uos-user-panel[data-theme] .uos-user-card::before{position:absolute;float:none;top:22px;left:22px;margin:0;z-index:2;padding:2px 7px;border-radius:5px;background:#111a20b3;color:#fff;opacity:1}'+SETTINGS_CSS;(doc.head||doc.documentElement).append(style);
   let trigger=null,triggerDrag=null,stopTriggerBrand=()=>{},triggerCount=null,panelSession=null,updating=false;
   const el=(tag,className,text)=>{const node=doc.createElement(tag);node.className=className;if(text!=null)node.textContent=String(text);return node};
   const state=()=>readPlayerState(host.SillyTavern?.getContext?.(),helper);
@@ -676,6 +678,13 @@ export function mountPlayerSelector(startDocument=document,helperApi,{background
     });
     session.setGuard({confirm:async()=>{if(cardSaving){status.textContent='正在保存角色卡，请等待完成。';return false}moduleHelp.close();peopleEditor.close();return await generator.prepareForUpdate()&&playerDraftGuard.confirm()},close:()=>playerDraftGuard.close()});
     const confirmPlayerChanges=()=>playerDraftGuard.confirm();
+    installPlayerDesk({el,panel,session,settings,button:settingsButton,themeSelect:select,layoutSelect,floatingStyleSelect,
+      blindBox,blindToggle:settings.querySelector('.uos-blind-preference'),brandVisibility,exclusion,personSettings,edits,updateSettings,status,
+      editFields,labelInputs,saveCardEdits,saveEdits,saveLocalDraft,authorEntries,version:VERSION,cardTitle:authorConfig.title||cardCharacter?.data?.name||'选择故事的起点',
+      changes:()=>unsavedPlayerGroups(playerBaseline,readPlayerDraft()),
+      confirmClose:()=>!cardSaving&&confirmPlayerChanges(),
+      resolve:entry=>resolveDisplayEntry(entry,authorEntries[entry.index],collectEdits()[entry.index],[...authorExcluded,...localExcluded],readPeopleRoster(host,snapshot.avatar)),
+    });
     const worldbookRequests=createLatestRequest();session.own(()=>worldbookRequests.invalidate());
     async function refreshWorldbook(refresh=false){
       const isCurrent=worldbookRequests.begin(()=>{
