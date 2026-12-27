@@ -2,7 +2,7 @@ import {createCoverStudio} from './cover-studio.js';
 import {renderAuthorCover,bindCoverMenu} from './author-cover.js';
 import {normalizeMap,mapEntry} from './story-map.js';
 import {createMapEditor} from './map-editor.js';
-import {normalizeDesign,mountDesign,createDesignEditor} from './card-design.js';
+import {normalizeDesign,mountDesign,createDesignEditor,readThemePalette} from './card-design.js';
 import {createModuleHelp} from './module-help.js';
 import {createLatestRequest} from './latest-request.js';
 import {createAuthorPopupSession} from './author-popup-session.js';
@@ -10,7 +10,7 @@ import {requestCharacterCard} from './character-card-request.js';
 import {openingStamp} from './opening-generation.js';
 import {saveOpeningOrder} from './opening-order.js';
 import {createOpeningOrderEditor} from './opening-order-editor.js';
-import {createSettingsViews,createOpeningPicker,pinAuthorPreviews} from './author-settings-layout.js';
+import {createSettingsViews,createOpeningPicker,pinAuthorPreviews,organizePageSettings,addSettingsFinder} from './author-settings-layout.js';
 import {readPeopleRoster,applyPeopleRoster,filterRosterNames} from './opening-people.js';
 import {createOpeningPeopleEditor} from './opening-people-editor.js';
 import {createWorldbookPresetEditor} from './worldbook-preset-editor.js';
@@ -452,13 +452,14 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     const studio=createCoverStudio({el,draft,root,refresh:()=>pagePreview?.refresh()});
     const pageTitle=field('页面标题',draft.title,value=>studio.setTitle(value));
     pageTitle.querySelector('input').maxLength=100;
-    const pageFields=el('section','uos-settings-group');pageFields.append(el('h3','','页面信息'),el('p','uos-help','先设置选择页的标题与导语，再编辑每条开场。'),pageTitle,field('页面导语',draft.subtitle,v=>draft.subtitle=v,true),studio.element);fields.append(pageFields);moduleHelp.attach(pageFields.querySelector('h3'),'page');
+    const pageFields=el('section','uos-settings-group');pageFields.append(el('h3','','页面与外观'),pageTitle,field('页面导语',draft.subtitle,v=>draft.subtitle=v,true),studio.element);fields.append(pageFields);moduleHelp.attach(pageFields.querySelector('h3'),'page');
+    const header=el('section'),layout=el('section');
     const brandOptions=el('div','uos-branding-options');brandOptions.append(el('strong','uos-branding-title','页眉显示'));
     const addBrandToggle=(key,label)=>{const row=el('label','uos-toggle'),input=el('input');input.type='checkbox';input.checked=draft.branding[key];input.setAttribute('aria-label',label);row.append(input,el('span','',label));input.onchange=()=>{draft.branding[key]=input.checked;applyBrandVisibility(root,draft.branding);pagePreview?.refresh()};brandOptions.append(row)};
-    addBrandToggle('mascot','显示看板娘 Logo');addBrandToggle('title','显示「红豆粉开场白选择器」大标题');brandOptions.append(el('p','uos-help','底部来源信息会一直保留。'));pageFields.append(brandOptions,openingBlindBoxToggle(el,blindBox));
+    addBrandToggle('mascot','显示看板娘 Logo');addBrandToggle('title','显示「红豆粉开场白选择器」大标题');brandOptions.append(el('p','uos-help','底部来源信息会一直保留。'));header.append(brandOptions,openingBlindBoxToggle(el,blindBox));
     const layoutField=el('label','uos-layout-field'),layoutSelect=el('select');layoutField.append(el('span','','页面版式'),layoutSelect);layoutSelect.setAttribute('aria-label','页面版式');
     for(const [id,name] of OPENING_LAYOUTS){const option=el('option','',name);option.value=id;layoutSelect.append(option)}layoutSelect.value=draft.layout;
-    layoutSelect.onchange=()=>{draft.layout=openingLayout(layoutSelect.value);for(const preview of fields.querySelectorAll('.uos-layout-preview'))preview.dataset.layout=draft.layout};pageFields.append(layoutField,el('p','uos-help','版式与主题可以自由搭配；原有卡片保留当前排列。'));
+    layoutSelect.onchange=()=>{draft.layout=openingLayout(layoutSelect.value);for(const preview of fields.querySelectorAll('.uos-layout-preview'))preview.dataset.layout=draft.layout};layout.append(layoutField,el('p','uos-help','版式与主题可以自由搭配；原有卡片保留当前排列。'));
     const phone=el('div','uos-phone-layout');
     phone.setAttribute('role','group');phone.setAttribute('aria-label','手机卡片布局');
     const syncPhone=()=>{
@@ -476,7 +477,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
       phone.append(button);
     }
     syncPhone();
-    pageFields.append(el('strong','','手机卡片布局'),phone,el('p','uos-help','仅影响宽度不超过 600 像素的开场列表。整图卡片显示渐变海报，图文分开样式保留独立文字区。'));
+    layout.append(el('strong','','手机卡片布局'),phone,el('p','uos-help','仅影响宽度不超过 600 像素的开场列表。整图卡片显示渐变海报，图文分开样式保留独立文字区。'));
     const previewDraft=draft;
     pagePreview=createAuthorPagePreview({doc:activePopup.frame.contentDocument,watch:dlg,host,backgroundService,
       readModel:()=>{
@@ -498,36 +499,40 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     const greetings=greetingList();const items=entries();items.forEach((entry,i)=>{
       draft.entries[i]={...entry,...draft.entries[i]};entry=draft.entries[i];const box=el('details','uos-entry uos-settings-entry');box.open=i===0;const entryHeading=el('summary','',`第 ${i+1} 条 · ${entry.title||'未命名开场'}`);box.append(entryHeading);box.addEventListener('toggle',()=>{if(box.open)for(const other of list.querySelectorAll('.uos-settings-entry'))if(other!==box)other.open=false});
       if(greetings[i]){const source=el('details','uos-source');source.append(el('summary','','查看原开场正文'),el('pre','',greetings[i]));box.append(source)}
-      box.append(el('p','uos-help','卡片实时预览 · 保存后才会写入角色卡'));
+      box.append(el('p','uos-help','卡片实时预览 · 仅修改当前开场'));
       const previewWrap=el('div','uos-layout-preview uos-preview-dock');previewWrap.dataset.layout=draft.layout;
       const preview=el('div','uos-card uos-card-preview'),cover=el('div','uos-cover'),body=el('div','uos-card-body');
       cover.append(el('span','uos-number',String(i+1).padStart(2,'0')));
       const label=el('span','uos-label'),title=el('strong'),description=el('div','uos-description'),namesPreview=el('p','uos-card-names'),categoryPreview=el('div','uos-opening-tags');body.append(label,title,description,namesPreview,categoryPreview);preview.append(cover,body);previewWrap.append(preview);box.append(previewWrap);
       let coverSettings,posterStyleSettings;
       const updatePreview=()=>{entryHeading.textContent=`第 ${i+1} 条 · ${entry.title||'未命名开场'}`;label.textContent=entry.label||`OPENING ${String(i+1).padStart(2,'0')}`;title.textContent=entry.title;description.textContent=entry.description;namesPreview.textContent=`登场人物 · ${typeof entry.names==='string'?entry.names||'未识别':'保存后重新自动识别'}`;applyOpeningCardCover(preview,cover,entry,greetings[i]||entry.title,i,host,{shade:true});const metadata=openingMetadata(entry);categoryPreview.replaceChildren();for(const text of [metadata.group?`分组 · ${metadata.group}`:'',...metadata.tags].filter(Boolean))categoryPreview.append(el('span','',text));coverSettings?.refresh();posterStyleSettings?.refresh();orderEditor?.refresh();openingPicker?.refresh();pagePreview?.refresh()};updatePreview();
-      const group=el('div','uos-fields');group.append(
+      const group=el('div','uos-fields uos-entry-info');group.append(
         field('标题',entry.title,v=>{entry.title=v;updatePreview()}),
         field('卡片标注',entry.label,v=>{entry.label=v;updatePreview()}),
         field('登场人物（逗号分隔；留空恢复自动，输入“无”隐藏）',entry.names===''?'无':entry.names||'',v=>{if(v.trim()==='')delete entry.names;else entry.names=v.trim()==='无'?'':v;manuallyEditedNames.add(i);updatePreview()}),
-        field('简介',entry.description,v=>{entry.description=v;updatePreview()},true),
-        fileField('上传封面（原图 8 MB 内）','image/png,image/jpeg,image/webp,image/gif',8*1048576,async(v,file,settings)=>{const next=await optimizeCoverData(v,file,doc);if(!settingsFields.isCurrent(settings))return;if(next.length>1400000)throw Error('压缩后仍超过约 1 MB，请换更小的图片；GIF 动图不会压缩');entry.image=next;updatePreview();return next.length<v.length?`封面已压缩：${Math.round(v.length/1024)} KB → ${Math.round(next.length/1024)} KB，保存后随卡导出。`:'封面已载入；原图更小或不支持压缩，保存后随卡导出。'}));
+        field('简介',entry.description,v=>{entry.description=v;updatePreview()},true));
+      const uploadCover=fileField('上传封面（原图 8 MB 内）','image/png,image/jpeg,image/webp,image/gif',8*1048576,async(v,file,settings)=>{const next=await optimizeCoverData(v,file,doc);if(!settingsFields.isCurrent(settings))return;if(next.length>1400000)throw Error('压缩后仍超过约 1 MB，请换更小的图片；GIF 动图不会压缩');entry.image=next;updatePreview();return next.length<v.length?`封面已压缩：${Math.round(v.length/1024)} KB → ${Math.round(next.length/1024)} KB，保存后随卡导出。`:'封面已载入；原图更小或不支持压缩，保存后随卡导出。'});
       box.append(group);
-      const categories=el('div','uos-fields');categories.append(field('分组（留空表示未分组）',entry.group,v=>{entry.group=openingMetadata({group:v}).group;updatePreview()}),field('筛选标签（逗号分隔）',openingMetadata(entry).tags.join('、'),v=>{entry.tags=openingMetadata({tags:v}).tags;updatePreview()}));box.append(categories,el('p','uos-help','同名分组会自动合并。筛选标签最多 12 个，每个最多 30 字，例如：雨夜、重逢。'));
-      coverSettings=createCoverSettings({el,entry,onChange:updatePreview});box.append(coverSettings.element);
-      posterStyleSettings=createPosterStyleSettings({el,entry,onChange:updatePreview});box.append(posterStyleSettings.element);
+      const tags=el('details','uos-entry-tags');tags.append(el('summary','','分组与筛选标签'));
+      const categories=el('div','uos-fields');categories.append(field('分组（留空表示未分组）',entry.group,v=>{entry.group=openingMetadata({group:v}).group;updatePreview()}),field('筛选标签（逗号分隔）',openingMetadata(entry).tags.join('、'),v=>{entry.tags=openingMetadata({tags:v}).tags;updatePreview()}));tags.append(categories,el('p','uos-help','同名分组会自动合并。筛选标签最多 12 个，每个最多 30 字，例如：雨夜、重逢。'));
+      coverSettings=createCoverSettings({el,entry,onChange:updatePreview});coverSettings.element.querySelector('summary').textContent='封面图片、尺寸与取景';box.append(coverSettings.element);
+      posterStyleSettings=createPosterStyleSettings({el,entry,onChange:updatePreview});posterStyleSettings.element.querySelector('summary').textContent='整图卡片 · 文字与排版';box.append(posterStyleSettings.element);
       if(entry.nameSuggestions?.length){const accept=el('button','uos-icon',`采纳候选：${entry.nameSuggestions.join('、')}`);accept.type='button';accept.onclick=()=>{entry.names=[...new Set([...(entry.names||'').split(/[、，,\/]/).filter(Boolean),...entry.nameSuggestions])].join('、');manuallyEditedNames.add(i);group.querySelectorAll('input,textarea')[2].value=entry.names;updatePreview();status('候选已填入人物字段，请检查后保存。')};box.append(accept)}
       if(greetings[i]){const propose=el('button','uos-icon','从原文生成文案建议');propose.type='button';propose.onclick=()=>{const next=suggest(greetings[i],i);entry.title=next.title;entry.description=next.description;const inputs=group.querySelectorAll('input,textarea');inputs[0].value=entry.title;inputs[3].value=entry.description;updatePreview();status(`第 ${i+1} 条建议已填入，检查后再保存。`)};box.append(propose)}
-      const clear=el('button','uos-icon','移除封面');clear.type='button';clear.onclick=()=>{entry.image='';updatePreview();status(`第 ${i+1} 条已改用主题排版封面`)};box.append(clear);list.append(box);editorRows.push(box);
+      const clear=el('button','uos-icon','移除封面');clear.type='button';clear.onclick=()=>{entry.image='';updatePreview();status(`第 ${i+1} 条已改用主题排版封面`)};coverSettings.element.querySelector('summary').after(uploadCover,clear);
+      box.append(tags);list.append(box);editorRows.push(box);
     });
     orderEditor=createOpeningOrderEditor({el,doc:activePopup.frame.contentDocument,getOrder:()=>draftOpeningOrder||[],getItems:()=>draft?.entries||[],isDisabled:()=>settingsSaving||disposed,onChange:order=>{draftOpeningOrder=order;pagePreview?.refresh()}});
     list.before(orderEditor.element);moduleHelp.attach(orderEditor.heading,'order');
     openingPicker=createOpeningPicker({el,container:list,rows:editorRows,getEntries:()=>draft?.entries||[]});list.after(recognition);
     const graph=createMapEditor({el,map:draft.storyMap,changed:()=>pagePreview.refresh(),getTheme:()=>displayTheme,
       getItems:()=>greetings.map((body,i)=>({body,names:previewDraft.entries[i]?.names,image:previewDraft.entries[i]?.image,title:previewDraft.entries[i]?.title||'开场 '+(i+1)}))});
-    const design=createDesignEditor({el,design:draft.design,fileField,refresh:()=>{studio.refresh();pagePreview.refresh()}});
-    pageFields.append(design);
+    const palette=readThemePalette(root);
+    const design=createDesignEditor({el,design:draft.design,fileField,palette,refresh:()=>{studio.refresh();pagePreview.refresh()}});
+    const selectPage=organizePageSettings({el,page:pageFields,studio:studio.element,layout,header,design});
     fields.append(graph);
-    createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]},{id:'map',label:'故事图谱',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});
+    const views=createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]},{id:'map',label:'故事图谱',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});
+    addSettingsFinder({el,sheet:dlg,views,selectPage,hasEntries:editorRows.length>0});
     unpinPreviews=pinAuthorPreviews(dlg);
     renderMusicSettings({root:dlg,settings:draft,isCurrent:settingsFields.isCurrent,
       fields:settingsFields,renderMusic});

@@ -380,8 +380,62 @@
 .uos-settings-group h3,.uos-settings-entries h3{font-size:16px;margin:0 0 8px;color:var(--text)}
 .uos-settings-group>summary,.uos-settings-entry>summary{cursor:pointer;color:var(--accent);font-weight:650;line-height:1.6;overflow-wrap:anywhere}
 .uos-settings-group .uos-field{margin:14px 0}.uos-settings-group .uos-help{margin:8px 0}
-.uos-settings-views{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.uos-settings-views button{flex:1;min-height:44px;white-space:nowrap}
+/* Settings are portaled into their own iframe, outside [data-settings-dialog]. */
+.uos-sheet:has(.uos-settings-finder)>.uos-mascot-note{margin:0 0 12px;padding:8px 10px;gap:8px}
+.uos-sheet:has(.uos-settings-finder)>.uos-mascot-note .uos-mascot-note-avatar{width:44px;height:42px}
+.uos-sheet>.uos-mascot-note .uos-mascot-note-copy{flex:1;min-width:0}
+.uos-settings-finder input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:14px system-ui;background:var(--bg);color:var(--text)}
+.uos-settings-finder input::placeholder{color:var(--muted)}
+.uos-find-results{max-height:34vh;overflow:auto;overscroll-behavior:contain;margin-top:5px}
+.uos-find-results button{display:flex;align-items:center;text-align:left;width:100%;min-height:44px;gap:6px;padding:6px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);font:inherit}
+.uos-find-results button:hover,.uos-find-results button:focus-visible{background:var(--bg)}
+.uos-find-results small{color:var(--muted);margin-left:auto;white-space:nowrap}
+.uos-sheet .uos-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.uos-sheet .uos-tabs button{padding:7px 2px;white-space:normal;flex-direction:column;line-height:1.4;min-width:0}
+.uos-sheet .uos-tab-art{width:26px;height:26px}
+.uos-settings-views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.uos-settings-views button{min-width:0;min-height:44px;white-space:normal;padding:6px 4px!important}
+.uos-page-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.uos-page-menu button{display:grid;gap:3px;min-width:0;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:11px 12px;border-radius:11px;min-height:54px;line-height:1.4}
+.uos-page-menu strong{font-size:14px}
+.uos-page-menu small{font-size:12px;color:var(--muted)}
+.uos-page-menu button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 11%,var(--panel));border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.uos-page-menu button[aria-pressed=true] strong{color:var(--accent)}
+.uos-page-section{min-width:0}
+.uos-page-section>.uos-layout-field{margin:0 0 16px}
+.uos-page-section>.uos-blind-preference{padding:10px 0}
+.uos-openings-settings :is([data-design-group],.uos-entry-tags,.uos-cover-settings,.uos-poster-style-settings){
+  min-width:0;box-sizing:border-box;margin:12px 0;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text);
+}
+.uos-openings-settings :is([data-design-group],.uos-entry-tags,.uos-cover-settings,.uos-poster-style-settings)[open]{padding-bottom:12px}
+.uos-openings-settings :is([data-design-group],.uos-entry-tags,.uos-cover-settings,.uos-poster-style-settings)>summary{cursor:pointer;line-height:1.5;font-size:14px;font-weight:650;color:var(--text);padding:13px 0;min-height:46px}
+.uos-openings-settings [data-design-group]>label{display:grid;gap:5px;min-width:0;font-size:13px;color:var(--text);margin:12px 0}
+.uos-openings-settings [data-design-group] :is(select,button,input){box-sizing:border-box;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font-size:14px;padding:6px}
+.uos-openings-settings [data-design-group] :is(select,input){width:100%}
+.uos-openings-settings [data-design-group] input[type=range]{padding:0;accent-color:var(--accent)}
+.uos-openings-settings [data-design-group] button:disabled{opacity:.7;cursor:default}
+.uos-openings-settings [data-design-group] button:not(:disabled){color:var(--accent);border-color:var(--accent)}
+.uos-color-line{display:grid;grid-template-columns:minmax(53px,1fr) 46px 76px minmax(74px,auto);gap:9px;align-items:center;min-height:58px;border-bottom:1px solid var(--line);font-size:13px}
+.uos-color-line code{font:13px ui-monospace,monospace;color:var(--muted)}
+.uos-color-line code[data-custom=true]::after{content:'自定义';display:block;color:var(--accent);font:11px system-ui}
+.uos-color-footer{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:10px}
+.uos-color-status{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.uos-color-footer button{flex:none}
+.uos-palette-sample{display:grid;gap:3px;margin:8px 0;padding:13px;border:1px solid var(--line);border-left:5px solid var(--sample-accent);border-radius:var(--finish-corner);background:var(--sample-surface);color:var(--sample-text);font-size:13px}
+.uos-palette-sample strong{color:var(--sample-accent);font-size:17px}
+.uos-entry-tags .uos-field{margin:0}
+.uos-sheet :is(.uos-page-menu,.uos-settings-finder,[data-design-group]) :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(min-width:660px){.uos-page-menu{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:480px){
+ .uos-settings-views{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .uos-page-menu button{padding:9px 8px}
+ .uos-sheet .uos-tabs button{font-size:12px}
+ .uos-settings-finder input,.uos-openings-settings [data-design-group] select{font-size:16px}
+ .uos-color-line{grid-template-columns:44px minmax(0,1fr) 78px;gap:2px 9px;padding:7px 0}
+ .uos-color-line input{grid-row:1/3;grid-column:1}
+ .uos-color-line :is(span,code){grid-column:2}
+ .uos-color-line button{grid-column:3;grid-row:1/3}
+}
 .uos-settings-views button[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
 .uos-openings-settings>.uos-settings-group{border:0;border-radius:0;background:transparent;padding:4px 0;margin:8px 0}
 .uos-openings-settings .uos-settings-entry{border:0;border-radius:0;background:transparent;margin:0;padding:0}

@@ -5,7 +5,7 @@ import {createCoverSettings} from '../src/cover-settings.js';
 import {applyDesign,createDesignEditor,normalizeDesign} from '../src/card-design.js';
 
 function el(tag,className='',textContent=''){
-  return {tag,className,textContent,children:[],attrs:{},dataset:{},style:{},classList:{add(){}},
+  return {tag,className,textContent,children:[],attrs:{},dataset:{},style:{setProperty(key,value){this[key]=value}},classList:{add(){}},
     setAttribute(key,value){this.attrs[key]=value},append(...children){this.children.push(...children)}};
 }
 test('old and malformed settings retain classic layout and stable automatic covers',()=>{
@@ -119,4 +119,30 @@ test('masthead slider edits the draft and requests a live preview',()=>{
   assert.equal(design.mastheadOpacity,64);
   assert.equal(label.textContent,'页眉底衬强度 · 64%');
   assert.equal(refreshed,1);
+});
+
+test('page palette reset reflects theme values and preserves independent draft settings',()=>{
+  const design=normalizeDesign({accent:'#ff00ff',text:'#abcdef',font:'kai',shape:'round',coverAccent:'#771111'});
+  const palette={accent:'#32659b',text:'#263b57',surface:'#f7faff'};
+  let refreshed=0;
+  const editor=createDesignEditor({el,design,palette,fileField:()=>el('div'),refresh:()=>refreshed++});
+  const group=editor.children.find(node=>node.dataset.designGroup==='colors');
+  const sample=group.children.find(node=>node.className==='uos-palette-sample');
+  const [accent,text,surface]=group.children.filter(node=>node.className==='uos-color-line');
+  const [,picker,code,reset]=accent.children;
+  assert.equal(picker.value,'#ff00ff');
+  assert.equal(surface.children[3].disabled,true);
+  reset.onclick();
+  assert.equal(design.accent,'');assert.equal(picker.value,palette.accent);
+  assert.equal(code.textContent,'#32659B');assert.equal(reset.disabled,true);
+  assert.equal(sample.style['--sample-accent'],palette.accent);
+  assert.equal(design.text,'#abcdef');
+  picker.value='#888888';picker.oninput();assert.equal(reset.disabled,false);
+  const all=group.children.find(node=>node.className==='uos-color-footer').children[1];
+  all.onclick();
+  assert.equal(all.disabled,true);assert.equal(text.children[1].value,palette.text);
+  const saved=normalizeDesign(design);
+  assert.deepEqual([saved.accent,saved.text,saved.surface],['','','']);
+  assert.deepEqual([saved.font,saved.shape,saved.coverAccent],['kai','round','#771111']);
+  assert.equal(refreshed,3);
 });

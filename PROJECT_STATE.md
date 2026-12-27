@@ -1,6 +1,10 @@
 # PROJECT_STATE.md
 
-## 当前测试候选：v1.1.3-beta.15（封面配色和固定预览）
+## 当前测试候选：v1.1.3-beta.16（作者设置分区与随主题修复）
+- src/author-settings-layout.js 维护页面分区和查找设置的跳转目标。切换分区只改变显隐，保留草稿与固定预览。
+- src/card-design.js 使用当前主题的原始色值显示未覆盖的颜色。恢复随主题写入空值，不能把主题色固化到角色卡。页面、封面和单张整图卡片配色独立。
+
+## v1.1.3-beta.15（封面配色和固定预览）
 - design 的 coverShade / coverInk / coverAccent 为可选色值，留空随主题。pinAuthorPreviews 只管设置窗口里的预览尺寸，关闭时释放。
 
 ## v1.1.3-beta.14（页眉角色名居中）

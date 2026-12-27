@@ -12,7 +12,7 @@ const cardWidths = {
   wide:'repeat(auto-fill,minmax(min(100%,310px),1fr))',
   single:'minmax(0,1fr)',
 };
-const colors = {accent:'强调色',text:'文字',surface:'卡片底色'};
+const colors = {accent:'强调色',text:'文字色',surface:'卡片底色'};
 const validImage = value => typeof value==='string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 const bounded = (n,min,max,fallback) => Number.isFinite(n) ? Math.max(min,Math.min(max,n)) : fallback;
 export const DEFAULT_REVEAL=100;
@@ -109,10 +109,65 @@ export function applyDesign(root, raw, animate=true) {
 }
 let nextInstance=0;
 
-export function createDesignEditor({el,design,fileField,refresh}) {
+// A saved custom design shadows --accent and --text on the live selector.
+// Resolve the active theme without that scoped override, including theme switches.
+export function readThemePalette(root){
+  const doc=root.ownerDocument,probe=doc.createElement('div');
+  probe.className='uos';probe.dataset.theme=root.dataset.theme;probe.style.display='none';
+  doc.body.append(probe);
+  try{
+    const css=doc.defaultView.getComputedStyle(probe);
+    return Object.fromEntries(['text','accent','surface','panel','muted'].map(key=>[key,css.getPropertyValue('--'+key).trim()]));
+  }finally{probe.remove()}
+}
+
+function addPagePalette({el,design,refresh,palette,parent}){
+  const controls=[];
+  const sample=el('div','uos-palette-sample');
+  sample.append(el('strong','','开场卡片'),el('span','','标题、简介与强调色示意'));
+  const note=el('p','uos-help','这里调整页面和普通卡片。封面标题和整图卡片可单独配色。');
+  const status=el('div','uos-color-status');
+  status.setAttribute('role','status');
+  const reset=el('button','','全部随主题');
+  reset.type='button';reset.setAttribute('aria-label','页面配色全部随主题');
+  function sync(message=''){
+    for(const {key,color,clear,code} of controls){
+      const custom=Boolean(design[key]);
+      color.value=design[key]||palette[key]||'#000000';
+      code.textContent=color.value.toUpperCase();code.dataset.custom=String(custom);
+      clear.textContent=custom?'随主题':'已随主题';
+      clear.disabled=!custom;
+      clear.dataset.inherited=String(!custom);
+      sample.style.setProperty('--sample-'+key,color.value);
+    }
+    sample.style.fontFamily=designFont(design.font)||'var(--finish-font)';
+    reset.disabled=controls.every(row=>row.clear.disabled);
+    status.textContent=message;
+  }
+  parent.append(note,sample);
+  for(const [key,title] of Object.entries(colors)){
+    const line=el('div','uos-color-line'),color=el('input'),clear=el('button'),code=el('code');
+    color.type='color';color.setAttribute('aria-label','页面'+title);
+    clear.type='button';clear.setAttribute('aria-label',title+'随主题');
+    color.oninput=()=>{design[key]=color.value;sync();refresh()};
+    clear.onclick=()=>{design[key]='';sync(title+'已恢复为 '+(palette[key]||'主题色').toUpperCase());refresh()};
+    controls.push({key,color,clear,code});
+    line.append(el('span','',title),color,code,clear);parent.append(line);
+  }
+  reset.onclick=()=>{
+    for(const key of Object.keys(colors))design[key]='';
+    sync('页面三项配色已恢复随主题');refresh();
+  };
+  const footer=el('div','uos-color-footer');footer.append(status,reset);parent.append(footer);
+  sync();
+  return sample;
+}
+
+export function createDesignEditor({el,design,fileField,refresh,palette={}}) {
   const area = el('div','uos-map-editor');
-  function group(title) {
+  function group(title,key) {
     const body=el('details');
+    body.dataset.designGroup=key;
     body.append(el('summary','',title));
     area.append(body);
     return body;
@@ -129,7 +184,7 @@ export function createDesignEditor({el,design,fileField,refresh}) {
       option.value=key;
       box.append(option);
     }
-    box.value=initial;
+    box.setAttribute('aria-label',title);box.value=initial;
     box.onchange=()=>{onChange(box.value);refresh()};
     row(parent,title,box);
     return box;
@@ -142,7 +197,7 @@ export function createDesignEditor({el,design,fileField,refresh}) {
     input.oninput=()=>{design[key]=Number(input.value);caption.textContent=title+' · '+input.value+suffix;refresh()};
     wrap.append(caption,input);parent.append(wrap);
   }
-  const motion=group('前景动效');
+  const motion=group('前景动效','motion');
   const choices={'':'无',...effects};
   const boxes=[0,1].map(i=>choose(motion,i?'叠加效果':'主要效果',choices,design.effects[i]||'',()=>{
     design.effects=[...new Set(boxes.map(b=>b.value).filter(Boolean))];
@@ -150,13 +205,13 @@ export function createDesignEditor({el,design,fileField,refresh}) {
   }));
   slider(motion,'密度','amount',0.3,2,0.1);
   slider(motion,'速度','speed',0.3,2,0.1);
-  const art=group('背景图片');
+  const art=group('背景图片','art');
   const reset=el('button','','恢复主题背景');
   reset.type='button';
   const upload=fileField('上传横幅 · PNG、JPG、WebP','image/png,image/jpeg,image/webp',6*1024*1024,async(source,file)=>{
     if(!validImage(source))throw Error('请选择 PNG、JPG 或 WebP 图片');
-    const image=await optimizeCoverData(source,file,area.ownerDocument);
-    if(!area.isConnected)return;
+    const image=await optimizeCoverData(source,file,art.ownerDocument);
+    if(!art.isConnected)return;
     if(image.length>1400000)throw Error('压缩后仍超过约 1 MB，请使用更小的背景图');
     design.image=image;refresh();
   });
@@ -165,19 +220,13 @@ export function createDesignEditor({el,design,fileField,refresh}) {
   slider(art,'垂直取景','focus',0,100,1);
   slider(art,'页眉底衬强度','mastheadOpacity',mastheadOpacity.min,mastheadOpacity.max,1,'%');
   art.append(el('p','uos-help','调整封面下方的渐变深浅，保留上方背景。展开整页预览可实时查看。'));
-  const look=group('配色、字体和卡片');
-  for(const [key,title] of Object.entries(colors)) {
-    const line=el('div','row'), color=el('input'), clear=el('button','','随主题');
-    color.type='color';color.value=design[key]||({text:'#eeeeee',surface:'#242933',accent:'#ecbd91'})[key];
-    color.oninput=()=>{design[key]=color.value;clear.disabled=false;refresh()};
-    clear.type='button';clear.disabled=!design[key];
-    clear.onclick=()=>{design[key]='';clear.disabled=true;refresh()};
-    row(line,title,color);line.append(clear);look.append(line);
-  }
-  choose(look,'字体',{'':'随主题',system:'系统字体',song:'宋体',kai:'楷体',mono:'等宽'},design.font,k=>design.font=k);
-  choose(look,'卡片样式',{'':'随主题',square:'直角',round:'圆角',glass:'毛玻璃'},design.shape,k=>design.shape=k);
-  choose(look,'列表卡片宽度',{'':'跟随版式',narrow:'紧凑卡片',wide:'宽卡片',single:'单列通栏'},design.cardWidth||'',k=>design.cardWidth=k);
-  look.append(el('p','uos-help','故事目录版式始终为单列。每张封面的尺寸可在对应开场中设置。'));
-  slider(look,'卡片不透明度 %','opacity',0,100,1);
+  const look=group('页面配色与字体','colors');
+  const sample=addPagePalette({el,design,refresh,palette,parent:look});
+  choose(look,'字体',{'':'随主题',system:'系统字体',song:'宋体',kai:'楷体',mono:'等宽'},design.font,k=>{design.font=k;sample.style.fontFamily=designFont(k)||'var(--finish-font)'});
+  const cards=group('卡片外观','cards');
+  choose(cards,'卡片样式',{'':'随主题',square:'直角',round:'圆角',glass:'毛玻璃'},design.shape,k=>design.shape=k);
+  choose(cards,'列表卡片宽度',{'':'跟随版式',narrow:'紧凑卡片',wide:'宽卡片',single:'单列通栏'},design.cardWidth||'',k=>design.cardWidth=k);
+  cards.append(el('p','uos-help','故事目录版式始终为单列。每张封面的尺寸可在对应开场中设置。'));
+  slider(cards,'卡片不透明度','opacity',0,100,1,'%');
   return area;
 }

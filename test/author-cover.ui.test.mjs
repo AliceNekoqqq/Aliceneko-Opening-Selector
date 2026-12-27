@@ -136,7 +136,29 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
       scroll.scrollTop=0;
     }
     checkPinned('.uos-settings-entry[open] .uos-preview-dock');
-    panel.querySelector('.uos-settings-views button').click();
+    const finderInput=panel.querySelector('.uos-settings-finder input');
+    function jump(term){
+      finderInput.value=term;finderInput.dispatchEvent(new Event('input',{bubbles:true}));
+      const match=panel.querySelector('.uos-find-results button');
+      check(match,'find '+term+' '+w);match.click();
+    }
+    const part=id=>panel.querySelector('[data-page-part="'+id+'"]').click();
+    jump('字号');
+    const posterSettings=panel.querySelector('.uos-settings-entry[open] .uos-poster-style-settings');
+    check(posterSettings.open&&posterSettings.offsetHeight>0,'open typography '+w);
+    jump('页面配色');
+    const picker=panel.querySelector('[aria-label="页面强调色"]');
+    const restore=panel.querySelector('button[aria-label="强调色随主题"]');
+    check(picker.offsetWidth>0&&picker.value==='#32659b'&&restore.disabled,'theme palette '+w);
+    picker.value='#010203';picker.dispatchEvent(new Event('input',{bubbles:true}));
+    part('layout');part('colors');
+    check(picker.value==='#010203'&&!restore.disabled,'preserve custom color '+w);
+    restore.click();
+    check(picker.value==='#32659b'&&restore.disabled&&restore.textContent==='已随主题','restore accent '+w);
+    const colors=panel.querySelector('[data-page-section=colors]');
+    check(colors.scrollWidth<=colors.clientWidth+1,'palette width '+w);
+    panel.querySelector('.uos-sheet').scrollTop=0;
+    part('header');
     const titleSwitch=panel.querySelector('.uos-branding-options input[aria-label*="大标题"]');
     const centerY=s=>rect(s).top+rect(s).height/2;
     titleSwitch.click();
@@ -145,11 +167,13 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     check(Math.abs(centerY('[data-card-name]')-centerY('.uos-cover-bar .uos-actions'))<1,'center name beside actions '+w);
     titleSwitch.click();
     check(rect('[data-card-name]').bottom<=rect('.uos-cover-id .uos-brand-copy').top&&rect('.uos-cover-id .uos-brand-copy').height>0,'restore two lines '+w);
+    part('layout');
     const wide=panel.querySelector('[data-phone=wide]'),two=panel.querySelector('[data-phone=two]');
     check(two.getAttribute('aria-pressed')==='true','default layout '+w);
     wide.click();
     check(wide.getAttribute('aria-pressed')==='true'&&two.getAttribute('aria-pressed')==='false'&&root.dataset.mobileLayout==='two','draft layout '+w);
     two.click();
+    part('cover');
     const studio=panel.querySelector('.uos-studio'),inside=s=>studio.querySelector(s);
     check(studio.open&&studio.clientWidth>0&&studio.scrollWidth<=studio.clientWidth+1,'studio width '+w);
     check(panel.defaultView.getComputedStyle(studio).getPropertyValue('--shade').trim()===style('.uos-masthead').getPropertyValue('--shade').trim(),'studio palette '+w);
@@ -172,9 +196,9 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     check(inside('.uos-studio-letters').scrollWidth<=inside('.uos-studio-letters').clientWidth+1,'letters fit '+w);
     const artHeight=()=>inside('.uos-studio-art').offsetHeight;
     command('靠上');const compact=artHeight(),start=preview.getBoundingClientRect().top;command('靠下');
-    check(inside('input').value==='100'&&artHeight()===compact&&preview.getBoundingClientRect().top>start+100*inside('.uos-studio-art').getBoundingClientRect().height/compact,'preview position '+w);
+    check(inside('.uos-studio-range').value==='100'&&artHeight()===compact&&preview.getBoundingClientRect().top>start+100*inside('.uos-studio-art').getBoundingClientRect().height/compact,'preview position '+w);
     command('偏下');command('恢复默认');
-    check(inside('input').value==='100'&&!preview.querySelector('.uos-title-ink'),'restore default '+w);
+    check(inside('.uos-studio-range').value==='100'&&!preview.querySelector('.uos-title-ink'),'restore default '+w);
     check(find('[data-title]').textContent===model.title,'draft isolation '+w);
     root.__uosDispose();
     model.storyMap=null;model.title='<img src=x>测试标题'.repeat(8);
