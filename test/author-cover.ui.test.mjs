@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
-function exercise(buildAuthorHtml,mountInDocument){
+function exercise(buildAuthorHtml,mountInDocument,themeIds){
   const check=(value,message)=>{if(!value)throw Error(message)};
   const widths=[320,360,390,440,900,1280];
   const frame=document.createElement('iframe');
@@ -59,7 +59,7 @@ function exercise(buildAuthorHtml,mountInDocument){
     find('button[data-mode=cards]').click();
     check(!find('.uos-search').hidden,'cards mode');
     const poster='.uos-poster-shell ',body=poster+'.uos-card-body';
-    check(style(body).backdropFilter==='none'&&style(body+' strong').color==='rgb(255, 249, 247)','poster contrast '+w);
+    check(style(body).backdropFilter==='none'&&style(body+' strong').color==='rgb(255, 253, 247)','poster contrast '+w);
     if(w<=600){
       const shell=find('.uos-poster-shell'),next=shell.nextElementSibling;
       const bounds=()=>shell.getBoundingClientRect();
@@ -81,6 +81,29 @@ function exercise(buildAuthorHtml,mountInDocument){
       check(rect(body+' strong').height<=52,'two line title '+w);
       headline.textContent=old;root.dataset.mobileLayout='two';
     }else check(style(body).backgroundImage.includes('linear-gradient'),'desktop shade '+w);
+    if([320,390,900].includes(w)){
+      const colors=new Set(),card=find(poster+'.uos-card');
+      for(const id of themeIds){
+        root.dataset.theme=id;
+        const shade=style('.uos-masthead').getPropertyValue('--shade').trim();
+        const photo=style(body).getPropertyValue('--photo-base').trim();
+        colors.add(shade);
+        check(photo&&style(body).backgroundImage.includes('gradient'),'poster gradient '+id);
+        check(header.scrollWidth<=header.clientWidth+1&&rect('.uos-search>input').height>=44,'theme bounds '+id+' '+w);
+        if(w<=600){
+          for(const layout of ['wide','two']){
+            root.dataset.mobileLayout=layout;
+            const star=rect(poster+'.uos-opening-favorite'),button=rect(poster+'.uos-card-preview-button');
+            check(star.height>=44&&button.width>=44&&star.left>=button.right&&star.right<=w,'theme actions '+id+' '+w);
+          }
+        }
+      }
+      check(colors.size===themeIds.length,'distinct themes '+w);
+      card.style.setProperty('--uos-poster-title-color','#01abcd');
+      root.dataset.theme='school';
+      check(style(body+' strong').color==='rgb(1, 171, 205)','custom poster priority');
+      card.style.removeProperty('--uos-poster-title-color');
+    }
     const toggle=find('.uos-motion-toggle'),previous=toggle.title;
     toggle.click();check(previous!==toggle.title,'motion toggle');
     find('.uos-more summary').click();
@@ -111,6 +134,7 @@ function exercise(buildAuthorHtml,mountInDocument){
     two.click();
     const studio=panel.querySelector('.uos-studio'),inside=s=>studio.querySelector(s);
     check(studio.open&&studio.clientWidth>0&&studio.scrollWidth<=studio.clientWidth+1,'studio width '+w);
+    check(panel.defaultView.getComputedStyle(studio).getPropertyValue('--shade').trim()===style('.uos-masthead').getPropertyValue('--shade').trim(),'studio palette '+w);
     const input=studio.closest('.uos-settings-group').querySelector('.uos-field input');
     input.value='哈哈哈哈哈哈哈哈哈哈哈哈';input.dispatchEvent(new Event('input',{bubbles:true}));
     const keys=studio.querySelectorAll('.uos-studio-letters button');
@@ -196,10 +220,11 @@ function exerciseAuthorLifecycle(mountAuthorSelector){
 const dir=mkdtempSync(join(tmpdir(),'uos-cover-'));
 try{
   await build({stdin:{resolveDir:process.cwd(),contents:`
+    import {THEME_IDS} from './src/themes.js';
     import {buildAuthorHtml} from './src/author-template.js';
     import {mountInDocument} from './src/selector.js';
     import {mountAuthorSelector} from './src/author.js';
-    try { (${exerciseAuthorLifecycle.toString()})(mountAuthorSelector);document.title='PASS '+(${exercise.toString()})(buildAuthorHtml,mountInDocument) }
+    try { (${exerciseAuthorLifecycle.toString()})(mountAuthorSelector);document.title='PASS '+(${exercise.toString()})(buildAuthorHtml,mountInDocument,THEME_IDS) }
     catch(e){document.title='FAIL '+e.message+' '+e.stack?.slice(0,350)}
   `},bundle:true,outfile:join(dir,'check.js')});
   const page=join(dir,'index.html');

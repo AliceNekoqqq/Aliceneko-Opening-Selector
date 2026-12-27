@@ -54,6 +54,7 @@ export function titleRuns(title,raw){
 export function paintTitle(node,title,raw){
   const signature=JSON.stringify([title,raw]);
   if(node.__uosTitleSignature===signature)return;
+  if(node.dataset)node.dataset.autoTitle=String(!Array.isArray(raw));
   node.replaceChildren();
   for(const run of titleRuns(title,raw)){
     const span=node.ownerDocument.createElement('span');

@@ -1,6 +1,9 @@
 # PROJECT_STATE.md
 
-## 当前测试候选：v1.1.3-beta.11（手机卡片布局）
+## 当前测试候选：v1.1.3-beta.12（17 套主题适配）
+- src/theme-finishes.js 以 THEME_IDS 生成整页、作者设置、玩家共享的配色和装饰。弹窗跨文档复制字体和圆角。手选效果优先于自动标题装饰。
+
+## v1.1.3-beta.11（手机卡片布局）
 - design.mobileLayout 仅保存 wide，缺省为双列。作者列表和整页预览通过 applyDesign 同步；600px 以上沿用桌面版式。
 
 ## v1.1.3-beta.10（封面文字位置）

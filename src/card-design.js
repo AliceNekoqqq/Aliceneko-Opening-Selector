@@ -76,6 +76,8 @@ export function applyDesign(root, raw, animate=true) {
   for (const key of ['text','accent']) set('', '--'+key, design[key]);
   if (design.text) set('', '--muted',design.text);
   set('', '--uos-cover-custom',design.accent);
+  set('', '--uos-radius-custom',shapes[design.shape]);
+  set('', '--uos-font-custom',designFont(design.font));
   if (design.font) set(' :is(h1,h2,h3,p,button,.uos-card,.uos-user-card,.uos-map)','font-family',fonts[design.font]);
   const cards = ' :is(.uos-card,.uos-user-card)';
   if (design.cardWidth) set(':not([data-layout=catalog]) :is(.uos-grid,.uos-user-list)','grid-template-columns',cardWidths[design.cardWidth]);

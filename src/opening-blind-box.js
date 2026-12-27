@@ -1,3 +1,4 @@
+import {applyDialogFinish} from './theme-finishes.js';
 import {createModuleHelp} from './module-help.js';
 import {blindBoxPool,drawOpeningHand} from './opening-blind-draw.js';
 import {BLIND_BOX_DIALOG_CSS} from './opening-blind-box-styles.js';
@@ -68,6 +69,7 @@ export function createOpeningBlindBox({doc,host=doc.defaultView,getItems,getAllI
     const pool=drawRangePool(getAllItems(),getItems(),prefs).map(item=>({...item}));if(!pool.length)return false;rangePanel.close();close();
     const dialog=el('dialog','uos-blind-box');dialog.setAttribute('aria-label','命运盲盒');dialog.setAttribute('aria-modal','true');
     const palette=getPalette(),computed=palette.ownerDocument.defaultView.getComputedStyle(palette);dialog.dataset.theme=palette.dataset.theme||'archive';
+    applyDialogFinish(dialog,computed);
     const draw=themeDraw(dialog.dataset.theme);dialog.setAttribute('aria-label',`${draw.title}（命运盲盒）`);
     for(const key of ['--bg','--surface','--text','--muted','--accent','--line'])dialog.style.setProperty(key,computed.getPropertyValue(key)||computed.getPropertyValue('--panel'));
     const header=el('div','uos-blind-header'),heading=el('div'),exit=el('button','','关闭盲盒');exit.type='button';exit.onclick=()=>{if(active?.dialog===dialog)close()};

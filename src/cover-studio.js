@@ -2,7 +2,7 @@ import {DEFAULT_REVEAL,designFont,normalizeDesign} from './card-design.js';
 import {TITLE_EFFECTS,titleLetters,titleRows,paintTitle,rebaseTitleEffects} from './title-effects.js';
 
 const presets=[['靠上',10],['标准',40],['偏下',70],['靠下',100]];
-export function createCoverStudio({el,draft,root,theme,refresh}){
+export function createCoverStudio({el,draft,root,refresh}){
   const design=draft.design;
   const element=el('details','uos-studio'),summary=el('summary','','封面与标题');
   const button=(label,fn,cls='')=>{
@@ -15,7 +15,7 @@ export function createCoverStudio({el,draft,root,theme,refresh}){
     line.append(el('strong','',label),end);return line;
   };
   const art=el('div','uos-studio-art'),copy=el('div','uos-studio-copy'),title=el('div','uos-studio-title');
-  copy.append(el('span','uos-studio-index','✦  ──  STORY INDEX'),title);
+  copy.append(el('span','uos-studio-index','STORY INDEX'),title);
   art.append(el('span','uos-studio-live','●  实时预览'),copy);
   const value=el('output'),slider=el('input','uos-studio-range');
   slider.type='range';slider.min='0';slider.max='100';slider.step='1';
@@ -115,9 +115,9 @@ export function createCoverStudio({el,draft,root,theme,refresh}){
     const image=d.image?'url("'+d.image+'")':computed.getPropertyValue('--uos-theme-bg-active');
     art.style.backgroundImage=image||'none';
     art.style.backgroundPosition='center '+(d.image?d.focus:0)+'%';
-    const tint=d.accent||(theme==='school'?'#ff81aa':computed.getPropertyValue('--accent'));
-    element.style.setProperty('--cover-pink',`color-mix(in srgb,${tint} 45%,#fff6f9)`);
-    element.style.setProperty('--shade',computed.getPropertyValue('--shade'));
+    // Read the preset separately so clearing a draft color restores its theme.
+    element.style.setProperty('--finish-emphasis',d.accent||computed.getPropertyValue('--cover-base'));
+    element.style.setProperty('--finish-face',designFont(d.font)||computed.getPropertyValue('--finish-font'));
     copy.style.setProperty('--uos-masthead-strength',d.mastheadOpacity+'%');
     title.style.fontFamily=designFont(d.font);
     paintTitle(title,draft.title||'选择故事的起点',d.titleEffects);

@@ -218,7 +218,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   function localTheme(){try{return host.localStorage.getItem('uos_theme_'+(character()?.avatar||character()?.name||'current'))}catch{return null}}
   const defaultCoverStyle=doc.createElement('style');defaultCoverStyle.textContent=defaultCoverStyles('.uos');root.append(defaultCoverStyle);
   function setTheme(value,remember=true){displayTheme=value;root.dataset.theme=value;authorMapView?.setTheme?.(value);setBlindBoxTheme(blindTrigger,value);void backgroundControl?.setTheme(value);syncDialogTheme();pagePreview?.refresh();if(remember)try{host.localStorage.setItem('uos_theme_'+(character()?.avatar||character()?.name||'current'),value)}catch{}}
-  function syncDialogTheme(){const style=doc.defaultView.getComputedStyle(root);for(const dlg of portaled){dlg.style.setProperty('color-scheme',style.colorScheme);for(const key of ['--bg','--panel','--text','--muted','--accent','--line','--art',...Array.from({length:5},(_,i)=>`--uos-default-cover-${i+1}`)])dlg.style.setProperty(key,style.getPropertyValue(key));}}
+  function syncDialogTheme(){const style=doc.defaultView.getComputedStyle(root);for(const dlg of portaled){dlg.dataset.theme=displayTheme;dlg.style.setProperty('color-scheme',style.colorScheme);for(const key of ['--bg','--panel','--text','--muted','--accent','--line','--art','--uos-cover-custom','--uos-font-custom','--uos-radius-custom',...Array.from({length:5},(_,i)=>`--uos-default-cover-${i+1}`)])dlg.style.setProperty(key,style.getPropertyValue(key));}}
   function hasUnsavedSettings(){
     if(!draft)return false;
     if(draftOpeningOrder?.some((value,index)=>value!==index))return true;
@@ -448,7 +448,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     const settingsIdentity={characterId:context()?.characterId,avatar:character()?.avatar,chatId:context()?.chatId};
     draftOpeningOrder=greetingList().map((_,i)=>i);
     const manuallyEditedNames=new Set(),fields=$('[data-settings-fields]');fields.replaceChildren();fields.classList.add('uos-openings-settings');let openingPicker;const editorRows=[];
-    const studio=createCoverStudio({el,draft,root,theme:displayTheme,refresh:()=>pagePreview?.refresh()});
+    const studio=createCoverStudio({el,draft,root,refresh:()=>pagePreview?.refresh()});
     const pageTitle=field('页面标题',draft.title,value=>studio.setTitle(value));
     pageTitle.querySelector('input').maxLength=100;
     const pageFields=el('section','uos-settings-group');pageFields.append(el('h3','','页面信息'),el('p','uos-help','先设置选择页的标题与导语，再编辑每条开场。'),pageTitle,field('页面导语',draft.subtitle,v=>draft.subtitle=v,true),studio.element);fields.append(pageFields);moduleHelp.attach(pageFields.querySelector('h3'),'page');
