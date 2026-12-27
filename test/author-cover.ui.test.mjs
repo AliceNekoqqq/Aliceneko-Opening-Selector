@@ -126,6 +126,16 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     check(sheet,'settings popup '+w);
     sheet.style.setProperty('width',Math.min(w-24,780)+'px','important');
     const panel=sheet.contentDocument;
+    function checkPinned(selector){
+      const dock=panel.querySelector(selector),scroll=panel.querySelector('.uos-sheet');
+      check(dock?.offsetHeight>0,'visible preview '+selector+' '+w);
+      scroll.scrollTop+=dock.getBoundingClientRect().top+20;
+      const first=dock.getBoundingClientRect().top,start=scroll.scrollTop;
+      scroll.scrollTop+=80;
+      check(scroll.scrollTop>start+50&&Math.abs(dock.getBoundingClientRect().top-first)<1&&first>=0,'pinned '+selector+' '+w);
+      scroll.scrollTop=0;
+    }
+    checkPinned('.uos-settings-entry[open] .uos-preview-dock');
     panel.querySelector('.uos-settings-views button').click();
     const titleSwitch=panel.querySelector('.uos-branding-options input[aria-label*="大标题"]');
     const centerY=s=>rect(s).top+rect(s).height/2;
@@ -143,6 +153,12 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     const studio=panel.querySelector('.uos-studio'),inside=s=>studio.querySelector(s);
     check(studio.open&&studio.clientWidth>0&&studio.scrollWidth<=studio.clientWidth+1,'studio width '+w);
     check(panel.defaultView.getComputedStyle(studio).getPropertyValue('--shade').trim()===style('.uos-masthead').getPropertyValue('--shade').trim(),'studio palette '+w);
+    checkPinned('.uos-studio .uos-preview-dock');
+    const custom=inside('[aria-label="底衬色代码"]');
+    custom.value='#1d1427';custom.dispatchEvent(new Event('input',{bubbles:true}));
+    check(inside('.uos-studio-art').style.getPropertyValue('--shade')==='#1d1427','shade input '+w);
+    inside('[aria-label="底衬色随主题"]').click();
+    check(inside('.uos-studio-art').style.getPropertyValue('--shade')==='#f3f7ff','restore shade '+w);
     const input=studio.closest('.uos-settings-group').querySelector('.uos-field input');
     input.value='哈哈哈哈哈哈哈哈哈哈哈哈';input.dispatchEvent(new Event('input',{bubbles:true}));
     const keys=studio.querySelectorAll('.uos-studio-letters button');
@@ -156,7 +172,7 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     check(inside('.uos-studio-letters').scrollWidth<=inside('.uos-studio-letters').clientWidth+1,'letters fit '+w);
     const artHeight=()=>inside('.uos-studio-art').offsetHeight;
     command('靠上');const compact=artHeight(),start=preview.getBoundingClientRect().top;command('靠下');
-    check(inside('input').value==='100'&&artHeight()===compact&&preview.getBoundingClientRect().top>start+100,'preview position '+w);
+    check(inside('input').value==='100'&&artHeight()===compact&&preview.getBoundingClientRect().top>start+100*inside('.uos-studio-art').getBoundingClientRect().height/compact,'preview position '+w);
     command('偏下');command('恢复默认');
     check(inside('input').value==='100'&&!preview.querySelector('.uos-title-ink'),'restore default '+w);
     check(find('[data-title]').textContent===model.title,'draft isolation '+w);

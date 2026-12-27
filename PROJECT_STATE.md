@@ -1,6 +1,9 @@
 # PROJECT_STATE.md
 
-## 当前测试候选：v1.1.3-beta.14（页眉角色名居中）
+## 当前测试候选：v1.1.3-beta.15（封面配色和固定预览）
+- design 的 coverShade / coverInk / coverAccent 为可选色值，留空随主题。pinAuthorPreviews 只管设置窗口里的预览尺寸，关闭时释放。
+
+## v1.1.3-beta.14（页眉角色名居中）
 - 关闭品牌标题后角色名跨两行居中，预览和选择页共用此样式。
 
 ## v1.1.3-beta.13（封面文字默认靠下）

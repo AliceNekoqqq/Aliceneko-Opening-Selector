@@ -14,3 +14,28 @@ export function createOpeningPicker({el,container,rows,getEntries}){
   if(rows.length)container.prepend(tools);else container.append(el('p','uos-help','还没有备用开场，可返回首页生成第一条，或在酒馆角色编辑器中添加。'));
   refresh();return {refresh};
 }
+
+// Keep the sheet as the only scroll surface. Fit each preview at its natural
+// aspect ratio, including portrait covers, long titles and custom card heights.
+export function pinAuthorPreviews(sheet){
+  const view=sheet.ownerDocument.defaultView,head=sheet.querySelector('.uos-sheet-head');
+  if(!view.ResizeObserver||!head)return ()=>{};
+  const previews=sheet.querySelectorAll('.uos-preview-dock > .uos-studio-art,.uos-preview-dock > .uos-card-preview');
+  function fit(node){
+    if(!node.offsetHeight)return;
+    const max=Math.max(70,Math.min(sheet.clientHeight*.34,sheet.clientHeight-head.offsetHeight-180));
+    const scale=Math.min(1,max/node.offsetHeight);
+    node.style.transform='scale('+scale+')';
+    node.parentElement.style.height=Math.ceil(node.offsetHeight*scale)+'px';
+  }
+  function resize(){
+    sheet.style.setProperty('--preview-top',head.offsetHeight+parseFloat(view.getComputedStyle(head).top)+'px');
+    previews.forEach(fit);
+  }
+  const observer=new view.ResizeObserver(entries=>{
+    if(entries.some(({target})=>target===sheet||target===head))resize();
+    else entries.forEach(({target})=>fit(target));
+  });
+  observer.observe(sheet);observer.observe(head);previews.forEach(node=>observer.observe(node));resize();
+  return ()=>observer.disconnect();
+}

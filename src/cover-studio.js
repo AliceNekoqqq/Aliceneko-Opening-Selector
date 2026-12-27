@@ -1,3 +1,4 @@
+import {createCoverColors} from './cover-colors.js';
 import {DEFAULT_REVEAL,designFont,normalizeDesign} from './card-design.js';
 import {TITLE_EFFECTS,titleLetters,titleRows,paintTitle,rebaseTitleEffects} from './title-effects.js';
 
@@ -49,8 +50,10 @@ export function createCoverStudio({el,draft,root,refresh}){
     drawLetters();update();refresh();
   },'uos-studio-link uos-studio-reset');
   const hint=el('p','uos-studio-hint','可选不相邻的字，点亮多个特效。换一组字可单独搭配。');
-  element.append(summary,reset,art,head('文字位置',value),slider,sizes,el('p','uos-studio-hint','向右拖动，标题和导语一起下移，图片取景保持不变。'),
-    head('选择文字',counter),chars,shortcuts,head('叠加特效',clear),tiles,hint);
+  const dock=el('div','uos-preview-dock');dock.append(art);
+  const colors=createCoverColors({el,design,root,art,refresh:()=>{update();refresh()}});
+  element.append(summary,reset,dock,head('文字位置',value),slider,sizes,el('p','uos-studio-hint','向右拖动，标题和导语一起下移，图片取景保持不变。'),
+    colors.group,head('选择文字',counter),chars,shortcuts,head('叠加特效',clear),tiles,hint);
   element.open=true;
 
   function drawLetters(){
@@ -115,8 +118,8 @@ export function createCoverStudio({el,draft,root,refresh}){
     const image=d.image?'url("'+d.image+'")':computed.getPropertyValue('--uos-theme-bg-active');
     art.style.backgroundImage=image||'none';
     art.style.backgroundPosition='center '+(d.image?d.focus:0)+'%';
-    // Read the preset separately so clearing a draft color restores its theme.
-    element.style.setProperty('--finish-emphasis',d.accent||computed.getPropertyValue('--cover-base'));
+    colors.sync();
+    element.style.setProperty('--finish-emphasis',d.coverAccent||d.accent||computed.getPropertyValue('--cover-base'));
     element.style.setProperty('--finish-face',designFont(d.font)||computed.getPropertyValue('--finish-font'));
     copy.style.setProperty('--uos-masthead-strength',d.mastheadOpacity+'%');
     title.style.fontFamily=designFont(d.font);

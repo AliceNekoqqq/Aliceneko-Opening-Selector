@@ -28,7 +28,7 @@ jobs:
       - run: node --check test/opening-preview.ui.test.mjs
       - run: npm test
       - run: node test/author-cover.ui.test.mjs
-      - run: node --input-type=module -e "import('./remote.js').then(m=>{if(m.OPENING_SELECTOR_VERSION!=='1.1.3-beta.14'||typeof m.mountUniversalSelector!=='function')process.exit(1)})"
+      - run: node --input-type=module -e "import('./remote.js').then(m=>{if(m.OPENING_SELECTOR_VERSION!=='1.1.3-beta.15'||typeof m.mountUniversalSelector!=='function')process.exit(1)})"
       - name: Commit test preview and advance runtime pointer
         shell: bash
         run: |

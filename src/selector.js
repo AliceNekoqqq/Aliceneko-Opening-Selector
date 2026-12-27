@@ -10,7 +10,7 @@ import {requestCharacterCard} from './character-card-request.js';
 import {openingStamp} from './opening-generation.js';
 import {saveOpeningOrder} from './opening-order.js';
 import {createOpeningOrderEditor} from './opening-order-editor.js';
-import {createSettingsViews,createOpeningPicker} from './author-settings-layout.js';
+import {createSettingsViews,createOpeningPicker,pinAuthorPreviews} from './author-settings-layout.js';
 import {readPeopleRoster,applyPeopleRoster,filterRosterNames} from './opening-people.js';
 import {createOpeningPeopleEditor} from './opening-people-editor.js';
 import {createWorldbookPresetEditor} from './worldbook-preset-editor.js';
@@ -66,7 +66,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
   function closeThemePreviews(){
     themePreviewControllers.forEach(controller=>controller.close());themePreviewControllers=[];
   }
-  let mediaPlayer,settingsFields,worldbookEditor,openingPreview,pagePreview,favoriteUI,blindBox,generator,peopleEditor,moduleHelp;
+  let unpinPreviews,mediaPlayer,settingsFields,worldbookEditor,openingPreview,pagePreview,favoriteUI,blindBox,generator,peopleEditor,moduleHelp;
   let disposed=false,activePopup=null,cancelSettingsPrompt=()=>{},cancelPresetDelete=()=>{};
   const worldbookRequests=createLatestRequest();
   let clearDesign, lastDesign, lastStoryMap, authorMapView=null, authorModeSwitch=null;
@@ -310,6 +310,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
           moduleHelp.close();
           if(selector.includes('settings')){
             orderEditor?.dispose();orderEditor=null;draftOpeningOrder=null;
+            unpinPreviews?.();unpinPreviews=null;
             pagePreview?.dispose();pagePreview=null;
             const hadDraft=Boolean(draft);draft=null;settingsDraftBaseline=null;
             applyBrandVisibility(root,config.branding);worldbookEditor.reset();renderMusic(config.music);
@@ -443,7 +444,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     ensureUpdateSettings(dlg);
     moduleHelp.attach(dlg.querySelector('.uos-sheet-head'),'authorSettings',{before:dlg.querySelector('[data-close]')});
     for(const [tab,topic,title] of [['openings','cards','开场白设置'],['worldbooks','worldbooks','世界书预设'],['bgm','music','BGM 与歌词'],['diagnostics','diagnostics','制卡检查'],['updates','updates','插件更新']]){const panel=dlg.querySelector(`[data-tab-panel="${tab}"]`);if(panel&&!panel.querySelector(`[data-module-help-heading="${topic}"]`))moduleHelp.heading(panel,topic,title)}
-    draft ||= normalize(config);pagePreview?.dispose();orderEditor?.dispose();
+    unpinPreviews?.();draft ||= normalize(config);pagePreview?.dispose();orderEditor?.dispose();
     const openingBaseline=openingStamp(character()),savedSettingsBaseline=structuredClone(character()?.data?.extensions?.[KEY]??character()?.extensions?.[KEY]);
     const settingsIdentity={characterId:context()?.characterId,avatar:character()?.avatar,chatId:context()?.chatId};
     draftOpeningOrder=greetingList().map((_,i)=>i);
@@ -498,7 +499,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
       draft.entries[i]={...entry,...draft.entries[i]};entry=draft.entries[i];const box=el('details','uos-entry uos-settings-entry');box.open=i===0;const entryHeading=el('summary','',`第 ${i+1} 条 · ${entry.title||'未命名开场'}`);box.append(entryHeading);box.addEventListener('toggle',()=>{if(box.open)for(const other of list.querySelectorAll('.uos-settings-entry'))if(other!==box)other.open=false});
       if(greetings[i]){const source=el('details','uos-source');source.append(el('summary','','查看原开场正文'),el('pre','',greetings[i]));box.append(source)}
       box.append(el('p','uos-help','卡片实时预览 · 保存后才会写入角色卡'));
-      const previewWrap=el('div','uos-layout-preview');previewWrap.dataset.layout=draft.layout;
+      const previewWrap=el('div','uos-layout-preview uos-preview-dock');previewWrap.dataset.layout=draft.layout;
       const preview=el('div','uos-card uos-card-preview'),cover=el('div','uos-cover'),body=el('div','uos-card-body');
       cover.append(el('span','uos-number',String(i+1).padStart(2,'0')));
       const label=el('span','uos-label'),title=el('strong'),description=el('div','uos-description'),namesPreview=el('p','uos-card-names'),categoryPreview=el('div','uos-opening-tags');body.append(label,title,description,namesPreview,categoryPreview);preview.append(cover,body);previewWrap.append(preview);box.append(previewWrap);
@@ -527,6 +528,7 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     pageFields.append(design);
     fields.append(graph);
     createSettingsViews({el,fields,views:[{id:'page',label:'页面与外观',nodes:[pageFields,pagePreview.element]},{id:'order',label:'调整顺序',nodes:[orderEditor.element]},{id:'edit',label:'编辑开场',nodes:[list,recognition]},{id:'map',label:'故事图谱',nodes:[graph],onShow:graph.refreshMap}],initial:editorRows.length?'edit':'page'});
+    unpinPreviews=pinAuthorPreviews(dlg);
     renderMusicSettings({root:dlg,settings:draft,isCurrent:settingsFields.isCurrent,
       fields:settingsFields,renderMusic});
     const diag=$('[data-diagnostics]');diag.replaceChildren();for(const [key,value] of diagnostics()){const row=el('div','uos-diagnostic-row');row.append(el('span','',key),el('strong','',value));diag.append(row)}

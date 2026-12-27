@@ -1,3 +1,5 @@
+import {THEME_IDS} from './themes.js';
+import {normalizeCoverColors,addCoverColors} from './cover-colors.js';
 import {normalizeTitleEffects} from './title-effects.js';
 import {effects,startForeground} from './foreground.js';
 import {optimizeCoverData} from './media-files.js';
@@ -22,6 +24,7 @@ export function normalizeDesign(raw={}) {
   const result = {
     image:validImage(raw.image)?raw.image:'',
     ...(raw.mobileLayout==='wide'?{mobileLayout:'wide'}:{}),
+    ...normalizeCoverColors(raw),
     coverReveal:Math.round(bounded(raw.coverReveal,0,100,DEFAULT_REVEAL)),
     ...(Array.isArray(raw.titleEffects)?{titleEffects:normalizeTitleEffects(raw.titleEffects)}:{}),
     focus:bounded(raw.focus,0,100,50),
@@ -71,6 +74,7 @@ export function applyDesign(root, raw, animate=true) {
   const set = (selector,prop,value) => {
     if (value) rules.push(scope + selector + '{' + prop + ':' + value + '!important}');
   };
+  addCoverColors(set,design,THEME_IDS);
   set('', '--uos-cover-reveal', String(design.coverReveal));
   set('', '--uos-masthead-opacity', design.mastheadOpacity+'%');
   for (const key of ['text','accent']) set('', '--'+key, design[key]);

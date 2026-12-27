@@ -79,3 +79,26 @@ test('mobile layout round-trips and defaults to two columns for legacy cards',()
     assert.equal(root.attrs['data-mobile-layout'],expected);
   }
 });
+test('independent cover colors survive normalization, support per-field reset and reject invalid values',()=>{
+  const el=fixture(),root=el('main'),draft={title:'开场故事',design:normalizeDesign({coverInk:'url(bad)'})};
+  root.dataset.theme='school';
+  assert.equal(draft.design.coverInk,undefined);
+  const studio=createCoverStudio({el,draft,root,refresh(){}});
+  const all=node=>[node,...node.children.flatMap(all)],nodes=all(studio.element);
+  const field=label=>nodes.find(n=>n.attrs['aria-label']===label);
+  const enter=(label,value)=>{const input=field(label);input.value=value;input.oninput()};
+  enter('底衬色代码','1d1427');
+  assert.equal(field('底衬色').value,'#1d1427');
+  assert.equal(field('文字色').value,'#ffffff');
+  enter('文字色','#fffbf8');enter('强调色','#F6A7B1');
+  const result=normalizeDesign(JSON.parse(JSON.stringify(draft.design)));
+  assert.equal(result.coverAccent,'#f6a7b1');
+  applyDesign(root,result);
+  const css=root.children[0].textContent;
+  for(const value of ['--shade:#1d1427','--cover-ink:#fffbf8','--finish-emphasis:#f6a7b1'])assert.ok(css.includes(value));
+  field('强调色随主题').onclick();
+  assert.equal(draft.design.coverAccent,undefined);assert.equal(draft.design.coverShade,'#1d1427');
+  nodes.find(n=>n.textContent==='全部随主题'&&n.tag==='button').onclick();
+  assert.equal(field('底衬色').value,'#f3f7ff');
+  assert.equal(draft.design.coverInk,undefined);
+});
