@@ -1,6 +1,9 @@
 # PROJECT_STATE.md
 
-## 当前测试候选：v1.1.3-beta.10（封面文字位置）
+## 当前测试候选：v1.1.3-beta.11（手机卡片布局）
+- design.mobileLayout 仅保存 wide，缺省为双列。作者列表和整页预览通过 applyDesign 同步；600px 以上沿用桌面版式。
+
+## v1.1.3-beta.10（封面文字位置）
 - 保留 coverReveal 存档字段，通过等量调整文字上下留白固定图片取景。
 
 ## v1.1.3-beta.9（移动端紧凑开场列表）

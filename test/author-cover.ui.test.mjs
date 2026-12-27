@@ -61,10 +61,25 @@ function exercise(buildAuthorHtml,mountInDocument){
     const poster='.uos-poster-shell ',body=poster+'.uos-card-body';
     check(style(body).backdropFilter==='none'&&style(body+' strong').color==='rgb(255, 249, 247)','poster contrast '+w);
     if(w<=600){
-      const image=rect(poster+'.uos-cover'),copy=rect(body),preview=rect(poster+'.uos-card-preview-button'),star=rect(poster+'.uos-opening-favorite');
-      check(image.right<=copy.left+1&&image.bottom>=preview.bottom-1,'portrait column '+w);
-      check(preview.height>=44&&star.height>=44&&preview.right<=star.left,'actions '+w);
-      check(rect('.uos-poster-shell').height<235&&rect('.uos-poster-shell').right<=w,'compact card '+w);
+      const shell=find('.uos-poster-shell'),next=shell.nextElementSibling;
+      const bounds=()=>shell.getBoundingClientRect();
+      const verifyActions=()=>{
+        const preview=rect(poster+'.uos-card-preview-button'),star=rect(poster+'.uos-opening-favorite');
+        check(preview.height>=44&&star.height>=44&&preview.width>=44&&preview.right<=star.left&&star.right<=bounds().right,'actions '+w);
+        check(shell.scrollWidth<=shell.clientWidth+1&&bounds().right<=w,'no overflow '+w);
+      };
+      check(root.dataset.mobileLayout==='two'&&next.getBoundingClientRect().left>=bounds().right,'two columns '+w);
+      check(rect(poster+'.uos-cover').width>=bounds().width-3&&bounds().height<360,'poster size '+w);
+      check(style(poster+'.uos-card-names').display==='none','compact copy '+w);
+      verifyActions();
+      root.dataset.mobileLayout='wide';
+      check(next.getBoundingClientRect().top>=bounds().bottom&&rect(poster+'.uos-cover').left>bounds().left+65,'wide row '+w);
+      check(style(poster+'.uos-card-names').display==='flex','wide cast '+w);
+      verifyActions();
+      const headline=find(body+' strong'),old=headline.textContent;
+      headline.textContent='超长开场白标题'.repeat(12);
+      check(rect(body+' strong').height<=52,'two line title '+w);
+      headline.textContent=old;root.dataset.mobileLayout='two';
     }else check(style(body).backgroundImage.includes('linear-gradient'),'desktop shade '+w);
     const toggle=find('.uos-motion-toggle'),previous=toggle.title;
     toggle.click();check(previous!==toggle.title,'motion toggle');
@@ -89,6 +104,11 @@ function exercise(buildAuthorHtml,mountInDocument){
     sheet.style.setProperty('width',Math.min(w-24,780)+'px','important');
     const panel=sheet.contentDocument;
     panel.querySelector('.uos-settings-views button').click();
+    const wide=panel.querySelector('[data-phone=wide]'),two=panel.querySelector('[data-phone=two]');
+    check(two.getAttribute('aria-pressed')==='true','default layout '+w);
+    wide.click();
+    check(wide.getAttribute('aria-pressed')==='true'&&two.getAttribute('aria-pressed')==='false'&&root.dataset.mobileLayout==='two','draft layout '+w);
+    two.click();
     const studio=panel.querySelector('.uos-studio'),inside=s=>studio.querySelector(s);
     check(studio.open&&studio.clientWidth>0&&studio.scrollWidth<=studio.clientWidth+1,'studio width '+w);
     const input=studio.closest('.uos-settings-group').querySelector('.uos-field input');
@@ -110,13 +130,14 @@ function exercise(buildAuthorHtml,mountInDocument){
     check(find('[data-title]').textContent===model.title,'draft isolation '+w);
     root.__uosDispose();
     model.storyMap=null;model.title='<img src=x>测试标题'.repeat(8);
-    model.subtitle='长导语'.repeat(85);model.design={coverReveal:10,titleEffects:[['arc','spark','tint','glow','gradient','outline']],mastheadOpacity:35,text:'#030303',accent:'#111111'};
+    model.subtitle='长导语'.repeat(85);model.design={mobileLayout:'wide',coverReveal:10,titleEffects:[['arc','spark','tint','glow','gradient','outline']],mastheadOpacity:35,text:'#030303',accent:'#111111'};
     card.data.alternate_greetings=[];
     doc.open();doc.write(buildAuthorHtml(model,0));doc.close();
     mountInDocument(doc,helper);
     check(find('.uos-display-mode').hidden&&!find('h1 img')&&find('h1').textContent===model.title.slice(0,100),'empty or unsafe title');
     check(find('[data-title] [data-fx~="outline"] .uos-title-ink')?.textContent==='<'&&
       style('[data-title]').getPropertyValue('--uos-cover-reveal').trim()==='10','restore saved design '+w);
+    check(find('[data-uos]').dataset.mobileLayout==='wide','restore wide layout '+w);
     check(rect('[data-subtitle]').bottom<rect('[data-opening-count]').top,'long text '+w);
     check(find('[data-count-value]').textContent==='00','empty count');
     find('[data-uos]').__uosDispose();

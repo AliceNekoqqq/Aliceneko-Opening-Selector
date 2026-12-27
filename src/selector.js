@@ -458,6 +458,24 @@ export function mountInDocument(doc = document, helperApi = null, {backgroundSer
     const layoutField=el('label','uos-layout-field'),layoutSelect=el('select');layoutField.append(el('span','','页面版式'),layoutSelect);layoutSelect.setAttribute('aria-label','页面版式');
     for(const [id,name] of OPENING_LAYOUTS){const option=el('option','',name);option.value=id;layoutSelect.append(option)}layoutSelect.value=draft.layout;
     layoutSelect.onchange=()=>{draft.layout=openingLayout(layoutSelect.value);for(const preview of fields.querySelectorAll('.uos-layout-preview'))preview.dataset.layout=draft.layout};pageFields.append(layoutField,el('p','uos-help','版式与主题可以自由搭配；原有卡片保留当前排列。'));
+    const phone=el('div','uos-phone-layout');
+    phone.setAttribute('role','group');phone.setAttribute('aria-label','手机卡片布局');
+    const syncPhone=()=>{
+      for(const button of phone.children)button.setAttribute('aria-pressed',String(button.dataset.phone===(draft.design.mobileLayout||'two')));
+    };
+    for(const [key,name] of [['two','双列海报'],['wide','单列宽幅']]){
+      const button=el('button'),sample=el('i');
+      button.type='button';button.dataset.phone=key;sample.setAttribute('aria-hidden','true');
+      sample.append(el('b'));if(key==='two')sample.append(el('b'));
+      button.append(sample,el('span','',name));
+      button.onclick=()=>{
+        if(key==='wide')draft.design.mobileLayout=key;else delete draft.design.mobileLayout;
+        syncPhone();pagePreview?.refresh();
+      };
+      phone.append(button);
+    }
+    syncPhone();
+    pageFields.append(el('strong','','手机卡片布局'),phone,el('p','uos-help','仅影响宽度不超过 600 像素的开场列表。整图卡片显示渐变海报，图文分开样式保留独立文字区。'));
     const previewDraft=draft;
     pagePreview=createAuthorPagePreview({doc:activePopup.frame.contentDocument,watch:dlg,host,backgroundService,
       readModel:()=>{

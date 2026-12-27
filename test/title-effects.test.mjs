@@ -71,3 +71,10 @@ test('studio edits disjoint positions, toggles combinations, clears just the sel
   assert.equal(titleRows(draft.title,draft.design.titleEffects).filter(i=>i.length).length,4);
   assert.ok(refreshed>4);
 });
+test('mobile layout round-trips and defaults to two columns for legacy cards',()=>{
+  for(const [mobileLayout,expected] of [['wide','wide'],['two','two'],[null,'two'],['bogus','two']]){
+    const root=fixture()('main');
+    applyDesign(root,JSON.parse(JSON.stringify(normalizeDesign({mobileLayout}))));
+    assert.equal(root.attrs['data-mobile-layout'],expected);
+  }
+});

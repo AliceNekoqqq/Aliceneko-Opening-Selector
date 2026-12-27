@@ -21,6 +21,7 @@ export function normalizeDesign(raw={}) {
   raw = raw || {};
   const result = {
     image:validImage(raw.image)?raw.image:'',
+    ...(raw.mobileLayout==='wide'?{mobileLayout:'wide'}:{}),
     coverReveal:Math.round(bounded(raw.coverReveal,0,100,DEFAULT_REVEAL)),
     ...(Array.isArray(raw.titleEffects)?{titleEffects:normalizeTitleEffects(raw.titleEffects)}:{}),
     focus:bounded(raw.focus,0,100,50),
@@ -94,6 +95,7 @@ export function applyDesign(root, raw, animate=true) {
   }
   style.textContent=rules.join('\n');
   // Keep per-card rules isolated even when more than one selector is mounted.
+  root.setAttribute('data-mobile-layout',design.mobileLayout||'two');
   root.setAttribute('data-uos-design',token);
   root.append(style);
   const stop = animate && design.effects.length ? startForeground(root,design) : null;
