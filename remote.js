@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.12" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.13" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -1512,7 +1512,7 @@ var cardWidths = {
 var colors = { accent: "强调色", text: "文字", surface: "卡片底色" };
 var validImage = (value) => typeof value === "string" && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 var bounded = (n, min, max, fallback) => Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
-var DEFAULT_REVEAL = 70;
+var DEFAULT_REVEAL = 100;
 var mastheadOpacity = { min: 35, max: 100, default: 48 };
 var known = (obj, key) => typeof key === "string" && Object.hasOwn(obj, key);
 function normalizeDesign(raw = {}) {
@@ -9584,7 +9584,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
   --uos-masthead-strength:var(--uos-masthead-opacity,48%);
   /* Exchange space above and below the copy without resizing the artwork. */
   --cover-space:calc(30 * clamp(2.5px,.84vw,4px) + 48px);
-  --copy-lift:calc((100 - var(--uos-cover-reveal,70)) * 1.6px);
+  --copy-lift:calc((100 - var(--uos-cover-reveal,100)) * 1.6px);
   position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;
   margin:0 calc(-1 * var(--page-inset));min-height:calc(clamp(390px,107vw,490px) + var(--cover-space));
   background:var(--shade);color:var(--cover-ink);text-align:left;
@@ -9691,7 +9691,7 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-studio-art{
   position:relative;display:flex;flex-direction:column;justify-content:flex-end;
   border-radius:16px;overflow:hidden;background:var(--shade) center top/cover no-repeat;
-  --preview-lift:calc((100 - var(--studio-reveal,70)) * 1.2px);
+  --preview-lift:calc((100 - var(--studio-reveal,100)) * 1.2px);
   padding-top:calc(168px - var(--preview-lift));
 }
 .uos-studio-live{position:absolute;left:10px;top:10px;color:#fff;font-size:11px;padding:4px 10px;border-radius:22px;background:var(--photo-base)}
