@@ -1,5 +1,5 @@
 // src/version.js
-var RUNTIME_VERSION = true ? "1.1.3-beta.15" : "development";
+var RUNTIME_VERSION = true ? "1.1.3-beta.16" : "development";
 
 // src/themes.js
 var THEMES = Object.freeze([["archive", "旧档案"], ["neon", "霓虹夜"], ["paper", "纸与墨"], ["noir", "黑白电影"], ["meadow", "林间信"], ["ancient", "锦书古风"], ["starmap", "星海航图"], ["rose", "绯色契约"], ["wasteland", "末日警报"], ["deepsea", "深海回响"], ["amber", "琥珀沙海"], ["theatre", "月光剧场"], ["lasttrain", "末班列车"], ["aurora", "极光灯塔"], ["glasshouse", "琉璃花房"], ["japan", "月下神社"], ["school", "放学以后"]].map((theme) => Object.freeze(theme)));
@@ -1775,7 +1775,7 @@ var cardWidths = {
   wide: "repeat(auto-fill,minmax(min(100%,310px),1fr))",
   single: "minmax(0,1fr)"
 };
-var colors = { accent: "强调色", text: "文字", surface: "卡片底色" };
+var colors = { accent: "强调色", text: "文字色", surface: "卡片底色" };
 var validImage = (value) => typeof value === "string" && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value);
 var bounded = (n, min, max, fallback) => Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
 var DEFAULT_REVEAL = 100;
@@ -1880,10 +1880,81 @@ function applyDesign(root, raw, animate = true) {
   };
 }
 var nextInstance = 0;
-function createDesignEditor({ el, design, fileField, refresh }) {
+function readThemePalette(root) {
+  const doc = root.ownerDocument, probe = doc.createElement("div");
+  probe.className = "uos";
+  probe.dataset.theme = root.dataset.theme;
+  probe.style.display = "none";
+  doc.body.append(probe);
+  try {
+    const css = doc.defaultView.getComputedStyle(probe);
+    return Object.fromEntries(["text", "accent", "surface", "panel", "muted"].map((key) => [key, css.getPropertyValue("--" + key).trim()]));
+  } finally {
+    probe.remove();
+  }
+}
+function addPagePalette({ el, design, refresh, palette, parent }) {
+  const controls = [];
+  const sample = el("div", "uos-palette-sample");
+  sample.append(el("strong", "", "开场卡片"), el("span", "", "标题、简介与强调色示意"));
+  const note = el("p", "uos-help", "这里调整页面和普通卡片。封面默认沿用页面强调色，也可在「封面与标题」单独改色。");
+  const status = el("div", "uos-color-status");
+  status.setAttribute("role", "status");
+  const reset = el("button", "", "全部随主题");
+  reset.type = "button";
+  reset.setAttribute("aria-label", "页面配色全部随主题");
+  function sync(message = "") {
+    for (const { key, color: color2, clear, code } of controls) {
+      const custom = Boolean(design[key]);
+      color2.value = design[key] || palette[key] || "#000000";
+      code.textContent = color2.value.toUpperCase();
+      code.dataset.custom = String(custom);
+      clear.textContent = custom ? "随主题" : "已随主题";
+      clear.disabled = !custom;
+      clear.dataset.inherited = String(!custom);
+      sample.style.setProperty("--sample-" + key, color2.value);
+    }
+    sample.style.fontFamily = designFont(design.font) || "var(--finish-font)";
+    reset.disabled = controls.every((row) => row.clear.disabled);
+    status.textContent = message;
+  }
+  parent.append(note, sample);
+  for (const [key, title] of Object.entries(colors)) {
+    const line = el("div", "uos-color-line"), color2 = el("input"), clear = el("button"), code = el("code");
+    color2.type = "color";
+    color2.setAttribute("aria-label", "页面" + title);
+    clear.type = "button";
+    clear.setAttribute("aria-label", "页面" + title + "随主题");
+    color2.oninput = () => {
+      design[key] = color2.value;
+      sync();
+      refresh();
+    };
+    clear.onclick = () => {
+      design[key] = "";
+      sync(title + "已恢复为 " + (palette[key] || "主题色").toUpperCase());
+      refresh();
+    };
+    controls.push({ key, color: color2, clear, code });
+    line.append(el("span", "", title), color2, code, clear);
+    parent.append(line);
+  }
+  reset.onclick = () => {
+    for (const key of Object.keys(colors)) design[key] = "";
+    sync("页面三项配色已恢复随主题");
+    refresh();
+  };
+  const footer = el("div", "uos-color-footer");
+  footer.append(status, reset);
+  parent.append(footer);
+  sync();
+  return sample;
+}
+function createDesignEditor({ el, design, fileField, refresh, palette = {} }) {
   const area = el("div", "uos-map-editor");
-  function group(title) {
+  function group(title, key) {
     const body = el("details");
+    body.dataset.designGroup = key;
     body.append(el("summary", "", title));
     area.append(body);
     return body;
@@ -1900,6 +1971,7 @@ function createDesignEditor({ el, design, fileField, refresh }) {
       option.value = key;
       box.append(option);
     }
+    box.setAttribute("aria-label", title);
     box.value = initial;
     box.onchange = () => {
       onChange(box.value);
@@ -1921,7 +1993,7 @@ function createDesignEditor({ el, design, fileField, refresh }) {
     wrap.append(caption, input);
     parent.append(wrap);
   }
-  const motion = group("前景动效");
+  const motion = group("前景动效", "motion");
   const choices = { "": "无", ...effects };
   const boxes = [0, 1].map((i) => choose(motion, i ? "叠加效果" : "主要效果", choices, design.effects[i] || "", () => {
     design.effects = [...new Set(boxes.map((b) => b.value).filter(Boolean))];
@@ -1929,13 +2001,13 @@ function createDesignEditor({ el, design, fileField, refresh }) {
   }));
   slider(motion, "密度", "amount", 0.3, 2, 0.1);
   slider(motion, "速度", "speed", 0.3, 2, 0.1);
-  const art = group("背景图片");
+  const art = group("背景图片", "art");
   const reset = el("button", "", "恢复主题背景");
   reset.type = "button";
   const upload = fileField("上传横幅 · PNG、JPG、WebP", "image/png,image/jpeg,image/webp", 6 * 1024 * 1024, async (source, file) => {
     if (!validImage(source)) throw Error("请选择 PNG、JPG 或 WebP 图片");
-    const image2 = await optimizeCoverData(source, file, area.ownerDocument);
-    if (!area.isConnected) return;
+    const image2 = await optimizeCoverData(source, file, art.ownerDocument);
+    if (!art.isConnected) return;
     if (image2.length > 14e5) throw Error("压缩后仍超过约 1 MB，请使用更小的背景图");
     design.image = image2;
     refresh();
@@ -1949,32 +2021,17 @@ function createDesignEditor({ el, design, fileField, refresh }) {
   slider(art, "垂直取景", "focus", 0, 100, 1);
   slider(art, "页眉底衬强度", "mastheadOpacity", mastheadOpacity.min, mastheadOpacity.max, 1, "%");
   art.append(el("p", "uos-help", "调整封面下方的渐变深浅，保留上方背景。展开整页预览可实时查看。"));
-  const look = group("配色、字体和卡片");
-  for (const [key, title] of Object.entries(colors)) {
-    const line = el("div", "row"), color2 = el("input"), clear = el("button", "", "随主题");
-    color2.type = "color";
-    color2.value = design[key] || { text: "#eeeeee", surface: "#242933", accent: "#ecbd91" }[key];
-    color2.oninput = () => {
-      design[key] = color2.value;
-      clear.disabled = false;
-      refresh();
-    };
-    clear.type = "button";
-    clear.disabled = !design[key];
-    clear.onclick = () => {
-      design[key] = "";
-      clear.disabled = true;
-      refresh();
-    };
-    row(line, title, color2);
-    line.append(clear);
-    look.append(line);
-  }
-  choose(look, "字体", { "": "随主题", system: "系统字体", song: "宋体", kai: "楷体", mono: "等宽" }, design.font, (k) => design.font = k);
-  choose(look, "卡片样式", { "": "随主题", square: "直角", round: "圆角", glass: "毛玻璃" }, design.shape, (k) => design.shape = k);
-  choose(look, "列表卡片宽度", { "": "跟随版式", narrow: "紧凑卡片", wide: "宽卡片", single: "单列通栏" }, design.cardWidth || "", (k) => design.cardWidth = k);
-  look.append(el("p", "uos-help", "故事目录版式始终为单列。每张封面的尺寸可在对应开场中设置。"));
-  slider(look, "卡片不透明度 %", "opacity", 0, 100, 1);
+  const look = group("页面配色与字体", "colors");
+  const sample = addPagePalette({ el, design, refresh, palette, parent: look });
+  choose(look, "字体", { "": "随主题", system: "系统字体", song: "宋体", kai: "楷体", mono: "等宽" }, design.font, (k) => {
+    design.font = k;
+    sample.style.fontFamily = designFont(k) || "var(--finish-font)";
+  });
+  const cards = group("卡片外观", "cards");
+  choose(cards, "卡片样式", { "": "随主题", square: "直角", round: "圆角", glass: "毛玻璃" }, design.shape, (k) => design.shape = k);
+  choose(cards, "列表卡片宽度", { "": "跟随版式", narrow: "紧凑卡片", wide: "宽卡片", single: "单列通栏" }, design.cardWidth || "", (k) => design.cardWidth = k);
+  cards.append(el("p", "uos-help", "故事目录版式始终为单列。每张封面的尺寸可在对应开场中设置。"));
+  slider(cards, "卡片不透明度", "opacity", 0, 100, 1, "%");
   return area;
 }
 
@@ -1985,8 +2042,8 @@ var MODULE_HELP = {
   playerSettings: { title: "玩家设置", purpose: "按需要调整显示与识别结果，保留作者默认配置。", steps: ["展开需要修改的分区。", "显示信息与识别规则使用分区内的保存按钮；外观选择会立即记住。", "关闭时如有未保存修改，可保存、放弃或返回继续编辑。"], options: [["开场显示", "修正标题、人物或显示标注。"], ["界面外观", "调整悬浮入口、看板娘 Logo 与插件大标题。"], ["功能开关", "启用或关闭盲盒抽卡；立即生效，按角色保存在本机，重新开启保留卡池。"], ["识别规则／插件", "修正标签提取和别名，或检查更新。"]], buttons: [["仅保存到本机／保存到角色卡", "前者只影响本机；后者将允许分享的修正写入角色配置。"]], notes: ["人物列表有独立保存按钮，两版按角色共用本机名单。", "此页不会替换开场正文；生成新开场请使用主界面的创建入口。"] },
   titleRules: { title: "标题提取规则", purpose: "避免状态栏或辅助标签被误当作开场标题。", steps: ["查看自动标题，找出需要跳过的标签。", "填写标签名称，用逗号分隔；不用填写整段正文。", "保存后检查卡片标题和简介。"], options: [["排除标题中的 <字段>", "例如填写 SceneInfo，会在提取标题和简介时跳过该标签。"]], buttons: [["仅保存到本机／保存到角色卡", "保存玩家本机修正或作者默认规则。"]], notes: ["此设置不修改正文，也不排除人物识别中的这些标签。", "手工填写的标题优先于自动提取。"] },
   openings: { title: "开场浏览与选择", purpose: "找到想玩的故事起点，阅读后再决定是否进入。", steps: ["用搜索和人物、分组、标签筛选缩小范围。", "点击「预览完整正文」查看内容；也可通过命运盲盒随机挑选。", "确认后点击进入开场。仅浏览、收藏和抽卡不会自动切换。"], options: [["搜索与筛选", "搜索标题、人物和正文；多个筛选条件同时生效。分组折叠只隐藏列表。"], ["收藏", "点击 ☆ 收藏或取消收藏；「只看收藏」与其他筛选组合使用。"]], buttons: [["人物列表", "整理统一人物名单，影响识别、人物筛选及生成器。"], ["创建／生成开场白", "使用当前主 API 生成草稿，编辑确认后追加备用开场。"], ["预览完整正文／进入开场", "预览只阅读；进入才执行开场切换及已分配的世界书预设。"], ["主题／设置", "主题调整外观，设置修改显示、识别与作者配置。"]], notes: ["人物是全文提及匹配，回忆、标签和状态栏里的姓名也可能命中。", "收藏、抽卡偏好按角色保存在本机；作者配置需保存到角色卡。"] },
-  authorSettings: { title: "作者设置", purpose: "设计选择页，并把可分享的配置保存到角色卡。", steps: ["按需要打开开场白、世界书、BGM 或制卡检查。", "编辑时可查看卡片和整页实时预览。", "完成后点击底部「保存到角色卡」，再从酒馆导出。"], options: [["开场白", "页面与预览、调整顺序、编辑开场三个分区；标题、简介、封面、人物、分组和标签均保留。"], ["世界书／BGM", "为开场分配世界书预设；上传音乐及歌词。"], ["制卡检查／更新", "检查当前角色数据；查看版本与更新说明。"]], buttons: [["保存到角色卡", "写入并复核作者配置；只关掉设置不会自动保存。"], ["关闭时的保存／放弃／继续编辑", "保存写入卡片；放弃撤销本次草稿；继续编辑返回设置。"]], notes: ["世界书编辑需要先「保存预设」，再「保存到角色卡」。", "人物列表、收藏与抽卡设置有各自的本机保存方式，不随这颗保存按钮写入卡片。"] },
-  page: { title: "页面信息与版式", purpose: "让选择页符合角色卡的风格和信息层级。", steps: ["填写页面标题和导语。", "选择版式，决定是否显示看板娘与插件大标题。", "通过整页实时预览查看效果，再保存到角色卡。"], options: [["页面标题／导语", "展示在选择页顶部，说明这张卡的故事入口。"], ["看板娘 Logo／插件大标题", "两个开关独立；底部来源信息始终保留。"], ["页面版式", "改变卡片排列和信息呈现，可与任意主题搭配。"], ["启用盲盒抽卡", "立即生效，按角色保存在本机，不随角色卡导出；关闭隐藏盲盒与卡池入口，重新开启保留原卡池。"]], buttons: [["整页实时预览", "查看当前草稿的完整页面，预览内不会真正选择故事。"], ["保存到角色卡", "保存上述作者配置，导出后可分享。"]], notes: ["玩家可在本机覆盖部分界面偏好，不会改写作者默认值。"] },
+  authorSettings: { title: "作者设置", purpose: "设计选择页，并把可分享的配置保存到角色卡。", steps: ["可直接查找设置，也可从开场白、世界书、BGM、制卡检查或更新进入。", "编辑时可查看卡片和整页实时预览。", "完成后点击底部「保存到角色卡」，再从酒馆导出。"], options: [["开场白", "分为页面与外观、调整顺序、编辑开场和故事图谱。"], ["世界书／BGM", "为开场分配世界书预设；上传音乐及歌词。"], ["制卡检查／更新", "检查当前角色数据；查看版本与更新说明。"]], buttons: [["保存到角色卡", "写入并复核作者配置；只关掉设置不会自动保存。"], ["关闭时的保存／放弃／继续编辑", "保存写入卡片；放弃撤销本次草稿；继续编辑返回设置。"]], notes: ["世界书编辑需要先「保存预设」，再「保存到角色卡」。", "人物列表、收藏与抽卡设置有各自的本机保存方式，不随这颗保存按钮写入卡片。"] },
+  page: { title: "页面信息与版式", purpose: "让选择页符合角色卡的风格和信息层级。", steps: ["填写页面标题和导语。", "封面与标题调整页首。配色与字体调整页面和普通卡片，随主题会清除该项自定义颜色。布局与卡片可选手机版式，页眉与动效可设置看板娘和抽卡。", "通过整页实时预览查看效果，再保存到角色卡。"], options: [["页面标题／导语", "展示在选择页顶部，说明这张卡的故事入口。"], ["看板娘 Logo／插件大标题", "两个开关独立；底部来源信息始终保留。"], ["页面版式", "改变卡片排列和信息呈现，可与任意主题搭配。"], ["启用盲盒抽卡", "立即生效，按角色保存在本机，不随角色卡导出；关闭隐藏盲盒与卡池入口，重新开启保留原卡池。"]], buttons: [["整页实时预览", "查看当前草稿的完整页面，预览内不会真正选择故事。"], ["保存到角色卡", "保存上述作者配置，导出后可分享。"]], notes: ["玩家可在本机覆盖部分界面偏好，不会改写作者默认值。"] },
   cards: { title: "开场卡片与封面", purpose: "调整各条开场的展示信息，保留原始开场正文。", steps: ["在「编辑开场」下拉选择要修改的一条，查看原文及实时卡片预览。", "填写标题、简介、人物、分组和标签，调整封面。", "保存到角色卡；阅读正文使用「预览完整正文」。"], options: [["标题／简介／标注", "用于选择器展示；不会替换原始开场正文。"], ["登场人物", "留空并保存恢复自动识别；输入「无」隐藏人物。启用人物名单后，最终显示还需遵守名单。"], ["分组／筛选标签", "同名分组合并，标签供组合筛选使用。"], ["默认封面／自定义图片", "自定义图片优先；默认封面编号可固定，也可使用自动分配。"], ["取景位置", "调整图片横纵位置；只改变显示裁切，不改变原图片。"]], buttons: [["查看原开场正文", "只读查看正文，便于核对卡片信息。"], ["重新随机／居中显示", "重新选择默认封面或将显示位置恢复居中。"], ["采纳候选", "把候选填入人物字段；名单管理启用时还需在人物列表中确认。"]], notes: ["更改默认封面会清除当前自定义封面。", "折叠开场只隐藏编辑项；最终使用底部保存按钮写入角色卡。"] },
   people: { title: "人物列表", purpose: "整理实际使用的人物词表，让识别和生成共用同一份名单。", steps: ["搜索姓名或来源，必要时勾选「只看待确认」。", "勾选要保留的人物，确认身份或删除不需要的行。", "点击「保存并重新识别」立即应用；关闭或取消则放弃本次修改。"], options: [["人物勾选", "决定是否纳入名单；取消勾选仍显示该行。勾选并保存即正式确认。"], ["待确认", "身份证据不足的候选；确认后去掉括号标记，保存后正式参与识别。"], ["补充人物", "用顿号、逗号或换行添加、修改遗漏的姓名。"]], buttons: [["全选／取消全选", "只改变勾选状态，不删除人物行。"], ["确认／确认已勾选人物", "单人确认会勾选此人；批量确认只处理已勾选项，不会勾回未选人物。"], ["取消勾选待确认", "取消候选的勾选，人物行仍在。"], ["删除未勾选／删除待确认", "立即移除对应人物行；保存后重新读取或重新打开也不自动恢复。"], ["重新读取人物", "刷新绑定世界书和候选来源，保留当前取舍与删除。"], ["恢复读取名单", "恢复当前读取到的行并全选，清空补充；保存前仍可取消。"], ["恢复自动识别", "准备清除本机名单限制，点击保存后恢复传统自动识别。"]], notes: ["搜索和只看待确认只改变显示；批量操作仍作用于整份列表。", "按角色保存在本机，作者和玩家共用；不修改世界书或角色卡。保存后名单外姓名仅作候选，明确删除／排除项不会重新加入。"] },
   generation: { title: "开场白生成", purpose: "使用已配置的主 API 创作独立新开场，检查后追加备用开场。", steps: ["选择登场人物，填写故事种子、场景和核心事件。", "按需要展开更多创作选项，再点击生成。", "编辑生成正文，核对标题、人物和状态栏；确认后加入备用开场。"], options: [["人物／故事种子", "名单来自人物管理及角色资料；人物可直接修改增补。故事种子只提供创作方向。"], ["氛围／场景／关系／核心事件", "描述文风、时间地点、玩家身份及想看到的情节；留空项交由模型构思。"], ["视角／篇幅／语言", "指定叙述方式、目标长度和输出语言；实际长度受模型回复上限影响。"], ["当前预设／独立创作提示", "都调用主 API；当前预设沿用酒馆预设，独立提示减少预设对格式的干扰。"], ["结构参考／正文格式", "选已有开场并编辑参考；选择沿用结构、纯叙事或自定义格式。参考不代表此次剧情已经发生。"], ["内容限制／世界书资料", "填写必须遵守或避免的内容；世界书选项控制额外补充的有效人物资料。"]], buttons: [["生成开场白／取消生成", "生成草稿；取消只针对本次请求，等待结束前不叠加生成。"], ["草稿版本", "恢复最近五份草稿；改写会保留旧版本。"], ["按修改方向生成新版本", "先填写修改方向，再用当前正文继续调整。"], ["加入新建备用开场白", "保存正文、标题和人物；保存前检查冲突，完成后不会自动进入故事。"]], notes: ["不读取当前聊天作为剧情起点，调用使用当前主 API 配置并产生正常 API 消耗。", "选项与最近五份草稿按角色、作者／玩家模式保存在本机；新增备用开场写入角色卡，导出后可分享。"] },
@@ -8605,6 +8662,136 @@ function pinAuthorPreviews(sheet) {
   resize();
   return () => observer.disconnect();
 }
+function organizePageSettings({ el, page, studio, layout, header, design }) {
+  const group = (id) => design.querySelector('[data-design-group="' + id + '"]');
+  const art = group("art"), motion = group("motion"), colors2 = group("colors"), cards = group("cards");
+  const cover = el("section"), sections = [
+    ["cover", "封面与标题", "标题特效、背景图", cover],
+    ["colors", "配色与字体", "页面颜色、字体", colors2],
+    ["layout", "布局与卡片", "手机布局、尺寸", layout],
+    ["header", "页眉与动效", "标识、抽卡、动效", header]
+  ];
+  const menu = el("nav", "uos-page-menu");
+  menu.setAttribute("aria-label", "页面与外观分区");
+  function select(key) {
+    for (const [id, , , panel] of sections) {
+      panel.hidden = id !== key;
+      menu.querySelector('[data-page-part="' + id + '"]').setAttribute("aria-pressed", String(id === key));
+    }
+  }
+  studio.querySelector(".uos-preview-dock").after(art);
+  for (const child of [...page.children]) if (!child.matches("h3")) cover.append(child);
+  layout.append(cards);
+  header.append(motion);
+  colors2.open = cards.open = motion.open = true;
+  for (const [id, name2, caption, panel] of sections) {
+    const button = el("button");
+    button.type = "button";
+    button.dataset.pagePart = id;
+    button.append(el("strong", "", name2), el("small", "", caption));
+    button.onclick = () => select(id);
+    menu.append(button);
+    panel.dataset.pageSection = id;
+    panel.classList.add("uos-page-section");
+    page.append(panel);
+  }
+  page.querySelector("h3").after(menu);
+  select("cover");
+  return select;
+}
+var destinations = [
+  ["页面标题与导语", "封面 标题 文案 简介", "page", "cover", ".uos-field"],
+  ["封面配色", "文字色 底衬色 强调色 颜色 色值 随主题", "page", "cover", ".uos-cover-colors"],
+  ["封面文字位置", "靠上 靠下 偏下 标准 露出", "page", "cover", ".uos-studio-range"],
+  ["标题逐字特效", "选字 星芒 描边 柔光 弧线 渐变", "page", "cover", ".uos-studio-letters"],
+  ["背景图片与底衬强度", "上传横幅 垂直取景 页眉 透明度 渐变", "page", "cover", "[data-design-group=art]"],
+  ["页面配色与字体", "配色、字体和卡片 主题 随主题 颜色 强调色 文字色 卡片底色 字体", "page", "colors", "[data-design-group=colors]"],
+  ["手机卡片布局", "双列 海报 单列 宽幅 版式", "page", "layout", ".uos-phone-layout"],
+  ["桌面页面版式", "画廊 目录 档案 列表", "page", "layout", ".uos-layout-field"],
+  ["卡片外观", "卡片样式 圆角 列表卡片宽度 尺寸 不透明度 透明度 毛玻璃", "page", "layout", "[data-design-group=cards]"],
+  ["页眉显示", "看板娘 logo 红豆粉 大标题", "page", "header", ".uos-branding-options"],
+  ["卡池与抽卡", "盲盒 抽卡", "page", "header", ".uos-blind-toggle"],
+  ["前景动效", "花瓣 萤火虫 密度 速度", "page", "header", "[data-design-group=motion]"],
+  ["整页预览", "手机 电脑 实时预览", "page", "cover", ".uos-page-preview"],
+  ["标题、简介与登场人物", "卡片标注 人物 开场白", "edit", "", ".uos-entry-info"],
+  ["封面尺寸、图片与取景", "图片 上传封面 裁切 整图卡片 自定义高度", "edit", "", ".uos-cover-settings"],
+  ["整图文字与排版", "配色 颜色 字体 字号 字重 衬底 透明度", "edit", "", ".uos-poster-style-settings"],
+  ["分组与筛选标签", "分类 过滤 标签", "edit", "", ".uos-entry-tags"],
+  ["人物识别", "高级 世界书 识别 别名 排除", "edit", "", "details.uos-settings-group"],
+  ["调整顺序", "排序 拖动 开场顺序", "order"],
+  ["故事图谱", "关系图 节点 连线", "map"],
+  ["世界书预设", "关联 条目", "worldbooks"],
+  ["背景音乐与歌词", "音乐 bgm lrc 歌词", "bgm"],
+  ["制卡检查", "检查 诊断", "diagnostics"],
+  ["检查更新", "版本 自动更新", "updates"]
+];
+function addSettingsFinder({ el, sheet, views, selectPage, hasEntries }) {
+  const area = el("div", "uos-settings-finder"), input = el("input"), results = el("div", "uos-find-results");
+  input.type = "search";
+  input.placeholder = "查找设置，如字号、透明度、抽卡";
+  input.setAttribute("aria-label", "查找设置");
+  input.autocomplete = "off";
+  area.append(input, results);
+  results.hidden = true;
+  const welcome = sheet.querySelector(":scope > .uos-mascot-note .uos-mascot-note-copy");
+  if (welcome) welcome.replaceChildren(area);
+  else sheet.querySelector(".uos-tabs").before(area);
+  function clear() {
+    input.value = "";
+    results.replaceChildren();
+    results.hidden = true;
+  }
+  function jump(view, part, selector) {
+    clear();
+    input.blur();
+    const tab = ["page", "edit", "map", "order"].includes(view) ? "openings" : view;
+    sheet.querySelector('[data-tab="' + tab + '"]').click();
+    if (tab === "openings") views.select(view);
+    if (part) selectPage(part);
+    const panel = sheet.querySelector('[data-tab-panel="' + tab + '"]');
+    const scope = view === "edit" && selector !== "details.uos-settings-group" ? panel.querySelector(".uos-settings-entry:not([hidden])") : panel;
+    const target = selector ? scope?.querySelector(selector) : view === "order" || view === "map" ? panel.querySelector(".uos-openings-settings > :not(nav):not([hidden])") : null;
+    const node = target || panel;
+    for (let p = node; p && p !== panel; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
+    const focus = node.tagName === "DETAILS" ? node.querySelector("summary") : node;
+    if (!focus.hasAttribute("tabindex") && !focus.matches("button,input,summary,select")) focus.tabIndex = -1;
+    focus.focus({ preventScroll: true });
+    const sticky = node.closest(".uos-settings-entry,.uos-studio")?.querySelector(".uos-preview-dock");
+    const top = sheet.querySelector(".uos-sheet-head").offsetHeight + (sticky?.offsetHeight || 0) + 16;
+    sheet.scrollTop += focus.getBoundingClientRect().top - sheet.getBoundingClientRect().top - top;
+    if (!sheet.ownerDocument.defaultView.matchMedia("(prefers-reduced-motion:reduce)").matches)
+      focus.animate?.([{ outline: "2px solid var(--accent)" }, { outline: "2px solid transparent" }], { duration: 1400 });
+  }
+  input.oninput = () => {
+    const words = input.value.toLowerCase().trim().split(/\s+/);
+    results.replaceChildren();
+    results.hidden = !words[0];
+    if (results.hidden) return;
+    for (const [title, tags, view, part, selector] of destinations) {
+      if (view === "edit" && !hasEntries && selector !== "details.uos-settings-group") continue;
+      const scope = view === "page" ? "页面与外观" : view === "edit" ? "编辑开场" : "作者设置";
+      if (!words.every((word) => (scope + title + " " + tags).toLowerCase().includes(word))) continue;
+      const button = el("button");
+      button.type = "button";
+      button.append(el("span", "", title), el("small", "", scope));
+      button.onclick = () => jump(view, part, selector);
+      results.append(button);
+    }
+    if (!results.children.length) results.append(el("p", "uos-help", "没有找到，试试「配色」「封面」或「人物」。"));
+  };
+  input.onkeydown = (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Escape" && input.value) {
+      event.stopPropagation();
+      event.preventDefault();
+      clear();
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      results.querySelector("button")?.click();
+    }
+  };
+}
 
 // src/worldbook-preset-editor.js
 function createWorldbookPresetEditor({
@@ -9685,8 +9872,62 @@ var AUTHOR_CSS = `:root{color-scheme:only light;background:transparent;font-fami
 .uos-settings-group h3,.uos-settings-entries h3{font-size:16px;margin:0 0 8px;color:var(--text)}
 .uos-settings-group>summary,.uos-settings-entry>summary{cursor:pointer;color:var(--accent);font-weight:650;line-height:1.6;overflow-wrap:anywhere}
 .uos-settings-group .uos-field{margin:14px 0}.uos-settings-group .uos-help{margin:8px 0}
-.uos-settings-views{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.uos-settings-views button{flex:1;min-height:44px;white-space:nowrap}
+/* Settings are portaled into their own iframe, outside [data-settings-dialog]. */
+.uos-sheet:has(.uos-settings-finder)>.uos-mascot-note{margin:0 0 12px;padding:8px 10px;gap:8px}
+.uos-sheet:has(.uos-settings-finder)>.uos-mascot-note .uos-mascot-note-avatar{width:44px;height:42px}
+.uos-sheet>.uos-mascot-note .uos-mascot-note-copy{flex:1;min-width:0}
+.uos-settings-finder input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:14px system-ui;background:var(--bg);color:var(--text)}
+.uos-settings-finder input::placeholder{color:var(--muted)}
+.uos-find-results{max-height:34vh;overflow:auto;overscroll-behavior:contain;margin-top:5px}
+.uos-find-results button{display:flex;align-items:center;text-align:left;width:100%;min-height:44px;gap:6px;padding:6px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);font:inherit}
+.uos-find-results button:hover,.uos-find-results button:focus-visible{background:var(--bg)}
+.uos-find-results small{color:var(--muted);margin-left:auto;white-space:nowrap}
+.uos-sheet .uos-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.uos-sheet .uos-tabs button{padding:7px 2px;white-space:normal;flex-direction:column;line-height:1.4;min-width:0}
+.uos-sheet .uos-tab-art{width:26px;height:26px}
+.uos-settings-views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.uos-settings-views button{min-width:0;min-height:44px;white-space:normal;padding:6px 4px!important}
+.uos-page-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.uos-page-menu button{display:grid;gap:3px;min-width:0;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:11px 12px;border-radius:11px;min-height:54px;line-height:1.4}
+.uos-page-menu strong{font-size:14px}
+.uos-page-menu small{font-size:12px;color:var(--muted)}
+.uos-page-menu button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 11%,var(--panel));border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.uos-page-menu button[aria-pressed=true] strong{color:var(--accent)}
+.uos-page-section{min-width:0}
+.uos-page-section>.uos-layout-field{margin:0 0 16px}
+.uos-page-section>.uos-blind-preference{padding:10px 0}
+.uos-openings-settings :is([data-design-group],.uos-entry-tags,.uos-cover-settings,.uos-poster-style-settings){
+  min-width:0;box-sizing:border-box;margin:12px 0;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text);
+}
+.uos-openings-settings :is([data-design-group],.uos-entry-tags,.uos-cover-settings,.uos-poster-style-settings)[open]{padding-bottom:12px}
+.uos-openings-settings :is([data-design-group],.uos-entry-tags,.uos-cover-settings,.uos-poster-style-settings)>summary{cursor:pointer;line-height:1.5;font-size:14px;font-weight:650;color:var(--text);padding:13px 0;min-height:46px}
+.uos-openings-settings [data-design-group]>label{display:grid;gap:5px;min-width:0;font-size:13px;color:var(--text);margin:12px 0}
+.uos-openings-settings [data-design-group] :is(select,button,input){box-sizing:border-box;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font-size:14px;padding:6px}
+.uos-openings-settings [data-design-group] :is(select,input){width:100%}
+.uos-openings-settings [data-design-group] input[type=range]{padding:0;accent-color:var(--accent)}
+.uos-openings-settings [data-design-group] button:disabled{opacity:.7;cursor:default}
+.uos-openings-settings [data-design-group] button:not(:disabled){color:var(--accent);border-color:var(--accent)}
+.uos-color-line{display:grid;grid-template-columns:minmax(53px,1fr) 46px 76px minmax(74px,auto);gap:9px;align-items:center;min-height:58px;border-bottom:1px solid var(--line);font-size:13px}
+.uos-color-line code{font:13px ui-monospace,monospace;color:var(--muted)}
+.uos-color-line code[data-custom=true]::after{content:'自定义';display:block;color:var(--accent);font:11px system-ui}
+.uos-color-footer{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:10px}
+.uos-color-status{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.uos-color-footer button{flex:none}
+.uos-palette-sample{display:grid;gap:3px;margin:8px 0;padding:13px;border:1px solid var(--line);border-left:5px solid var(--sample-accent);border-radius:var(--finish-corner);background:var(--sample-surface);color:var(--sample-text);font-size:13px}
+.uos-palette-sample strong{color:var(--sample-accent);font-size:17px}
+.uos-entry-tags .uos-field{margin:0}
+.uos-sheet :is(.uos-page-menu,.uos-settings-finder,[data-design-group]) :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(min-width:660px){.uos-page-menu{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:480px){
+ .uos-settings-views{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .uos-page-menu button{padding:9px 8px}
+ .uos-sheet .uos-tabs button{font-size:12px}
+ .uos-settings-finder input,.uos-openings-settings [data-design-group] select{font-size:16px}
+ .uos-color-line{grid-template-columns:44px minmax(0,1fr) 78px;gap:2px 9px;padding:7px 0}
+ .uos-color-line input{grid-row:1/3;grid-column:1}
+ .uos-color-line :is(span,code){grid-column:2}
+ .uos-color-line button{grid-column:3;grid-row:1/3}
+}
 .uos-settings-views button[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
 .uos-openings-settings>.uos-settings-group{border:0;border-radius:0;background:transparent;padding:4px 0;margin:8px 0}
 .uos-openings-settings .uos-settings-entry{border:0;border-radius:0;background:transparent;margin:0;padding:0}
@@ -11924,9 +12165,10 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     const pageTitle = field("页面标题", draft.title, (value) => studio.setTitle(value));
     pageTitle.querySelector("input").maxLength = 100;
     const pageFields = el("section", "uos-settings-group");
-    pageFields.append(el("h3", "", "页面信息"), el("p", "uos-help", "先设置选择页的标题与导语，再编辑每条开场。"), pageTitle, field("页面导语", draft.subtitle, (v) => draft.subtitle = v, true), studio.element);
+    pageFields.append(el("h3", "", "页面与外观"), pageTitle, field("页面导语", draft.subtitle, (v) => draft.subtitle = v, true), studio.element);
     fields2.append(pageFields);
     moduleHelp.attach(pageFields.querySelector("h3"), "page");
+    const header = el("section"), layout = el("section");
     const brandOptions = el("div", "uos-branding-options");
     brandOptions.append(el("strong", "uos-branding-title", "页眉显示"));
     const addBrandToggle = (key, label2) => {
@@ -11945,7 +12187,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
     addBrandToggle("mascot", "显示看板娘 Logo");
     addBrandToggle("title", "显示「红豆粉开场白选择器」大标题");
     brandOptions.append(el("p", "uos-help", "底部来源信息会一直保留。"));
-    pageFields.append(brandOptions, openingBlindBoxToggle(el, blindBox));
+    header.append(brandOptions, openingBlindBoxToggle(el, blindBox));
     const layoutField = el("label", "uos-layout-field"), layoutSelect = el("select");
     layoutField.append(el("span", "", "页面版式"), layoutSelect);
     layoutSelect.setAttribute("aria-label", "页面版式");
@@ -11959,7 +12201,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       draft.layout = openingLayout(layoutSelect.value);
       for (const preview of fields2.querySelectorAll(".uos-layout-preview")) preview.dataset.layout = draft.layout;
     };
-    pageFields.append(layoutField, el("p", "uos-help", "版式与主题可以自由搭配；原有卡片保留当前排列。"));
+    layout.append(layoutField, el("p", "uos-help", "版式与主题可以自由搭配；原有卡片保留当前排列。"));
     const phone = el("div", "uos-phone-layout");
     phone.setAttribute("role", "group");
     phone.setAttribute("aria-label", "手机卡片布局");
@@ -11983,7 +12225,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       phone.append(button);
     }
     syncPhone();
-    pageFields.append(el("strong", "", "手机卡片布局"), phone, el("p", "uos-help", "仅影响宽度不超过 600 像素的开场列表。整图卡片显示渐变海报，图文分开样式保留独立文字区。"));
+    layout.append(el("strong", "", "手机卡片布局"), phone, el("p", "uos-help", "仅影响宽度不超过 600 像素的开场列表。整图卡片显示渐变海报，图文分开样式保留独立文字区。"));
     const previewDraft = draft;
     pagePreview = createAuthorPagePreview({
       doc: activePopup.frame.contentDocument,
@@ -12054,7 +12296,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         source.append(el("summary", "", "查看原开场正文"), el("pre", "", greetings[i]));
         box.append(source);
       }
-      box.append(el("p", "uos-help", "卡片实时预览 · 保存后才会写入角色卡"));
+      box.append(el("p", "uos-help", "卡片实时预览 · 仅修改当前开场"));
       const previewWrap = el("div", "uos-layout-preview uos-preview-dock");
       previewWrap.dataset.layout = draft.layout;
       const preview = el("div", "uos-card uos-card-preview"), cover = el("div", "uos-cover"), body = el("div", "uos-card-body");
@@ -12082,7 +12324,7 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         pagePreview?.refresh();
       };
       updatePreview();
-      const group = el("div", "uos-fields");
+      const group = el("div", "uos-fields uos-entry-info");
       group.append(
         field("标题", entry.title, (v) => {
           entry.title = v;
@@ -12101,17 +12343,19 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         field("简介", entry.description, (v) => {
           entry.description = v;
           updatePreview();
-        }, true),
-        fileField("上传封面（原图 8 MB 内）", "image/png,image/jpeg,image/webp,image/gif", 8 * 1048576, async (v, file, settings) => {
-          const next = await optimizeCoverData(v, file, doc);
-          if (!settingsFields.isCurrent(settings)) return;
-          if (next.length > 14e5) throw Error("压缩后仍超过约 1 MB，请换更小的图片；GIF 动图不会压缩");
-          entry.image = next;
-          updatePreview();
-          return next.length < v.length ? `封面已压缩：${Math.round(v.length / 1024)} KB → ${Math.round(next.length / 1024)} KB，保存后随卡导出。` : "封面已载入；原图更小或不支持压缩，保存后随卡导出。";
-        })
+        }, true)
       );
+      const uploadCover = fileField("上传封面（原图 8 MB 内）", "image/png,image/jpeg,image/webp,image/gif", 8 * 1048576, async (v, file, settings) => {
+        const next = await optimizeCoverData(v, file, doc);
+        if (!settingsFields.isCurrent(settings)) return;
+        if (next.length > 14e5) throw Error("压缩后仍超过约 1 MB，请换更小的图片；GIF 动图不会压缩");
+        entry.image = next;
+        updatePreview();
+        return next.length < v.length ? `封面已压缩：${Math.round(v.length / 1024)} KB → ${Math.round(next.length / 1024)} KB，保存后随卡导出。` : "封面已载入；原图更小或不支持压缩，保存后随卡导出。";
+      });
       box.append(group);
+      const tags = el("details", "uos-entry-tags");
+      tags.append(el("summary", "", "分组与筛选标签"));
       const categories = el("div", "uos-fields");
       categories.append(field("分组（留空表示未分组）", entry.group, (v) => {
         entry.group = openingMetadata({ group: v }).group;
@@ -12120,10 +12364,12 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         entry.tags = openingMetadata({ tags: v }).tags;
         updatePreview();
       }));
-      box.append(categories, el("p", "uos-help", "同名分组会自动合并。筛选标签最多 12 个，每个最多 30 字，例如：雨夜、重逢。"));
+      tags.append(categories, el("p", "uos-help", "同名分组会自动合并。筛选标签最多 12 个，每个最多 30 字，例如：雨夜、重逢。"));
       coverSettings = createCoverSettings({ el, entry, onChange: updatePreview });
+      coverSettings.element.querySelector("summary").textContent = "封面图片、尺寸与取景";
       box.append(coverSettings.element);
       posterStyleSettings = createPosterStyleSettings({ el, entry, onChange: updatePreview });
+      posterStyleSettings.element.querySelector("summary").textContent = "整图卡片 · 文字与排版";
       box.append(posterStyleSettings.element);
       if (entry.nameSuggestions?.length) {
         const accept = el("button", "uos-icon", `采纳候选：${entry.nameSuggestions.join("、")}`);
@@ -12159,7 +12405,8 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
         updatePreview();
         status(`第 ${i + 1} 条已改用主题排版封面`);
       };
-      box.append(clear);
+      coverSettings.element.querySelector("summary").after(uploadCover, clear);
+      box.append(tags);
       list2.append(box);
       editorRows.push(box);
     });
@@ -12178,13 +12425,15 @@ function mountInDocument(doc = document, helperApi = null, { backgroundService =
       getTheme: () => displayTheme,
       getItems: () => greetings.map((body, i) => ({ body, names: previewDraft.entries[i]?.names, image: previewDraft.entries[i]?.image, title: previewDraft.entries[i]?.title || "开场 " + (i + 1) }))
     });
-    const design = createDesignEditor({ el, design: draft.design, fileField, refresh: () => {
+    const palette = readThemePalette(root);
+    const design = createDesignEditor({ el, design: draft.design, fileField, palette, refresh: () => {
       studio.refresh();
       pagePreview.refresh();
     } });
-    pageFields.append(design);
+    const selectPage = organizePageSettings({ el, page: pageFields, studio: studio.element, layout, header, design });
     fields2.append(graph);
-    createSettingsViews({ el, fields: fields2, views: [{ id: "page", label: "页面与外观", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2, recognition] }, { id: "map", label: "故事图谱", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
+    const views = createSettingsViews({ el, fields: fields2, views: [{ id: "page", label: "页面与外观", nodes: [pageFields, pagePreview.element] }, { id: "order", label: "调整顺序", nodes: [orderEditor.element] }, { id: "edit", label: "编辑开场", nodes: [list2, recognition] }, { id: "map", label: "故事图谱", nodes: [graph], onShow: graph.refreshMap }], initial: editorRows.length ? "edit" : "page" });
+    addSettingsFinder({ el, sheet: dlg, views, selectPage, hasEntries: editorRows.length > 0 });
     unpinPreviews = pinAuthorPreviews(dlg);
     renderMusicSettings({
       root: dlg,
