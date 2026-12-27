@@ -125,7 +125,7 @@ function addPagePalette({el,design,refresh,palette,parent}){
   const controls=[];
   const sample=el('div','uos-palette-sample');
   sample.append(el('strong','','开场卡片'),el('span','','标题、简介与强调色示意'));
-  const note=el('p','uos-help','这里调整页面和普通卡片。封面标题和整图卡片可单独配色。');
+  const note=el('p','uos-help','这里调整页面和普通卡片。封面默认沿用页面强调色，也可在「封面与标题」单独改色。');
   const status=el('div','uos-color-status');
   status.setAttribute('role','status');
   const reset=el('button','','全部随主题');
@@ -148,7 +148,7 @@ function addPagePalette({el,design,refresh,palette,parent}){
   for(const [key,title] of Object.entries(colors)){
     const line=el('div','uos-color-line'),color=el('input'),clear=el('button'),code=el('code');
     color.type='color';color.setAttribute('aria-label','页面'+title);
-    clear.type='button';clear.setAttribute('aria-label',title+'随主题');
+    clear.type='button';clear.setAttribute('aria-label','页面'+title+'随主题');
     color.oninput=()=>{design[key]=color.value;sync();refresh()};
     clear.onclick=()=>{design[key]='';sync(title+'已恢复为 '+(palette[key]||'主题色').toUpperCase());refresh()};
     controls.push({key,color,clear,code});

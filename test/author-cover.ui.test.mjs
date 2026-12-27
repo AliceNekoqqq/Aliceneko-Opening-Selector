@@ -148,7 +148,7 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     check(posterSettings.open&&posterSettings.offsetHeight>0,'open typography '+w);
     jump('页面配色');
     const picker=panel.querySelector('[aria-label="页面强调色"]');
-    const restore=panel.querySelector('button[aria-label="强调色随主题"]');
+    const restore=panel.querySelector('button[aria-label="页面强调色随主题"]');
     check(picker.offsetWidth>0&&picker.value==='#32659b'&&restore.disabled,'theme palette '+w);
     picker.value='#010203';picker.dispatchEvent(new Event('input',{bubbles:true}));
     part('layout');part('colors');
