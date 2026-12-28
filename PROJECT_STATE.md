@@ -1,13 +1,9 @@
 # PROJECT_STATE.md
 
-## v1.1.5 正式候选
-- 合并 v1.1.4-beta.2 已验证的玩家选择页和双端设置重构，并修复作者排序时编辑区边缘不自动滚动。
-- 正式入口保持原有脚本 ID 和 bootstrap 锚点。构建和验证通过后更新 scripts/runtime-ref.txt。
-
-## 当前正式版：v1.1.4（沉浸式封面与作者设置升级）
-- 纳入 develop v1.1.3-beta.16（运行模块提交 48576c2b6ac9112b5bbeba314616afc3088d6922），保持正式脚本 ID、固定 bootstrap 锚点及确认更新协议。
-- 使用测试通道已生成的运行模块，仅替换版本常量为 1.1.4；未在当前环境重新执行构建、自动化测试或酒馆实机测试。
-- 正式更新指针指向 58d582625dc7d39d009977f9fe09861e9908c1ce；develop 保留独立测试通道。
+## 当前正式版：v1.1.5（玩家选择页与双端设置）
+- 纳入 v1.1.4-beta.2 已验证的玩家选择页和双端设置重构，并修复作者排序时编辑区边缘不自动滚动。
+- 正式运行模块提交为 6a63ebc7627feb07111d23e685cebe8bcbf3e872。234 项自动化测试和手机、桌面 Chrome 布局检查通过。
+- 正式入口保持原有脚本 ID 和 bootstrap 锚点。正式运行指针由 scripts/runtime-ref.txt 管理。
 
 ## 当前测试候选：v1.1.4-beta.2（玩家选择页与作者版同步）
 - src/player-page.js 复用 renderAuthorCover、图标与 createAuthorOpeningCard。玩家的进入操作仍按 entry.index 调用原始切换逻辑，预览和收藏与卡面独立。普通角色卡也应用手机默认双列。
