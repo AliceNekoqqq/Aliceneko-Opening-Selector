@@ -293,6 +293,23 @@ function exercisePlayer(mountPlayerSelector){
   const api=mountPlayerSelector(document,helper);
   try{
     document.querySelector('.uos-user-trigger').click();
+    const page=document.querySelector('.uos-user-panel'),get=selector=>page.querySelector(selector);
+    const head=get('.uos-masthead'),cards=page.querySelectorAll('.uos-grid .uos-card-shell');
+    check(head.querySelector('h1').textContent==='选择故事的起点'&&get('[data-count-value]').textContent==='02','ordinary cover');
+    check(head.offsetHeight>300&&getComputedStyle(head).display==='flex','scoped cover styles');
+    check(get('.uos-user-close').getBoundingClientRect().left>=get('.uos-actions').getBoundingClientRect().right-1,'toolbar clearance');
+    check(page.scrollWidth<=page.clientWidth+2,'no horizontal page overflow '+page.scrollWidth+'/'+page.clientWidth);
+    check(cards.length===2&&cards[0].querySelector('.uos-card').disabled&&!cards[1].querySelector('.uos-card').disabled,'current opening');
+    check(cards[0].querySelector('.uos-card-preview-button').offsetHeight>0&&cards[0].querySelector('.uos-opening-favorite').offsetWidth>0,'card controls');
+    if(innerWidth<=600){
+      check(cards[1].offsetLeft>cards[0].offsetLeft,'two columns');
+      page.dataset.mobileLayout='wide';
+      check(cards[1].offsetTop>cards[0].offsetTop&&cards[0].offsetWidth>page.clientWidth*.8,'wide layout');
+      page.dataset.mobileLayout='two';
+    }
+    const query=get('[aria-label="搜索开场"]');query.value='教室';query.dispatchEvent(new Event('input'));
+    check(page.querySelectorAll('.uos-card-shell').length===1&&get('.uos-card-shell .uos-number').textContent==='02','original index');
+    query.value='';query.dispatchEvent(new Event('input'));
     document.querySelector('[aria-controls="uos-player-settings"]').click();
     const settings=document.querySelector('#uos-player-settings'),q=s=>settings.querySelector(s);
     const wide=innerWidth>=880;
@@ -314,6 +331,9 @@ function exercisePlayer(mountPlayerSelector){
     const input=q('.sw-edit-box input');
     input.value='新标题';input.dispatchEvent(new Event('input',{bubbles:true}));
     check(q('.sw-list-sample strong').textContent==='新标题','live card');
+    const box=q('.sw-edit-box'),names=box.querySelectorAll('input')[1],toggle=box.querySelectorAll('.sw-link')[1];
+    names.value='白露、杨帆';names.dispatchEvent(new Event('input',{bubbles:true}));
+    toggle.click();toggle.click();check(names.value==='白露、杨帆','restore hidden names');
     const pick=q('.sw-entry-edit select');pick.selectedIndex=1;pick.onchange();
     check(q('.sw-edit-box').hidden&&input.value==='新标题','retain unsaved');
     verify('edit');
@@ -341,13 +361,13 @@ try{
   `},bundle:true,outfile:join(dir,'check.js')});
   const page=join(dir,'index.html');
   writeFileSync(page,'<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="img-src data:; connect-src \'none\'"><title>not executed</title><body><script src="check.js"></script>');
-  for(const size of ['390,900','1360,1060']){
+  for(const size of ['320,800','390,900','1360,1060']){
   const html=execFileSync(process.env.UOS_CHROMIUM_EXECUTABLE||'google-chrome',
     ['--headless','--window-size='+size,'--disable-gpu','--disable-background-networking','--user-data-dir='+join(dir,'profile'),'--dump-dom',pathToFileURL(page).href],
     {encoding:'utf8',timeout:45000,maxBuffer:4*1024*1024,stdio:['ignore','pipe','pipe']});
   const title=html.match(/<title>([^<]*)<\/title>/)?.[1];
   assert.match(title||'',/^PASS /);
-  assert.match(title,size.startsWith('390')?/player mobile/:/1280/);
+  assert.match(title,!size.startsWith('1360')?/player mobile/:/1280/);
   console.log('Settings passed',size,title.slice(5));
   }
 }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}

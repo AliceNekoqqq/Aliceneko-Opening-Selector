@@ -89,7 +89,7 @@ test('player feature switch immediately hides both entrances and survives reopen
   assert.equal(panel.querySelector('.uos-blind-trigger').hidden,true);assert.equal(panel.querySelector('.uos-blind-range-trigger').hidden,true);
   panel.querySelector('.uos-blind-trigger').onclick();assert.equal(f.doc.querySelector('.uos-blind-box'),null);
   assert.equal(JSON.stringify(f.card),before);assert.equal(f.reads,0);assert.equal(f.syncs,0);
-  panel.querySelectorAll('button').find(node=>node.textContent==='关闭').onclick();await tick();
+  panel.querySelector('[aria-label="关闭"]').onclick();await tick();
   f.doc.querySelector('.uos-user-trigger').onclick({detail:0});await tick();panel=f.doc.querySelector('.uos-user-panel');
   const reopened=panel.querySelector('[aria-label="启用盲盒抽卡"]');assert.equal(reopened.checked,false);assert.equal(panel.querySelector('.uos-blind-trigger').hidden,true);
   reopened.checked=true;reopened.onchange();assert.equal(panel.querySelector('.uos-blind-trigger').hidden,false);assert.equal(panel.querySelector('.uos-blind-range-trigger').hidden,false);
@@ -186,5 +186,42 @@ test('hung write times out, preserves inputs, unlocks controls and ignores late 
     assert.equal(rules.value,'保留这份编辑');assert.equal(f.syncs,0);
     assert.ok(panel.querySelectorAll('.uos-user-status').some(node=>/写入等待超时.*可能已提交/.test(node.textContent)));
     finish({ok:true});await tick();assert.equal(f.syncs,0);assert.ok(f.doc.querySelector('.uos-user-panel'));
+  }finally{f.api.close()}
+});
+
+test('player uses the saved cover and shared cards, retains the original swipe after filtering',async()=>{
+  const f=runtimeFixture();
+  try{
+    const data=f.card.data;
+    data.alternate_greetings=['搭上末班电车。'];
+    const config=data.extensions.universal_opening_selector={
+      title:'去往海边的列车',subtitle:'选一个车站',theme:'lasttrain',design:{mobileLayout:'wide',coverReveal:70},
+      entries:[{title:'出发',coverSlot:4},{title:'终点',coverStyle:'poster',coverFocus:{x:24,y:83},coverSlot:5}]
+    };
+    let swipe=0;
+    f.helper.getChatMessages=()=>[{role:'assistant',swipe_id:swipe,swipes:[data.first_mes,...data.alternate_greetings]}];
+    f.helper.setChatMessages=async rows=>{swipe=rows[0].swipe_id};
+    f.doc.querySelector('.uos-user-trigger').onclick({detail:0});await tick();
+    const panel=f.doc.querySelector('.uos-user-panel'),header=panel.querySelector('.uos-masthead');
+    assert.equal(header.querySelector('h1').textContent,config.title);
+    assert.equal(header.querySelector('.uos-intro').textContent,config.subtitle);
+    assert.equal(header.querySelector('[data-count-value]').textContent,'02');
+    assert.ok(header.querySelector('.uos-title-run'));
+    assert.equal(panel.getAttribute('data-mobile-layout'),'wide');
+    assert.equal(panel.dataset.theme,'lasttrain');
+    const cards=panel.querySelectorAll('.uos-card-shell');
+    assert.equal(cards.length,2);
+    assert.equal(cards[0].querySelector('.uos-card').disabled,true);
+    assert.match(cards[0].querySelector('.uos-cover').style.backgroundImage,/default-cover-4/);
+    assert.equal(cards[1].querySelector('.uos-card').dataset.coverStyle,'poster');
+    assert.equal(cards[1].querySelector('.uos-cover').style.backgroundPosition,'24% 83%');
+    assert.ok(cards[0].querySelector('.uos-opening-favorite'));
+    assert.equal(cards[0].querySelector('.uos-card-preview-button').disabled,false);
+    const query=panel.querySelector('[aria-label="搜索开场"]');
+    query.value='终点';query.oninput();
+    assert.equal(panel.querySelectorAll('.uos-card-shell').length,1);
+    assert.equal(panel.querySelector('.uos-number').textContent,'02');
+    panel.querySelector('.uos-card').dispatch('click');await tick();await tick();
+    assert.equal(swipe,1);assert.equal(f.doc.querySelector('.uos-user-panel'),null);
   }finally{f.api.close()}
 });

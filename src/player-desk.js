@@ -1,7 +1,7 @@
 import {action,icon,banner,setBanner,paintSettings} from './settings-ui.js';
 import {THEMES} from './themes.js';
 import {THEME_BACKGROUND_IMAGES} from './theme-backgrounds.js';
-import {OPENING_LAYOUTS} from './opening-presentation.js';
+import {OPENING_LAYOUTS,applyOpeningCover} from './opening-presentation.js';
 
 function segments(el,select,items,caption){
   const group=el('div','sw-segments');
@@ -15,11 +15,22 @@ function segments(el,select,items,caption){
 }
 
 // Keep the original inputs as the single source of truth for dirty checking, storage and rollback.
-function entryEditor({el,status:optionsStatus,editFields,labelInputs,edits,saveCardEdits,saveEdits,saveLocalDraft,changes,resolve,authorEntries}){
+function entryEditor({el,settings,status:optionsStatus,editFields,labelInputs,edits,saveCardEdits,saveEdits,saveLocalDraft,changes,resolve,authorEntries}){
   const editor=el('section','sw-entry-edit'),selector=el('select'),preview=el('div','sw-list-sample');
   selector.setAttribute('aria-label','选择要修正的开场');
   const note=el('div','sw-note','默认只保存在本机，不修改开场正文。');note.prepend(icon(el,'lock'));
-  editor.append(note,el('div','sw-caption','正在编辑'),selector,edits,el('div','sw-caption','列表效果'),preview);
+  const editing=el('div','sw-caption');
+  editing.style.flexWrap='wrap';
+  for(const [topic,text] of [['playerEdits','标题与人物'],['labels','开场标签']]){
+    const help=settings.querySelector('[data-module-help-topic="'+topic+'"]');
+    if(help){
+      const group=el('div','',text);
+      group.style.cssText='position:relative;min-height:44px;display:flex;align-items:center;padding-right:44px';
+      group.append(help);editing.append(group);
+    }
+  }
+  if(!editing.children.length)editing.textContent='正在编辑';
+  editor.append(note,editing,selector,edits,el('div','sw-caption','列表效果'),preview);
   const boxes=editFields.map(({titleInput,namesInput,entry,candidates},i)=>{
     selector.append(el('option'));
     const box=titleInput.parentElement.parentElement;
@@ -28,7 +39,19 @@ function entryEditor({el,status:optionsStatus,editFields,labelInputs,edits,saveC
     const label=labelInputs[i].parentElement;label.querySelector('span').textContent='开场标签 · 仅本机';
     const title=titleInput.parentElement,names=namesInput.parentElement;
     const restore=action(el,'恢复默认','flip',()=>{titleInput.value='';refresh()},'sw-link');
-    const hide=action(el,'隐藏人物','hide',()=>{namesInput.value=namesInput.value==='无'?'':'无';refresh()},'sw-link');
+    // Keep a separate undo value per opening, only for this draft.
+    const field=editFields[i];
+    namesInput.addEventListener('input',()=>{delete field.beforeHide});
+    const hide=action(el,'隐藏人物','hide',()=>{
+      if(namesInput.value.trim()==='无'){
+        namesInput.value=field.beforeHide??'';
+        delete field.beforeHide;
+      }else{
+        field.beforeHide=namesInput.value;
+        namesInput.value='无';
+      }
+      refresh();
+    },'sw-link');
     title.querySelector('span').textContent='显示标题';names.querySelector('span').textContent='登场人物';
     title.before(restore);names.before(hide);
     titleInput.placeholder=authorEntries[entry.index]?.title||entry.title;
@@ -44,7 +67,7 @@ function entryEditor({el,status:optionsStatus,editFields,labelInputs,edits,saveC
       selector.options[i].textContent=String(i+1).padStart(2,'0')+'  ·  '+(titleInput.value.trim()||titleInput.placeholder);
       if(i!==index)continue;
       const item=resolve(entry),tag=labelInputs[i].value.trim()||entry.label;
-      hide.querySelector('span').textContent=namesInput.value==='无'?'恢复人物':'隐藏人物';
+      hide.querySelector('span').textContent=namesInput.value.trim()==='无'?'恢复人物':'隐藏人物';
       chips.replaceChildren();
       for(const name of item.names){
         const remove=action(el,name,'close',()=>{
@@ -53,8 +76,8 @@ function entryEditor({el,status:optionsStatus,editFields,labelInputs,edits,saveC
         remove.setAttribute('aria-label','移除人物 '+name);chips.append(remove);
       }
       const art=el('div','sw-thumb'),copy=el('div','sw-copy');
-      const img=authorEntries[entry.index]?.image;
-      art.style.backgroundImage=typeof img==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(img)?'url("'+img+'")':'var(--uos-default-cover-'+(i%5+1)+')';
+      const author=authorEntries[entry.index];
+      applyOpeningCover(art,author,entry.body,entry.index,edits.ownerDocument.defaultView,{shade:author?.coverStyle!=='poster'});
       copy.append(el('small','',tag),el('strong','',item.title),el('small','',item.names.join('、')));
       preview.replaceChildren(art,copy);
     }
@@ -131,7 +154,12 @@ export function installPlayerDesk(options){
     switches.append(el('div','sw-caption','悬浮窗样式'),floating.group,brandVisibility,blindToggle);
     const appearanceTitle=el('div','sw-caption','界面外观');
     appearanceTitle.append(el('small','','本机偏好'));
-    const help=settings.querySelector('[data-module-help-topic="appearance"]');if(help)appearanceTitle.append(help);
+    const help=settings.querySelector('[data-module-help-topic="appearance"]');
+    if(help){
+      const holder=switches.querySelector('.sw-caption');
+      holder.style.cssText='position:relative;min-height:44px;padding-right:44px';
+      holder.append(help);
+    }
     const poolButton=action(el,'设置卡池与抽卡范围','box',()=>blindBox.openRange(poolButton),'sw-primary');
     pool.append(el('p','','卡池与抽卡设置按角色保存在本机。'),poolButton);
     const poolLink=row('pool','卡池与抽卡','box','设置抽取范围');
