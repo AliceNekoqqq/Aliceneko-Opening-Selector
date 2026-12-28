@@ -1,11 +1,25 @@
 # PROJECT_STATE.md
 
+## v1.1.5 正式候选
+- 合并 v1.1.4-beta.2 已验证的玩家选择页和双端设置重构，并修复作者排序时编辑区边缘不自动滚动。
+- 正式入口保持原有脚本 ID 和 bootstrap 锚点。构建和验证通过后更新 scripts/runtime-ref.txt。
+
 ## 当前正式版：v1.1.4（沉浸式封面与作者设置升级）
 - 纳入 develop v1.1.3-beta.16（运行模块提交 48576c2b6ac9112b5bbeba314616afc3088d6922），保持正式脚本 ID、固定 bootstrap 锚点及确认更新协议。
 - 使用测试通道已生成的运行模块，仅替换版本常量为 1.1.4；未在当前环境重新执行构建、自动化测试或酒馆实机测试。
 - 正式更新指针指向 58d582625dc7d39d009977f9fe09861e9908c1ce；develop 保留独立测试通道。
 
-## 当前测试候选：v1.1.3-beta.16（作者设置分区与随主题修复）
+## 当前测试候选：v1.1.4-beta.2（玩家选择页与作者版同步）
+- src/player-page.js 复用 renderAuthorCover、图标与 createAuthorOpeningCard。玩家的进入操作仍按 entry.index 调用原始切换逻辑，预览和收藏与卡面独立。普通角色卡也应用手机默认双列。
+- src/player.js 在玩家弹窗内使用 CSS 嵌套限定 AUTHOR_CSS，避免选择页样式影响酒馆。主题优先本机设置，其次作者预设。保留玩家状态与关闭保护。
+- test/player-runtime.test.mjs 验证自定义封面与筛选后索引。test/author-cover.ui.test.mjs 验证玩家浏览与设置界面。
+
+## v1.1.4-beta.1（设置目录、预览与玩家偏好）
+- src/author-desk.js 组织作者弹窗目录、详情、开场切换和预览。src/author-settings-layout.js 保持草稿节点和查找索引。弹窗关闭还原原始面板，释放观察器。
+- src/player-desk.js 复用玩家现有字段与保存回调，按条修正，默认本机保存，标签不写卡。src/settings-ui.js 与 src/settings-styles.js 提供两端的主题控件和样式。
+- 验证入口为 test/author-cover.ui.test.mjs，构建后在 Chrome 中覆盖作者与玩家设置。
+
+## v1.1.3-beta.16（作者设置分区与随主题修复）
 - src/author-settings-layout.js 维护页面分区和查找设置的跳转目标。切换分区只改变显隐，保留草稿与固定预览。
 - src/card-design.js 使用当前主题的原始色值显示未覆盖的颜色。恢复随主题写入空值，不能把主题色固化到角色卡。页面、封面和单张整图卡片配色独立。
 

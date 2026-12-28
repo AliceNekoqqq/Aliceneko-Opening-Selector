@@ -124,7 +124,7 @@ export function readThemePalette(root){
 function addPagePalette({el,design,refresh,palette,parent}){
   const controls=[];
   const sample=el('div','uos-palette-sample');
-  sample.append(el('strong','','开场卡片'),el('span','','标题、简介与强调色示意'));
+  
   const note=el('p','uos-help','这里调整页面和普通卡片。封面默认沿用页面强调色，也可在「封面与标题」单独改色。');
   const status=el('div','uos-color-status');
   status.setAttribute('role','status');
@@ -144,7 +144,7 @@ function addPagePalette({el,design,refresh,palette,parent}){
     reset.disabled=controls.every(row=>row.clear.disabled);
     status.textContent=message;
   }
-  parent.append(note,sample);
+  parent.append(sample,note);
   for(const [key,title] of Object.entries(colors)){
     const line=el('div','uos-color-line'),color=el('input'),clear=el('button'),code=el('code');
     color.type='color';color.setAttribute('aria-label','页面'+title);

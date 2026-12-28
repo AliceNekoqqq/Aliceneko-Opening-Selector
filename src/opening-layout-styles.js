@@ -10,7 +10,6 @@ ${FINISH_CSS}
 .uos[data-layout=catalog] .uos-card-shell .uos-card{display:grid;grid-template-columns:minmax(120px,26%) minmax(0,1fr);align-items:stretch}
 .uos[data-layout=catalog] .uos-card-shell .uos-cover{height:auto;min-height:160px;border-bottom:0}
 .uos[data-layout=catalog] .uos-card-shell .uos-card-body{min-height:0;padding:18px 22px}
-.uos-user-panel[data-layout=catalog] .uos-user-card{display:grid;grid-template-columns:minmax(110px,24%) minmax(0,1fr);gap:18px}
 .uos-user-panel[data-layout=catalog] .uos-user-default-cover{height:auto;min-height:145px;margin:0}
 .uos-user-panel[data-layout=catalog] .uos-user-card>.uos-user-select{grid-column:1/-1}
 .uos[data-layout=dossier] .uos-grid,.uos-user-panel[data-layout=dossier] .uos-user-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));align-items:start}
@@ -20,7 +19,6 @@ ${FINISH_CSS}
 .uos[data-layout=dossier] .uos-card-shell .uos-card-body{min-height:0}
 .uos[data-layout=dossier] .uos-card strong,.uos-user-panel[data-layout=dossier] .uos-user-card h3{font-family:system-ui,sans-serif;font-size:18px}
 .uos[data-layout=dossier] .uos-card-names,.uos-user-panel[data-layout=dossier] .uos-user-names{padding-top:12px;border-top:1px dashed var(--line)}
-.uos-user-panel[data-layout=dossier] .uos-user-card{border-radius:4px;border-top:3px solid var(--accent)}
 .uos-user-panel[data-layout=dossier] .uos-user-default-cover{height:72px;border-radius:2px}
 .uos-user-panel[data-layout] .uos-user-card-body{min-width:0;overflow-wrap:anywhere}
 .uos-user-panel[data-layout] .uos-user-card h3{padding-right:0}
@@ -50,7 +48,6 @@ ${FINISH_CSS}
  .uos[data-layout=catalog] .uos-card-shell .uos-card-body{padding:12px}
  .uos[data-layout=catalog] .uos-card-shell .uos-cover{min-height:120px;padding:8px}
  .uos[data-layout=catalog] .uos-card-shell .uos-number{font-size:28px}
- .uos-user-panel[data-layout=catalog] .uos-user-card{grid-template-columns:80px minmax(0,1fr);gap:12px;padding:16px}
  .uos-user-panel[data-layout=catalog] .uos-user-default-cover{min-height:120px}
  .uos-cover-focus{grid-template-columns:minmax(0,1fr)}
 }
@@ -75,7 +72,6 @@ ${FINISH_CSS}
   overflow:hidden;padding:46px 0 0;background:transparent!important;
 }
 .uos .uos-card-shell.uos-poster-shell{background:transparent;box-shadow:none}
-.uos-user-panel[data-layout] .uos-user-card[data-cover-style=poster]{padding:54px 14px 14px}
 [data-cover-style=poster] > :is(.uos-cover,.uos-user-default-cover){
   position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;border:0;
   align-items:flex-start;border-radius:inherit;z-index:-2;

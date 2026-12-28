@@ -27,7 +27,7 @@ export function createOpeningOrderEditor({el,doc,getOrder,getItems,onChange,isDi
   function tick(){
     if(!drag||closed)return;
     if(drag.moved&&!isDisabled()){
-      const sheet=section.closest('.uos-sheet'),rect=sheet?.getBoundingClientRect();
+      const sheet=section.closest('.sw-main')||section.closest('.uos-sheet'),rect=sheet?.getBoundingClientRect();
       if(rect){const speed=drag.y<rect.top+65?-12:drag.y>rect.bottom-75?12:0;if(speed){sheet.scrollTop+=speed;position(drag.y)}}
     }
     animation=view.requestAnimationFrame(tick);

@@ -4,6 +4,7 @@ import {brandMarkMarkup} from './brand-mark.js';
 
 // Only fixed UI strings and vector paths enter the template. Card data stays in text nodes.
 const paths={
+  close:'M6 6l12 12M18 6L6 18',
   people:'M2 20v-1a6.2 5 0 0 1 12.4 0v1M11.9 7.6a3.7 3.7 0 1 1-7.4 0a3.7 3.7 0 1 1 7.4 0M16 4.8a3.5 3.5 0 0 1 0 6.7M17 14q5 .8 5 6',
   theme:'M12 2.5a9.5 9.5 0 0 0 0 19c3.8 0-.6-5.6 4.2-5.6 4.1 0 5.3-2.1 5.3-5.2C21.5 6.2 17 2.5 12 2.5zM6.8 12h.5M9.2 7.9h.5M14.6 7.5h.5M17.5 11.1h.5',
   settings:'M3 7h2M10 7h11M3 17h11M19 17h2M10 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
@@ -74,3 +75,4 @@ export function bindCoverMenu(root){
   doc.addEventListener('keydown',escape);
   return ()=>{doc.removeEventListener('click',dismiss,true);doc.removeEventListener('keydown',escape)};
 }
+export {icon as coverIcon};

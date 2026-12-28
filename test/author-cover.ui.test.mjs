@@ -121,21 +121,37 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
       check(Math.abs(rect('h1').top-oldHeight-delta)<1&&Math.abs(rect('[data-subtitle]').top-introTop-delta)<1,'copy offset '+w);
     }
     root.style.removeProperty('--uos-cover-reveal');
-    find('[data-settings-button]').click();
-    const sheet=document.querySelector('iframe[data-uos-frame]');
+    // Size the host BEFORE mounting: this determines the initial route in the popup.
+    const viewport=document.createElement('iframe');
+    viewport.width=w;viewport.height=900;document.body.append(viewport);
+    root.__uosHostDocument=viewport.contentDocument;
+    find('[data-settings-button]').onclick();
+    const sheet=viewport.contentDocument.querySelector('iframe[data-uos-frame]');
     check(sheet,'settings popup '+w);
-    sheet.style.setProperty('width',Math.min(w-24,780)+'px','important');
+    check(sheet.offsetWidth<=w,'popup width '+w);
     const panel=sheet.contentDocument;
     function checkPinned(selector){
-      const dock=panel.querySelector(selector),scroll=panel.querySelector('.uos-sheet');
+      const dock=panel.querySelector(selector),scroll=panel.querySelector('.sw-main');
       check(dock?.offsetHeight>0,'visible preview '+selector+' '+w);
-      scroll.scrollTop+=dock.getBoundingClientRect().top+20;
+      // On desktop the sticky element includes a caption above the image.
+      const anchor=dock.closest('.sw-card-side')||dock;
+      scroll.scrollTop+=anchor.getBoundingClientRect().top-scroll.getBoundingClientRect().top+10;
       const first=dock.getBoundingClientRect().top,start=scroll.scrollTop;
       scroll.scrollTop+=80;
-      check(scroll.scrollTop>start+50&&Math.abs(dock.getBoundingClientRect().top-first)<1&&first>=0,'pinned '+selector+' '+w);
+      check(scroll.scrollTop>start+50&&Math.abs(dock.getBoundingClientRect().top-first)<1&&first>=0,'pinned '+selector+' '+w+' '+[start,scroll.scrollTop,first,dock.getBoundingClientRect().top,scroll.clientHeight,scroll.scrollHeight]);
       scroll.scrollTop=0;
     }
-    checkPinned('.uos-settings-entry[open] .uos-preview-dock');
+    const desk=panel.querySelector('.sw-author'),route=id=>panel.querySelector('button[data-route="'+id+'"]').click();
+    const desktop=panel.defaultView.innerWidth>=880;
+    check(desk?.dataset.route===(desktop?'edit':'home'),'settings directory '+w+' '+desk?.dataset.route+' '+panel.defaultView.innerWidth);
+    if(!desktop)route('edit');
+    const pop=panel.querySelector('.sw-pop');pop.click();
+    const filter=panel.querySelector('.sw-picker input');
+    filter.value='02';filter.dispatchEvent(new Event('input',{bubbles:true}));
+    check(panel.querySelectorAll('.sw-pick').length===1,'filter opening '+w);
+    panel.querySelector('.sw-pick').click();check(pop.textContent.startsWith('02'),'pick opening '+w);
+    pop.click();panel.querySelector('.sw-pick').click();
+    if(!desktop)panel.querySelector('.sw-back').click();
     const finderInput=panel.querySelector('.uos-settings-finder input');
     function jump(term){
       finderInput.value=term;finderInput.dispatchEvent(new Event('input',{bubbles:true}));
@@ -146,6 +162,8 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     jump('字号');
     const posterSettings=panel.querySelector('.uos-settings-entry[open] .uos-poster-style-settings');
     check(posterSettings.open&&posterSettings.offsetHeight>0,'open typography '+w);
+    checkPinned('.uos-settings-entry[open] .uos-preview-dock');
+    if(!desktop)panel.querySelector('.sw-back').click();
     jump('页面配色');
     const picker=panel.querySelector('[aria-label="页面强调色"]');
     const restore=panel.querySelector('button[aria-label="页面强调色随主题"]');
@@ -157,7 +175,7 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     check(picker.value==='#32659b'&&restore.disabled&&restore.textContent==='已随主题','restore accent '+w);
     const colors=panel.querySelector('[data-page-section=colors]');
     check(colors.scrollWidth<=colors.clientWidth+1,'palette width '+w);
-    panel.querySelector('.uos-sheet').scrollTop=0;
+    panel.querySelector('.sw-main').scrollTop=0;
     part('header');
     const titleSwitch=panel.querySelector('.uos-branding-options input[aria-label*="大标题"]');
     const centerY=s=>rect(s).top+rect(s).height/2;
@@ -200,7 +218,7 @@ function exercise(buildAuthorHtml,mountInDocument,themeIds){
     command('偏下');command('恢复默认');
     check(inside('.uos-studio-range').value==='100'&&!preview.querySelector('.uos-title-ink'),'restore default '+w);
     check(find('[data-title]').textContent===model.title,'draft isolation '+w);
-    root.__uosDispose();
+    root.__uosDispose();viewport.remove();
     model.storyMap=null;model.title='<img src=x>测试标题'.repeat(8);
     model.subtitle='长导语'.repeat(85);model.design={mobileLayout:'wide',coverReveal:10,titleEffects:[['arc','spark','tint','glow','gradient','outline']],mastheadOpacity:35,text:'#030303',accent:'#111111'};
     card.data.alternate_greetings=[];
@@ -265,6 +283,65 @@ function exerciseAuthorLifecycle(mountAuthorSelector){
   chat.remove();
 }
 
+function exercisePlayer(mountPlayerSelector){
+  function check(ok,name){if(!ok)throw Error('player '+name+' at '+innerWidth)}
+  const chat=document.createElement('div');chat.id='chat';
+  chat.innerHTML='<article class="mes" mesid="0"></article>';document.body.append(chat);
+  const card={avatar:'settings-test.png',data:{name:'测试',first_mes:'天台',alternate_greetings:['教室'],extensions:{}}};
+  const helper={getLastMessageId:()=>0,getChatMessages:()=>[{role:'assistant',swipe_id:0,swipes:['天台','教室']}],setChatMessages(){},getCharWorldbookNames:()=>({})};
+  window.SillyTavern={getContext:()=>({characters:[card],characterId:0})};
+  const api=mountPlayerSelector(document,helper);
+  try{
+    document.querySelector('.uos-user-trigger').click();
+    const page=document.querySelector('.uos-user-panel'),get=selector=>page.querySelector(selector);
+    const head=get('.uos-masthead'),cards=page.querySelectorAll('.uos-grid .uos-card-shell');
+    check(head.querySelector('h1').textContent==='选择故事的起点'&&get('[data-count-value]').textContent==='02','ordinary cover');
+    check(head.offsetHeight>300&&getComputedStyle(head).display==='flex','scoped cover styles');
+    check(get('.uos-user-close').getBoundingClientRect().left>=get('.uos-actions').getBoundingClientRect().right-1,'toolbar clearance');
+    check(page.scrollWidth<=page.clientWidth+2,'no horizontal page overflow '+page.scrollWidth+'/'+page.clientWidth);
+    check(cards.length===2&&cards[0].querySelector('.uos-card').disabled&&!cards[1].querySelector('.uos-card').disabled,'current opening');
+    check(cards[0].querySelector('.uos-card-preview-button').offsetHeight>0&&cards[0].querySelector('.uos-opening-favorite').offsetWidth>0,'card controls');
+    if(innerWidth<=600){
+      check(cards[1].offsetLeft>cards[0].offsetLeft,'two columns');
+      page.dataset.mobileLayout='wide';
+      check(cards[1].offsetTop>cards[0].offsetTop&&cards[0].offsetWidth>page.clientWidth*.8,'wide layout');
+      page.dataset.mobileLayout='two';
+    }
+    const query=get('[aria-label="搜索开场"]');query.value='教室';query.dispatchEvent(new Event('input'));
+    check(page.querySelectorAll('.uos-card-shell').length===1&&get('.uos-card-shell .uos-number').textContent==='02','original index');
+    query.value='';query.dispatchEvent(new Event('input'));
+    document.querySelector('[aria-controls="uos-player-settings"]').click();
+    const settings=document.querySelector('#uos-player-settings'),q=s=>settings.querySelector(s);
+    const wide=innerWidth>=880;
+    check(settings.offsetHeight>0&&settings.dataset.section===(wide?'theme':'home'),'initial route');
+    const verify=key=>{
+      const main=q('.sw-main');
+      check(main.clientWidth>0&&main.scrollWidth<=main.clientWidth+2,key+' width '+main.scrollWidth+'/'+main.clientWidth);
+    };
+    verify('settings');
+    if(!wide)q('.sw-home .sw-banner').click();
+    q('.sw-themes [data-swatch=ancient]').click();
+    check(document.querySelector('.uos-user-panel').dataset.theme==='ancient','theme');
+    q('.sw-appearance .sw-link').click();
+    check(settings.querySelectorAll('.sw-theme:not([hidden])').length===17,'all themes');
+    if(!wide)q('.sw-back').click();
+    q('.sw-layout [data-value=gallery]').click();
+    check(document.querySelector('.uos-user-panel').dataset.layout==='gallery','layout');
+    q((wide?'.sw-nav':'.sw-jumps')+' [data-section=edits]').click();
+    const input=q('.sw-edit-box input');
+    input.value='新标题';input.dispatchEvent(new Event('input',{bubbles:true}));
+    check(q('.sw-list-sample strong').textContent==='新标题','live card');
+    const box=q('.sw-edit-box'),names=box.querySelectorAll('input')[1],toggle=box.querySelectorAll('.sw-link')[1];
+    names.value='白露、杨帆';names.dispatchEvent(new Event('input',{bubbles:true}));
+    toggle.click();toggle.click();check(names.value==='白露、杨帆','restore hidden names');
+    const pick=q('.sw-entry-edit select');pick.selectedIndex=1;pick.onchange();
+    check(q('.sw-edit-box').hidden&&input.value==='新标题','retain unsaved');
+    verify('edit');
+    q('.sw-local-bar .sw-primary').click();
+    check(document.querySelector('.uos-user-list').textContent.includes('新标题')&&!Object.keys(card.data.extensions).length,'local only');
+  }finally{api.close();chat.remove()}
+}
+
 const dir=mkdtempSync(join(tmpdir(),'uos-cover-'));
 try{
   await build({stdin:{resolveDir:process.cwd(),contents:`
@@ -272,15 +349,25 @@ try{
     import {buildAuthorHtml} from './src/author-template.js';
     import {mountInDocument} from './src/selector.js';
     import {mountAuthorSelector} from './src/author.js';
-    try { (${exerciseAuthorLifecycle.toString()})(mountAuthorSelector);document.title='PASS '+(${exercise.toString()})(buildAuthorHtml,mountInDocument,THEME_IDS) }
+    import {mountPlayerSelector} from './src/player.js';
+    try {
+      (${exercisePlayer.toString()})(mountPlayerSelector);
+      if(innerWidth>=880){
+        (${exerciseAuthorLifecycle.toString()})(mountAuthorSelector);
+        document.title='PASS '+(${exercise.toString()})(buildAuthorHtml,mountInDocument,THEME_IDS);
+      }else document.title='PASS player mobile';
+    }
     catch(e){document.title='FAIL '+e.message+' '+e.stack?.slice(0,350)}
   `},bundle:true,outfile:join(dir,'check.js')});
   const page=join(dir,'index.html');
   writeFileSync(page,'<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="img-src data:; connect-src \'none\'"><title>not executed</title><body><script src="check.js"></script>');
+  for(const size of ['320,800','390,900','1360,1060']){
   const html=execFileSync(process.env.UOS_CHROMIUM_EXECUTABLE||'google-chrome',
-    ['--headless','--disable-gpu','--disable-background-networking','--user-data-dir='+join(dir,'profile'),'--dump-dom',pathToFileURL(page).href],
+    ['--headless','--window-size='+size,'--disable-gpu','--disable-background-networking','--user-data-dir='+join(dir,'profile'),'--dump-dom',pathToFileURL(page).href],
     {encoding:'utf8',timeout:45000,maxBuffer:4*1024*1024,stdio:['ignore','pipe','pipe']});
   const title=html.match(/<title>([^<]*)<\/title>/)?.[1];
   assert.match(title||'',/^PASS /);
-  console.log('Author lifecycle and title studio passed. Cover passed at',title.slice(5));
+  assert.match(title,!size.startsWith('1360')?/player mobile/:/1280/);
+  console.log('Settings passed',size,title.slice(5));
+  }
 }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
